@@ -60,6 +60,18 @@ The project uses **[pixi](https://pixi.sh)**: one lock file (`pixi.lock`) pins P
 
 Then once: `git lfs install`. Open a **new** terminal afterwards so the PATH is refreshed.
 
+**Linux, no sudo (e.g. Fedora):** `pixi global install git-lfs`, then `git lfs install && git lfs pull`. If the 3D models
+do not show up in the dashboard, either git-lfs was missing at clone time (STL files are then ~130-byte text pointers),
+or the generated meshes in `sim/build/` (git-ignored) do not exist yet. Build them once:
+```
+for s in build_t_slot_option1 build_option1_dual_legs build_option1_body build_option1_full \
+         build_objects_compartment build_forklift_robot_full build_rail_swivel_assembly \
+         build_switched_swivel_pod build_t_slot_swivel_carriage build_4632_370 build_td8125mg; do
+  pixi run python cad/$s.py
+done
+```
+These builders also re-write some tracked files in `models/components/` with tiny differences; that is expected, do not commit them.
+
 ### 2. Clone and install the environment
 ```
 git clone https://github.com/sasada-cam/racklift5.git
