@@ -43,7 +43,7 @@ def check_full_forklift_clearances(
                   "fasteners_fixed", "gear_20t", "alum_horn", "servo_spline", "fasteners_gear")
     turn_keys = ("gantry_plate", "v_wheels", "motor_housing", "motor_shaft", "pinion", "retainer",
                  "bearing_pinion", "carriage_pod", "motor_cap", "pinion_cover", "fasteners_turn",
-                 "screws_pcover", "screws_cap", "screw_pinion")
+                 "screws_cap", "screw_pinion")
 
     def pre_boxes(shape):
         sols = shape.solids() if hasattr(shape, "solids") else [shape]
@@ -71,7 +71,7 @@ def check_full_forklift_clearances(
     static_fk = (
         "compartment_deck", "fork_rear_cradle", "fork_under_tie", "fork_top_cover", "fork_cover_fasteners",
         "fork_bay_cover", "fork_bay_cover_fasteners",
-        "tray_deck", "fork_base_rails", "fork_drive", "fork_limit_switches",
+        "fork_base_rails", "fork_drive", "fork_limit_switches",
         "fork_hold_rails", "fork_hold_fasteners",
         "base_boom", "load_cell", "live_wishbone",
     )
@@ -132,7 +132,7 @@ def check_full_forklift_clearances(
 
         # Check all Forklift + Body parts vs Hoods, Column, H1/H2 Pods, Magnets, Rails & Racks
         check_keys = ("compartment_deck", "fork_rear_cradle", "fork_under_tie", "fork_top_cover", "fork_cover_fasteners",
-                      "fork_bay_cover", "fork_bay_cover_fasteners", "tray_deck", "fork_base_rails",
+                      "fork_bay_cover", "fork_bay_cover_fasteners", "fork_base_rails",
                       "fork_limit_switches", "fork_hold_rails", "fork_hold_fasteners",
                       "fork_mid_stage", "fork_pinion_left", "fork_pinion_right", "fork_t8_nut", "fork_mid_fasteners", "fork_tines",
                       "fork_drive", "base_boom", "live_wishbone", "load_cell", "body_collar", "battery_pod")
@@ -242,7 +242,12 @@ def main():
         "ref_load": forklift_parts["ref_load"],
     }
     for name, shape in export_meshes.items():
-        bd.export_stl(shape, os.path.join(SIM_MESH_DIR, f"{name}.stl"), tolerance=0.05, angular_tolerance=0.2)
+        stl_p = os.path.join(SIM_MESH_DIR, f"{name}.stl")
+        if hasattr(shape, "solids") and len(shape.solids()) == 0:
+            if os.path.isfile(stl_p):
+                os.remove(stl_p)
+            continue
+        bd.export_stl(shape, stl_p, tolerance=0.05, angular_tolerance=0.2)
     print(f"Exported {len(export_meshes)} full-robot + Forklift viewer meshes to {SIM_MESH_DIR}")
 
     ok = check_full_forklift_clearances(

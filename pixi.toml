@@ -17,6 +17,13 @@ meshio = "*"
 [pypi-dependencies]
 build123d = "==0.13.0"  # conda-forge only ships 0.9.x
 gmsh = ">=4.13"         # mesher; PyPI wheel is self-contained (the conda one drags in VTK, >1 GB)
+trimesh = ">=5.2.1, <6"
+manifold3d = ">=3.5.5, <4"
+scipy = ">=1.17.1, <2"
+scikit-image = ">=0.26.0, <0.27"
+shapely = ">=2.2.0, <3"
+networkx = ">=3.6.1, <4"
+rtree = ">=1.4.1, <2"
 
 [tasks]
 # exact CAD (writes models/)

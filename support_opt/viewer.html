@@ -1,0 +1,1734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>DfAM Support Optimization — Before vs. After 3D Compare</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #0d121c; color: #e6ebf2; }
+  #canvas-wrap { position: fixed; inset: 0; }
+  #panel {
+    position: fixed; top: 14px; left: 14px; width: 372px; max-height: calc(100vh - 28px);
+    overflow-y: auto; background: rgba(18, 24, 34, 0.93); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 14px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45); font-size: 12px; z-index: 10;
+  }
+  h1 { font-size: 14.5px; margin: 0 0 2px; font-weight: 650; }
+  .sub { font-size: 11px; color: #94a3b8; margin-bottom: 10px; }
+  .sec { margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.10); }
+  .sec-title { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin-bottom: 6px; font-weight: 600; }
+  .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+  button {
+    background: #232b3a; color: #dce4f0; border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 6px; padding: 5px 8px; font-size: 11px; cursor: pointer; transition: 0.12s;
+  }
+  button:hover { background: #2f3a4f; }
+  button:disabled { opacity: 0.45; cursor: wait; }
+  button.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  button.ok.active { background: #16a34a; border-color: #22c55e; }
+  .part-btn { width: 100%; text-align: left; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; padding: 7px 9px; }
+  .badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.3); }
+  .metric-box { background: #0f172a; border: 1px solid #26354d; border-radius: 8px; padding: 9px 10px; font-size: 11.5px; }
+  .mrow { display: flex; justify-content: space-between; margin: 3px 0; }
+  .legend { display: flex; gap: 12px; margin-top: 8px; font-size: 11px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  #edit-panel {
+    position: fixed; top: 14px; right: 14px; width: 330px; max-height: calc(100vh - 28px);
+    overflow-y: auto; background: rgba(18, 24, 34, 0.93); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45); font-size: 11.5px; z-index: 10;
+  }
+  #edit-list { max-height: 150px; overflow-y: auto; margin-top: 6px; }
+  .edit-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    background: #0f172a; border: 1px solid #26354d; border-radius: 6px;
+    padding: 5px 7px; margin-bottom: 4px; cursor: pointer; font-size: 10.5px;
+  }
+  .edit-item.sel { border-color: #facc15; background: #1e293b; }
+  .edit-item .del { background: transparent; border: none; color: #f87171; padding: 0 4px; font-weight: 700; }
+  #edit-note {
+    width: 100%; background: #0f172a; color: #e6ebf2; border: 1px solid #334155;
+    border-radius: 6px; padding: 6px 8px; font-size: 11px; margin-top: 6px; font-family: inherit;
+  }
+  button.warn { background: #7c2d12; border-color: #ea580c; }
+  button.warn.active { background: #ea580c; border-color: #fb923c; color: #fff; }
+  button.copy-btn { width: 100%; margin-top: 7px; background: #334155; border-color: #475569; color: #fff; font-weight: 600; padding: 6px; }
+  button.apply-btn { width: 100%; margin-top: 7px; background: #16a34a; border-color: #22c55e; color: #fff; font-weight: 700; padding: 8px; font-size: 12px; }
+  button.apply-btn:hover { background: #15803d; }
+  .brush-mode.active[data-m="fill"]    { background: #0891b2; border-color: #22d3ee; }
+  .brush-mode.active[data-m="remove"]  { background: #be123c; border-color: #f43f5e; }
+  .brush-mode.active[data-m="smooth"]  { background: #7c3aed; border-color: #a78bfa; }
+  .brush-mode.active[data-m="protect"] { background: #a16207; border-color: #facc15; }
+  .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 10.5px; color: #94a3b8; }
+  .slider-row input[type=range] { flex: 1; }
+  .slider-row b { color: #e2e8f0; min-width: 44px; text-align: right; }
+  #apply-status { margin-top: 6px; font-size: 10.5px; min-height: 14px; white-space: pre-wrap; }
+  #apply-status.err { color: #fca5a5; } #apply-status.ok { color: #86efac; } #apply-status.busy { color: #fde68a; }
+  .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid #fde68a; border-top-color: transparent; border-radius: 50%; animation: sp 0.8s linear infinite; vertical-align: -1px; margin-right: 5px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  #load-err { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #7f1d1d; color: #fee2e2; padding: 6px 12px; border-radius: 6px; font-size: 12px; display: none; z-index: 20; }
+  .stale { color: #fbbf24; font-size: 10.5px; margin: 3px 0; }
+  .an-legend { height: 9px; border-radius: 4px; margin: 6px 0 2px; background: linear-gradient(90deg,#3359e6,#26bff2,#33cc59,#fad926,#fa801a,#d91414); }
+  .an-ticks { display:flex; justify-content:space-between; font-size:10px; color:#94a3b8; }
+  .chip { display:inline-flex; align-items:center; gap:4px; margin:2px 8px 2px 0; font-size:10.5px; color:#cbd5e1; }
+  .chip i { width:10px; height:10px; border-radius:2px; display:inline-block; }
+  #an-hot { max-height: 170px; overflow-y: auto; margin-top: 6px; }
+  .hot-row { display:flex; justify-content:space-between; align-items:center; gap:5px; background:#0f172a; border:1px solid #26354d; border-radius:6px; padding:4px 6px; margin-bottom:3px; font-size:10.5px; }
+  .hot-row button { padding:2px 6px; font-size:10px; }
+  table.or { width:100%; border-collapse:collapse; font-size:10.5px; margin-top:6px; }
+  table.or td, table.or th { padding:3px 4px; border-bottom:1px solid #1e293b; text-align:right; }
+  table.or th { color:#94a3b8; font-weight:600; } table.or td:first-child, table.or th:first-child { text-align:left; }
+  table.or tr.pick { cursor:pointer; } table.or tr.pick:hover { background:#1e293b; } table.or tr.cur { background:#1d4ed833; }
+  #an-status { font-size:10.5px; margin-top:5px; min-height:13px; white-space:pre-wrap; }
+  #an-status.err { color:#fca5a5; } #an-status.busy { color:#fde68a; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="load-err"></div>
+
+<div id="panel">
+  <h1>DfAM Support Optimization Lab</h1>
+  <div class="sub">Before vs. After 3D Comparison + Sculpt Editor (originals untouched)</div>
+
+  <div class="sec">
+    <div class="sec-title">1. Select Part to Compare (<span id="part-count">0</span> parts, sorted by support g)</div>
+    <div class="btn-group" style="margin-bottom:6px" id="grp-tabs">
+      <button id="g-all" class="active" onclick="setGroup('all')">All</button>
+      <button id="g-forklift" onclick="setGroup('forklift')">Forklift</button>
+      <button id="g-body" onclick="setGroup('body')">Body</button>
+      <button id="g-pod" onclick="setGroup('pod')">Pod</button>
+      <button id="g-hoods" onclick="setGroup('hoods')">Hoods</button>
+    </div>
+    <div id="part-list" style="max-height:220px;overflow-y:auto;padding-right:3px"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">2. Comparison View Mode</div>
+    <div class="btn-group" style="width:100%">
+      <button id="m-split" class="active ok" style="flex:1" onclick="setMode('split')">Side-by-Side</button>
+      <button id="m-before" style="flex:1" onclick="setMode('before')">Before Only</button>
+      <button id="m-after" style="flex:1" onclick="setMode('after')">After Only</button>
+      <button id="m-overlay" style="flex:1" onclick="setMode('overlay')">Overlay</button>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:#ef4444"></span><span id="before-label">Before (Original)</span></span>
+      <span><span class="dot" style="background:#22c55e"></span>After (Optimized)</span>
+      <span><span class="dot" style="background:#38bdf8"></span>3D Support Mesh</span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">3. 3D Support Preview (How Supports Appear)</div>
+    <div class="btn-group" style="width:100%">
+      <button id="s-tree" class="active ok" style="flex:1" onclick="setSupp('tree')">Tree Support</button>
+      <button id="s-normal" style="flex:1" onclick="setSupp('normal')">Normal Block</button>
+      <button id="s-tearoff" style="flex:1" onclick="setSupp('tearoff')" title="Designed-in peel-off supports (thin walls + snap pins), if this part has them">Tear-off</button>
+      <button id="s-none" style="flex:1" onclick="setSupp('none')">Hide</button>
+    </div>
+    <div id="supp-rec" style="font-size:11px;color:#7dd3fc;margin-top:6px"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">4. Overhang Metrics (>50° Surface Area)</div>
+    <div class="metric-box" id="metrics-box">Loading…</div>
+    <div id="features-box" style="margin-top:6px"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">6. DfAM Heatmaps (After model)</div>
+    <div class="btn-group" style="width:100%">
+      <button id="an-off" class="active" style="flex:1" onclick="setAnalysis('off')">Off</button>
+      <button id="an-sharp" style="flex:1.4" onclick="setAnalysis('sharp')">Sharp corners</button>
+      <button id="an-print" style="flex:1.6" onclick="setAnalysis('print')">Print / tree risk</button>
+    </div>
+    <div id="an-sharp-box" style="display:none;margin-top:6px">
+      <div class="btn-group">
+        <span style="font-size:10.5px;color:#94a3b8;align-self:center">Scale</span>
+        <button class="an-sig" data-v="0.3" onclick="setSigma(0.3)">fine 0.3</button>
+        <button class="an-sig active" data-v="0.5" onclick="setSigma(0.5)">0.5 mm</button>
+        <button class="an-sig" data-v="1" onclick="setSigma(1)">coarse 1.0</button>
+      </div>
+      <div class="btn-group" style="margin-top:5px">
+        <button class="an-foc active" data-v="all" onclick="setFocus('all')">All</button>
+        <button class="an-foc" data-v="concave" onclick="setFocus('concave')">Inside corners (stress)</button>
+        <button class="an-foc" data-v="convex" onclick="setFocus('convex')">Outside edges</button>
+      </div>
+      <div class="an-legend"></div>
+      <div class="an-ticks"><span>≥8 mm smooth</span><span>4</span><span>2</span><span>≤1 mm razor</span></div>
+    </div>
+    <div id="an-print-box" style="display:none;margin-top:6px">
+      <div class="slider-row" style="margin-top:0">Overhang limit <input id="an-thr" type="range" min="35" max="70" step="1" value="50" onchange="setThr(this.value)" oninput="document.getElementById('an-thr-v').textContent=this.value+'°'"/> <b id="an-thr-v">50°</b></div>
+      <label style="display:block;font-size:10.5px;color:#94a3b8;margin-top:4px;cursor:pointer"><input type="checkbox" id="an-bed" checked onchange="setBedOnly(this.checked)" style="vertical-align:middle"/> Tree support: touching buildplate only (your Orca setting)</label>
+      <label style="display:block;font-size:10.5px;color:#94a3b8;margin-top:2px;cursor:pointer"><input type="checkbox" id="an-trunks" checked onchange="toggleTrunks(this.checked)" style="vertical-align:middle"/> Show tree trunk preview + islands</label>
+      <div style="margin-top:5px">
+        <span class="chip"><i style="background:#b3c2b8"></i>safe</span><span class="chip"><i style="background:#fad640"></i>near limit</span>
+        <span class="chip"><i style="background:#ff801a"></i>→<i style="background:#d11414"></i> support from bed</span>
+        <span class="chip"><i style="background:#e02ee0"></i>support lands ON part</span><span class="chip"><i style="background:#4d8cff"></i>bed contact</span>
+      </div>
+      <div class="btn-group" style="margin-top:5px">
+        <span style="font-size:10.5px;color:#94a3b8;align-self:center">Rotate preview</span>
+        <button onclick="rotPreview('x',90)">X+90</button><button onclick="rotPreview('x',-90)">X−90</button>
+        <button onclick="rotPreview('y',90)">Y+90</button><button onclick="rotPreview('y',-90)">Y−90</button>
+        <button onclick="rotPreview('x',180)">Flip</button><button onclick="resetPreview()">Reset</button>
+      </div>
+      <div class="btn-group" style="margin-top:5px;width:100%">
+        <button style="flex:1" onclick="findOrientations()">Find best orientations</button>
+        <button id="an-apply-or" style="flex:1" onclick="applyOrientation()">Apply this orientation</button>
+      </div>
+      <div id="an-or"></div>
+      <div style="font-size:10px;color:#64748b;margin-top:4px">Support grams: <span id="an-cal">default calibration</span> · <a href="#" style="color:#7dd3fc" onclick="calibrate();return false;">recalibrate from Orca results</a></div>
+    </div>
+    <div class="metric-box" id="an-info" style="display:none;margin-top:6px"></div>
+    <div id="an-hot"></div>
+    <div id="an-status"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">5. Camera Presets</div>
+    <div class="btn-group" style="width:100%">
+      <button style="flex:1" onclick="setCam('iso')">3D Iso</button>
+      <button style="flex:1" onclick="setCam('top')">Top</button>
+      <button style="flex:1" onclick="setCam('side')">Side</button>
+      <button style="flex:1" onclick="setCam('front')">Front</button>
+    </div>
+  </div>
+</div>
+
+<div id="edit-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h1 style="font-size:13.5px;margin:0">3D Marker Editor</h1>
+    <button id="btn-edit-collapse" style="padding:2px 7px;font-size:10.5px" onclick="toggleEditPanel()">Hide</button>
+  </div>
+  <div id="edit-body">
+    <div class="sub" style="margin:3px 0 8px">Mark an area on the green <b>After</b> mesh, write what should change in that marker's text box, then <b>Copy Spec for Agent</b> and paste it in the chat. Nothing here edits the STL.</div>
+
+    <div class="sec-title">Tool Mode</div>
+    <div class="btn-group" style="width:100%">
+      <button id="t-view" class="active" style="flex:1" onclick="setTool('view')">Orbit</button>
+      <button id="t-brush" style="flex:1.4" onclick="setTool('brush')">Mark Region</button>
+      <button id="t-node" style="flex:1" onclick="setTool('node')">Mark Point</button>
+    </div>
+    <div class="slider-row" style="margin-top:8px">Marker size <input id="br-radius" type="range" min="0.6" max="15" step="0.1" value="2.5" oninput="setBrushRadius(this.value)"/> <b id="br-radius-v">2.5 mm</b></div>
+    <div style="font-size:10.5px;color:#94a3b8;margin-top:4px">Region: drag on the mesh to paint (drag off the mesh or use right/middle mouse to orbit). Point: click the mesh. <b style="color:#e2e8f0">[ ]</b> change size · <b style="color:#e2e8f0">Esc</b> orbit.</div>
+
+    <div style="display:none">
+      <button class="brush-mode active" data-m="mark"></button>
+      <input id="br-strength" type="range" min="0.05" max="1" step="0.05" value="0.7"/><b id="br-strength-v">0.70</b>
+      <input type="checkbox" id="chk-preset" checked/><span id="preset-info"></span>
+      <input type="checkbox" id="chk-snap" checked/>
+      <button id="vm-edge" class="active"></button><button id="vm-vertex"></button><button id="op-add" class="active"></button><button id="op-cut"></button>
+      <button id="btn-apply"></button><div id="apply-status"></div>
+    </div>
+
+    <div class="sec" style="margin-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="sec-title" style="margin:0">Markers (<span id="edit-count">0</span>)</div>
+        <div class="btn-group">
+          <button style="padding:2px 6px;font-size:10px" onclick="undoEdit()">Undo</button>
+          <button style="padding:2px 6px;font-size:10px;color:#fca5a5" onclick="clearEdits()">Clear</button>
+        </div>
+      </div>
+      <div id="edit-list"></div>
+      <input id="edit-note" type="text" placeholder="General note for the agent (optional)..." />
+      <button id="btn-copy-spec" class="copy-btn" onclick="copyEditSpec()">Copy Spec for Agent</button>
+      <button id="btn-confirm" class="apply-btn" style="margin-top:8px" onclick="confirmModel()">✔ Confirm: replace original model</button>
+      <div id="confirm-status" style="font-size:10.5px;margin-top:4px;white-space:pre-wrap;color:#94a3b8"></div>
+      <div id="hover-readout" style="margin-top:5px;font-size:10.5px;color:#7dd3fc;min-height:14px"></div>
+    </div>
+
+    <details class="sec" style="margin-top:6px">
+      <summary style="cursor:pointer;font-size:10.5px;color:#94a3b8">Model history (agent edits)</summary>
+      <div class="btn-group" style="margin-top:6px">
+        <button id="btn-undo-apply" style="flex:1" onclick="undoApply(false)">Undo last edit</button>
+        <button style="flex:1;color:#fca5a5" onclick="undoApply(true)">Reset to original</button>
+        <button style="flex:1" onclick="downloadAfter()">Download STL</button>
+      </div>
+      <div id="hist-info" style="font-size:10.5px;color:#64748b;margin-top:4px"></div>
+    </details>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const PART_NOTES = {
+  R41:  { rec: 'Zero support needed (PETG) — -92.6% overhang (7.36g → 0.00g)!', note: 'Full-height rear lip & outer spine (Z=132..222.2) + pointed 45° U-slot gable + symmetric 16mm gusset + teardrop M4 bores.' },
+  R40:  { rec: 'Recommended (PETG): Tree Support (Touching Buildplate) — -90.2% overhang (15.60g → 1.14g)!', note: 'Flush build-plate wings (Z=128) + matched 45° wing-top gable + 45° rear-strap bevel + 45° teardrops on all bores.' },
+  R46B: { rec: 'Recommended (PETG): Tree Support (Touching Buildplate Only)', note: '45° chamfer wedges under shear tenons + 45° gable peaks in KP08/bulkhead bores.' },
+  P01:  { rec: 'Recommended (PETG): Tree Support (Touching Buildplate Only) — peels cleanly off PETG!', note: '45° bottom-up chamfer cone under front motor-can sleeve.' },
+  P04:  { rec: 'Recommended (PETG): Tree Support (Touching Buildplate Only) — -96.5% overhang (-90.9% supp)!', note: 'Flipped top-down + flush back plate + 45° cheek prisms + 45° web V-groove + Z=46.5 tab corbels + 45° cylinder cone + nut/wire gables.' },
+  R58:  { rec: 'Zero support needed — -99.96% support (45.43g → 0.02g)!', note: 'Flipped top-down + 45° teardrops on both M3 front-apron bores.' },
+  R42:  { rec: 'Zero support needed (PETG) — -98.4% overhang (16.51g → 0.00g)!', note: 'Flat-bottomed cuboid base (Z=132) + full rear clevis wall + pointed 45° U-slot gable + M4 teardrops.' },
+  'R44-FK': { rec: 'Recommended (PETG): 0° upright + sawtooth back — support 30.49g → 7.40g, smooth top fork-bay!', note: 'Locked 0° upright + 45° V-sawtooth hanging from every waffle-pocket ceiling (0 collisions, 1 solid) + upright 45° teardrops on all 12x horizontal M3 bores (Z=173).' },
+};
+const EDGE_OVERLAY_MAX_TRIS = 200000;   // EdgesGeometry on denser meshes freezes the tab
+let PARTS = [];
+let curGroup = 'all';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d121c);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 4000);
+camera.position.set(220, 180, 260);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.getElementById('canvas-wrap').appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+
+scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.25));
+const d1 = new THREE.DirectionalLight(0xffffff, 1.2); d1.position.set(260, 420, 320); scene.add(d1);
+const d2 = new THREE.DirectionalLight(0x93c5fd, 0.55); d2.position.set(-220, 140, -200); scene.add(d2);
+
+const grid = new THREE.GridHelper(600, 24, 0x334155, 0x1e293b);
+scene.add(grid);
+
+const worldRoot = new THREE.Group();
+worldRoot.rotation.x = -Math.PI / 2; // CAD Z-up -> Three.js Y-up
+scene.add(worldRoot);
+
+const beforeGroup = new THREE.Group();
+const afterGroup = new THREE.Group();
+const suppBeforeGroup = new THREE.Group();
+const suppAfterGroup = new THREE.Group();
+const editGroup = new THREE.Group();
+worldRoot.add(beforeGroup, afterGroup, suppBeforeGroup, suppAfterGroup, editGroup);
+const heatGroup = new THREE.Group();
+const heatPivot = new THREE.Group();
+heatPivot.matrixAutoUpdate = false;
+heatGroup.add(heatPivot);
+worldRoot.add(heatGroup);
+const AN = { mode: 'off', sigma: 0.5, focus: 'all', thr: 50, bedOnly: true, trunks: true,
+             R: [1, 0, 0, 0, 1, 0, 0, 0, 1], last: null, token: 0, orient: null };
+const isIdentity = (R) => R.every((v, i) => Math.abs(v - [1, 0, 0, 0, 1, 0, 0, 0, 1][i]) < 1e-6);
+
+const matBefore = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.42, metalness: 0.12 });
+const matBeforeGhost = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.42, transparent: true, opacity: 0.30, depthWrite: false });
+const matAfter = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.38, metalness: 0.12 });
+const matSuppTree = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45, transparent: true, opacity: 0.72 });
+const matTearoff = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.5, transparent: true, opacity: 0.6 });
+const matResidual = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45, transparent: true, opacity: 0.9 });
+const matFillFree = new THREE.MeshStandardMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.7, roughness: 0.5, metalness: 0.0 });
+const matFillHit = new THREE.MeshStandardMaterial({ color: 0xef4444, transparent: true, opacity: 0.7, roughness: 0.5, metalness: 0.0 });
+const matSuppNorm = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.50, transparent: true, opacity: 0.72 });
+
+const loader = new STLLoader();
+const CACHE = {};
+const OFFSETS = {};
+let METRICS = {};
+let curPart = 'R41';
+let curMode = 'split';
+let curSupp = 'tree';
+let spanX = 120;
+let loadToken = 0;
+
+function showLoadErr(msg) {
+  const el = document.getElementById('load-err');
+  el.textContent = msg; el.style.display = msg ? 'block' : 'none';
+  if (msg) setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+
+// FIX: a missing STL (e.g. no support preview for a part) used to leave the Promise hanging forever.
+function loadGeom(u) {
+  return new Promise((res) => {
+    if (CACHE[u]) return res(CACHE[u]);
+    loader.load(u + '?v=' + Date.now(), (g) => {
+      g.userData.translated = false;
+      // STLLoader gives flat per-face normals, which shows every facet/ripple. Smooth them for the part meshes
+      // (display only): neighbouring faces within 30 deg share a normal, real edges (45 deg ramps etc.) stay crisp.
+      let out = g;
+      if (/\/(before|after)\/[^/]+\.stl/.test(u)) {
+        try { out = toCreasedNormals(g, Math.PI / 6); out.userData = g.userData; } catch (e) { out = g; }
+      }
+      CACHE[u] = out;
+      res(out);
+    }, undefined, () => res(null));
+  });
+}
+
+function invalidatePart(id) {
+  Object.keys(CACHE).forEach((k) => { if (k.includes('/' + id + '.stl') || k.includes('/' + id + '_')) delete CACHE[k]; });
+  delete OFFSETS[id];
+}
+
+function loadPair(id) {
+  const tok = ++loadToken;   // FIX: fast part switching could show the wrong part (stale responses won)
+  const tRej = curSupp === 'tearoff' && (!(METRICS[id] || {}).tearoff || ((METRICS[id] || {}).tearoff.rejected && !(METRICS[id] || {}).tearoff.saved));
+  const sType = curSupp === 'normal' ? 'normal' : (curSupp === 'tearoff' && !tRej ? 'tearoff' : 'tree');
+  const urls = [
+    '/meshes/before/' + id + '.stl',
+    '/meshes/after/' + id + '.stl',
+    '/meshes/supports/' + id + '_before_' + (sType === 'tearoff' ? 'tree' : sType) + '.stl',   // compare against the old tree supports
+    '/meshes/supports/' + id + '_after_' + sType + '.stl',
+  ];
+  Promise.all(urls.map(loadGeom)).then(([gb, ga, gsb, gsa]) => {
+    if (tok !== loadToken) return;
+    beforeGroup.clear(); afterGroup.clear(); suppBeforeGroup.clear(); suppAfterGroup.clear();
+    if (!gb || !ga) { showLoadErr(`Could not load ${!gb ? 'before' : 'after'} mesh for ${id}`); return; }
+    if (!gsb || !gsa) showLoadErr(`No ${sType} support preview STL for ${id} (meshes/supports/) — showing part only.`);
+    if (!OFFSETS[id]) {
+      gb.computeBoundingBox();
+      ga.computeBoundingBox();
+      const cb = new THREE.Vector3();
+      const ca = new THREE.Vector3();
+      gb.boundingBox.getCenter(cb);
+      ga.boundingBox.getCenter(ca);
+      OFFSETS[id] = {
+        b: [-cb.x, -cb.y, -gb.boundingBox.min.z],
+        a: [-ca.x, -ca.y, -ga.boundingBox.min.z],
+      };
+    }
+    const { b: offB, a: offA } = OFFSETS[id];
+    [gb, gsb].forEach((g) => {
+      if (g && !g.userData.translated) { g.translate(offB[0], offB[1], offB[2]); g.computeBoundingBox(); g.userData.translated = true; }
+    });
+    [ga, gsa].forEach((g) => {
+      if (g && !g.userData.translated) { g.translate(offA[0], offA[1], offA[2]); g.computeBoundingBox(); g.userData.translated = true; }
+    });
+    const bb = gb.boundingBox;
+    const ba = ga.boundingBox;
+    const dx = Math.max(bb.max.x - bb.min.x, ba.max.x - ba.min.x);
+    const dz = Math.max(bb.max.z - bb.min.z, ba.max.z - ba.min.z);
+    spanX = Math.max(dx + 45, 95);
+    beforeGroup.add(new THREE.Mesh(gb, curMode === 'overlay' ? matBeforeGhost : matBefore));
+    afterGroup.add(new THREE.Mesh(ga, matAfter));
+    const smat = curSupp === 'normal' ? matSuppNorm : matSuppTree;
+    if (gsb) suppBeforeGroup.add(new THREE.Mesh(gsb, smat));
+    if (gsa) suppAfterGroup.add(new THREE.Mesh(gsa, curSupp === 'tearoff' ? matTearoff : smat));
+    if (curSupp === 'tearoff' && sType === 'tearoff') {   // what Orca's tree algorithm still adds on top of our tear-offs
+      loadGeom('/meshes/supports/' + id + '_after_residual.stl').then((gr) => {
+        if (!gr || tok !== loadToken || curSupp !== 'tearoff') return;
+        if (!gr.userData.translated) { gr.translate(offA[0], offA[1], offA[2]); gr.userData.translated = true; }
+        suppAfterGroup.add(new THREE.Mesh(gr, matResidual));
+      });
+    }
+    // possible FILLS (tear-off braces that could be real material): blue = collision-free, red = collides
+    fetch('/meshes/features/' + encodeURIComponent(id) + '.json?v=' + Date.now()).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((reg) => {
+        if (!reg || !reg.possible || tok !== loadToken || curSupp !== 'tearoff') return;   // only in the Tear-off view
+        reg.possible.forEach((f) => {
+          const file = ((f.details || {}).file || '').replace(/^support_opt\//, '/');
+          if (!file) return;
+          loadGeom(file + '?v=' + Date.now()).then((gf) => {
+            if (!gf || tok !== loadToken || curSupp !== 'tearoff') return;
+            if (!gf.userData.translated) { gf.translate(offA[0], offA[1], offA[2]); gf.userData.translated = true; }
+            const free = (f.details || {}).status === 'free';
+            const mesh = new THREE.Mesh(gf, free ? matFillFree : matFillHit);
+            mesh.userData.isFill = true;
+            afterGroup.add(mesh);
+          });
+        });
+      });
+    applyMode();
+    controls.target.set(0, dz * 0.45, 0);
+    controls.update();
+    if (curTool === 'vertex') rebuildEdgeOverlay();
+    if (AN.mode !== 'off' && !heatPivot.children.length) runAnalysis();   // heatmap follows part switches / applies
+  });
+}
+
+function applyMode() {
+  afterGroup.children.forEach((c) => { if (c.userData && c.userData.isFill) c.visible = curSupp === 'tearoff'; });   // fills: tear-off view only
+  beforeGroup.visible = curMode !== 'after';
+  afterGroup.visible = curMode !== 'before';
+  suppBeforeGroup.visible = curSupp !== 'none' && curMode !== 'after' && curMode !== 'overlay';
+  suppAfterGroup.visible = curSupp !== 'none' && curMode !== 'before';
+  if (beforeGroup.children[0]) {
+    beforeGroup.children[0].material = (curMode === 'overlay') ? matBeforeGhost : matBefore;
+  }
+  const x = curMode === 'split' ? 0.55 * spanX : 0;
+  beforeGroup.position.set(-x, 0, 0);
+  suppBeforeGroup.position.set(-x, 0, 0);
+  afterGroup.position.set(x, 0, 0);
+  suppAfterGroup.position.set(x, 0, 0);
+  editGroup.position.set(x, 0, 0);
+  editGroup.visible = curMode !== 'before';
+  const heatOn = AN.mode !== 'off' && heatPivot.children.length > 0;
+  heatGroup.position.set(x, 0, 0);
+  heatGroup.visible = heatOn && curMode !== 'before';
+  if (afterGroup.children[0]) afterGroup.children[0].visible = !heatOn;
+  if (heatOn) suppAfterGroup.visible = false;
+  editGroup.visible = editGroup.visible && !(heatOn && !isIdentity(AN.R));
+}
+
+function fmtTime(sec) {
+  if (sec == null) return '—';
+  const h = Math.floor(sec / 3600);
+  const m = Math.round((sec % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function renderFeatures() {
+  const el = document.getElementById('features-box');
+  const part = curPart;
+  fetch('/meshes/features/' + encodeURIComponent(part) + '.json?v=' + Date.now())
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((reg) => {
+      if (part !== curPart) return;
+      if (!reg || (!reg.permanent?.length && !reg.removable?.length && !reg.possible?.length)) { el.innerHTML = ''; return; }
+      const esc = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const row = (f, col) => `<div style="font-size:10.5px;color:#cbd5e1;margin:3px 0;line-height:1.35">
+        <b style="color:${col}">${f.id}</b> ${esc(f.title)} <span style="color:#64748b">· ${esc(f.when)}</span></div>`;
+      let html = '<div class="metric-box" style="font-size:11px"><div style="color:#94a3b8;margin-bottom:4px">FEATURES ADDED TO THIS PART</div>';
+      if (reg.permanent?.length) html += '<div style="color:#86efac;margin-top:2px">Permanent (in the part)</div>' + reg.permanent.map((f) => row(f, '#86efac')).join('');
+      if (reg.possible?.length) {
+        const nFree = reg.possible.filter((f) => (f.details || {}).status === 'free').length;
+        html += `<div style="color:#93c5fd;margin-top:6px">Possible fills - braces that could be real material: <b style="color:#3b82f6">${nFree} blue (collision-free)</b>, <b style="color:#ef4444">${reg.possible.length - nFree} red (collide)</b></div>`;
+        html += reg.possible.map((f) => row(f, (f.details || {}).status === 'free' ? '#3b82f6' : '#ef4444')).join('');
+      }
+      if (reg.removable?.length) {
+        html += '<div style="color:#7dd3fc;margin-top:6px">Removable supports (print only, peel off)</div>';
+        reg.removable.forEach((f) => {
+          html += row(f, '#7dd3fc');
+          const z = (f.details && f.details.zones) || [];
+          if (z.length) html += `<div style="font-size:10px;color:#64748b;margin-left:14px">${z.length} zones · ${z.reduce((a, b) => a + (b.pins || 0), 0)} pins · ` +
+            `${f.details.sliced ? f.details.sliced.tear_support_g + ' g (Orca tree: ' + f.details.sliced.orca_tree_support_g + ' g)' : ''}</div>`;
+        });
+      }
+      el.innerHTML = html + '<div style="font-size:10px;color:#64748b;margin-top:4px">Full list: support_opt/meshes/features/' + esc(part) + '.json</div></div>';
+    });
+}
+
+function renderMetrics() {
+  renderFeatures();
+  const m = METRICS[curPart] || {};
+  const info = PARTS.find((p) => p.id === curPart) || {};
+  const stKey = curSupp === 'normal' ? 'normal' : 'tree';
+  const bo = (m.before_orca && m.before_orca[stKey]) || {};
+  const ao = (m.after_orca && m.after_orca[stKey]) || {};
+  const suppLabel = stKey === 'normal' ? 'Normal' : 'Tree (Organic)';
+  const lv = m.live;
+  document.getElementById('supp-rec').textContent = info.rec || '';
+  if (curSupp === 'tearoff') {
+    const t = m.tearoff;
+    document.getElementById('supp-rec').innerHTML = t
+      ? (t.rejected ? (t.saved ? `Tear-offs shown (blue) but NOT used for printing yet: ${t.rejected}. The print file keeps Orca's tree support.` : `Tear-offs not used for this part - showing Orca's own tree support (blue). Reason: ${t.rejected}.`)
+         : `Tear-off supports <b>${t.tear_g} g</b> (Orca tree alone: ${t.orca_tree_g} g) · <span style="color:#fb923c">spots our tear-offs miss (Orca tree on top, outside our walls): <b>${t.residual_uncovered_g ?? '?'} g</b></span> (orange)`)
+      : 'No tear-off supports for this part (Orca adds no tree support here, or not generated yet).';
+  }
+  const cf = m.confirmed;
+  const rnd = m.round || 1;
+  const fmtStamp = (x) => (x || '').replace(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2}).*$/, '$1-$2-$3 $4:$5');
+  const first = (m.rounds && m.rounds[0]) || {};
+  document.getElementById('before-label').textContent = cf ? `Before (confirmed v${rnd - 1})` : 'Before (Original)';
+  document.getElementById('metrics-box').innerHTML = (cf ? `
+    <div style="background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.4);color:#86efac;border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:11px">
+      ✔ <b>Round ${rnd}</b> — red = <b>confirmed v${rnd - 1}</b> (${fmtStamp(cf)}), now the model in <code>models/</code>, shown in print orientation;
+      green = your working copy for the next improvements.<br>
+      Since the original: tree support <b>${first.original_tree_support_g ?? '—'} g → ${(m.before_orca && m.before_orca.tree && m.before_orca.tree.support_g) ?? '—'} g</b>.
+      Original + older versions: <code>support_opt/archive/${curPart}/</code></div>` : '') + `
+    <div style="color:#cbd5e1;margin-bottom:6px">${info.note || ''}</div>
+    <div class="mrow"><span>Before Overhang (>50°)</span><b style="color:#f87171">${m.before_ov_mm2 ?? '—'} mm²</b></div>
+    <div class="mrow"><span>After Overhang (>50°)</span><b style="color:#4ade80">${m.after_ov_mm2 ?? '—'} mm²</b></div>
+    <div class="mrow"><span>Overhang Reduction</span><b style="color:#38bdf8">${m.reduction_pct ?? '—'}%</b></div>
+    ${lv ? `<div style="border-top:1px solid #334155;margin:6px 0;padding-top:6px;color:#a7f3d0;font-size:11px">Live (after your sculpt edits · ${lv.edits ?? '?'} applied)</div>
+    <div class="mrow"><span>Overhang now (>50°, stored orientation)</span><b style="color:#4ade80">${lv.after_ov_mm2} mm²</b></div>
+    ${lv.reduction_pct_vs_before != null ? `<div class="mrow"><span>vs. Before</span><b style="color:#38bdf8">${lv.reduction_pct_vs_before}%</b></div>` : ''}
+    <div class="mrow"><span>Solid</span><b>${lv.watertight ? 'watertight ✓' : '✗'} · ${(lv.faces / 1000).toFixed(0)}k tris · ${(lv.volume_mm3 / 1000).toFixed(1)} cm³</b></div>` : ''}
+    <div class="mrow"><span>Auto-Orient (After)</span><b style="color:#a7f3d0">${m.orient || 'Optimal (0°)'}</b></div>
+    <div style="border-top:1px solid #334155;margin:6px 0;padding-top:6px;color:#94a3b8;font-size:11px">OrcaSlicer 2.5.1 · ${suppLabel} · Auto-Brim · 0.15mm E-foot</div>
+    ${m.orca_stale ? '<div class="stale">⚠ Model edited since this slice — re-slice to refresh the numbers below.</div>' : ''}
+    <div class="mrow"><span>Support Filament (B → A)</span><b style="color:#38bdf8">${bo.support_g ?? '—'}g → ${ao.support_g ?? '—'}g</b></div>
+    <div class="mrow"><span>Total Filament (B → A)</span><b>${bo.total_g ?? '—'}g → ${ao.total_g ?? '—'}g</b></div>
+    <div class="mrow"><span>Ender 6 Time (B → A)</span><b>${fmtTime(bo.time_s)} → ${fmtTime(ao.time_s)}</b></div>
+    <div class="mrow"><span>Manifold Solids</span><b>${m.solids ?? 1} solid</b></div>
+  `;
+}
+
+window.setSupp = (s) => {
+  curSupp = s;
+  ['tree', 'normal', 'tearoff', 'none'].forEach((k) => {
+    const el = document.getElementById('s-' + k);
+    el.classList.toggle('active', k === s);
+    el.classList.toggle('ok', k === s);
+  });
+  renderMetrics();
+  if (s === 'none') applyMode(); else loadPair(curPart);
+};
+
+window.setMode = (m) => {
+  curMode = m;
+  ['split', 'before', 'after', 'overlay'].forEach((k) => {
+    const el = document.getElementById('m-' + k);
+    el.classList.toggle('active', k === m);
+    el.classList.toggle('ok', k === m);
+  });
+  applyMode();
+};
+
+window.selectPart = (id) => {
+  curPart = id;
+  document.querySelectorAll('.part-btn').forEach((b) => b.classList.toggle('active', b.dataset.id === id));
+  if (typeof window.clearEdits === 'function') window.clearEdits();
+  renderMetrics();
+  loadPair(id);
+  refreshHistory();
+  refreshPreset();
+  AN.R = [1, 0, 0, 0, 1, 0, 0, 0, 1]; AN.orient = null;
+  clearHeat();
+};
+
+window.setCam = (which) => {
+  if (which === 'iso') camera.position.set(220, 180, 260);
+  if (which === 'top') camera.position.set(0, 360, 1);
+  if (which === 'side') camera.position.set(340, 60, 0);
+  if (which === 'front') camera.position.set(0, 60, 340);
+  controls.update();
+};
+
+function renderPartList() {
+  const listEl = document.getElementById('part-list');
+  listEl.innerHTML = '';
+  const filtered = PARTS.filter((p) => curGroup === 'all' || p.group === curGroup);
+  document.getElementById('part-count').textContent = filtered.length;
+  filtered.forEach((p) => {
+    const m = METRICS[p.id] || {};
+    const sg = m.before_orca?.tree?.support_g ?? 0;
+    const red = m.reduction_pct ?? 0;
+    const edited = (m.live ? ' ✎' : '') + (m.confirmed ? ' ✔' : '');
+    const badge = m.optimized
+      ? `<span class="badge">-${red}% ov · ${sg.toFixed(1)}g${edited}</span>`
+      : `<span class="badge" style="background:rgba(148,163,184,0.14);color:#cbd5e1;border-color:rgba(148,163,184,0.3)">${sg.toFixed(1)}g supp${edited}</span>`;
+    const btn = document.createElement('button');
+    btn.className = 'part-btn' + (p.id === curPart ? ' active' : '');
+    btn.dataset.id = p.id;
+    btn.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:195px"><b>${p.id}</b> · ${p.name}</span>${badge}`;
+    btn.onclick = () => selectPart(p.id);
+    listEl.appendChild(btn);
+  });
+}
+
+window.setGroup = (g) => {
+  curGroup = g;
+  ['all', 'forklift', 'body', 'pod', 'hoods'].forEach((k) => {
+    document.getElementById('g-' + k).classList.toggle('active', k === g);
+  });
+  renderPartList();
+};
+
+fetch('/meshes/metrics.json?v=' + Date.now()).then((r) => r.json()).then((m) => {
+  METRICS = m;
+  PARTS = Object.keys(m).map((id) => {
+    const rec = m[id];
+    const pn = PART_NOTES[id] || {};
+    const sg = rec.before_orca?.tree?.support_g ?? 0;
+    return {
+      id,
+      name: rec.name || id,
+      group: rec.group || 'other',
+      sg,
+      rec: pn.rec || (sg < 0.05 ? 'Zero support needed — prints flat cleanly!' : `Baseline (${sg.toFixed(2)}g Tree support) — candidate for DfAM optimization.`),
+      note: pn.note || `Baseline geometry (${rec.before_ov_mm2 ?? 0} mm² overhang >50°).`,
+    };
+  }).sort((a, b) => (METRICS[b.id]?.optimized ? 1 : 0) - (METRICS[a.id]?.optimized ? 1 : 0) || b.sg - a.sg);
+  renderPartList();
+  let want = null, wantMode = null, wantSupp = null;
+  try {                                                          // coming back from an auto-refresh: same part / views
+    want = sessionStorage.getItem('rl5.part'); wantMode = sessionStorage.getItem('rl5.mode'); wantSupp = sessionStorage.getItem('rl5.supp');
+    sessionStorage.removeItem('rl5.part');
+  } catch (e) { /* storage blocked */ }
+  selectPart(want && METRICS[want] ? want : (PARTS[0]?.id || 'R41'));
+  if (want && wantMode && typeof window.setMode === 'function') window.setMode(wantMode);
+  if (want && wantSupp && typeof window.setSupp === 'function') window.setSupp(wantSupp);
+}).catch(() => showLoadErr('Could not load meshes/metrics.json'));
+
+// auto-refresh: ask the server every 3 s whether any mesh / registry file changed; reload and return to the same part
+(function () {
+  let fp = null;
+  async function tick() {
+    try {
+      const r = await fetch('/api/fingerprint', { cache: 'no-store' });
+      const j = await r.json();
+      if (fp === null) fp = j.fp;
+      else if (j.fp !== fp) {
+        const busy = (typeof editItems !== 'undefined' && editItems.length > 0) || (typeof vtx !== 'undefined' && vtx.markers && vtx.markers.length > 0);
+        if (busy) {                                           // never wipe markers you have not copied yet: ask instead
+          if (!document.getElementById('rl5-refresh')) {
+            const b = document.createElement('div');
+            b.id = 'rl5-refresh';
+            b.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99;background:#1e3a8a;color:#fff;padding:8px 14px;border-radius:8px;font:13px system-ui;cursor:pointer;box-shadow:0 4px 14px #0008';
+            b.textContent = 'Model files changed - click to refresh (your markers will be cleared)';
+            b.onclick = () => { fp = null; try { sessionStorage.setItem('rl5.part', curPart); } catch (e) { /* ignore */ } location.reload(); };
+            document.body.appendChild(b);
+          }
+        } else {
+          try { sessionStorage.setItem('rl5.part', curPart); sessionStorage.setItem('rl5.mode', curMode); sessionStorage.setItem('rl5.supp', curSupp); } catch (e) { /* ignore */ }
+          location.reload();
+          return;
+        }
+      }
+    } catch (e) { /* server restarting */ }
+    setTimeout(tick, 3000);
+  }
+  tick();
+})();
+
+// ======================== 3D SCULPT & NODE EDITOR ========================
+const tControls = new TransformControls(camera, renderer.domElement);
+tControls.setSize(0.75);
+scene.add(tControls);
+tControls.addEventListener('dragging-changed', (e) => {
+  controls.enabled = !e.value;
+  if (!e.value && vtx.sel.length) rebuildEdgeOverlay();
+});
+tControls.addEventListener('objectChange', () => {
+  if (tControls.object === vtx.pivot) { applyVertexDrag(); return; }
+  rebuildConnectedShapes();
+  renderEditList();
+});
+
+const raycaster = new THREE.Raycaster();
+const mouseNDC = new THREE.Vector2();
+const hoverDot = new THREE.Mesh(
+  new THREE.SphereGeometry(0.9, 14, 10),
+  new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false })
+);
+hoverDot.visible = false;
+hoverDot.renderOrder = 999;
+editGroup.add(hoverDot);
+
+let curTool = 'view';
+let curEditOp = 'ADD';
+let editItems = []; // { id, kind: 'node'|'box'|'wedge'|'connect'|'stroke', op, mesh, nodeIds?, stroke? }
+let selectedItem = null;
+let nodeSeq = 1;
+let shapeSeq = 1;
+let strokeSeq = 1;
+
+function offA() { return (OFFSETS[curPart] && OFFSETS[curPart].a) || [0, 0, 0]; }
+function localToStlRaw(v) { const o = offA(); return [v.x - o[0], v.y - o[1], v.z - o[2]]; }
+function localToStl(v) { return localToStlRaw(v).map((x) => +x.toFixed(2)); }
+
+function makeShapeMat(op) {
+  const col = op === 'CUT' ? 0xf43f5e : 0x38bdf8;
+  return new THREE.MeshStandardMaterial({
+    color: col, roughness: 0.35, transparent: true, opacity: 0.55,
+    side: THREE.DoubleSide, depthWrite: false,
+  });
+}
+
+function makeWedgeGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(-5, -5);
+  s.lineTo(5, -5);
+  s.lineTo(-5, 5);
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 10, bevelEnabled: false });
+  g.translate(0, 0, -5);
+  return g;
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById('apply-status');
+  el.className = cls || '';
+  el.innerHTML = msg;
+}
+
+// ---------- Sculpt brush ----------
+const BRUSH_COL = { mark: 0xfb923c };
+const brush = { mode: 'mark', radius: 2.5, strength: 0.7, active: null };
+const unitSphere = new THREE.SphereGeometry(1, 20, 14);
+const brushMats = {};
+Object.entries(BRUSH_COL).forEach(([k, c]) => {
+  brushMats[k] = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.38, depthWrite: false });
+});
+const brushCursor = new THREE.Mesh(unitSphere, new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.35, depthWrite: false, wireframe: true }));
+brushCursor.visible = false;
+editGroup.add(brushCursor);
+
+window.setBrushMode = (m) => {
+  brush.mode = m;
+  document.querySelectorAll('.brush-mode').forEach((b) => b.classList.toggle('active', b.dataset.m === m));
+  brushCursor.material.color.setHex(BRUSH_COL[m]);
+  if (curTool !== 'brush') setTool('brush');
+};
+window.setBrushRadius = (v) => {
+  brush.radius = Math.min(15, Math.max(0.6, +v));
+  document.getElementById('br-radius').value = brush.radius;
+  document.getElementById('br-radius-v').textContent = brush.radius.toFixed(1) + ' mm';
+  brushCursor.scale.setScalar(brush.radius);
+};
+window.setBrushStrength = (v) => {
+  brush.strength = +v;
+  document.getElementById('br-strength-v').textContent = brush.strength.toFixed(2);
+};
+brushCursor.scale.setScalar(brush.radius);
+
+function rayHitAfter(ev) {
+  const mesh = getAfterMesh();
+  if (!mesh || !afterGroup.visible) return null;
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouseNDC.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  mouseNDC.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouseNDC, camera);
+  const hit = raycaster.intersectObject(mesh, false)[0];
+  return hit ? editGroup.worldToLocal(hit.point.clone()) : null;
+}
+
+function addStrokeDot(group, p, mode, r) {
+  const s = new THREE.Mesh(unitSphere, brushMats[mode]);
+  s.position.copy(p); s.scale.setScalar(r);
+  group.add(s);
+}
+
+// capture phase: runs before OrbitControls/TransformControls, so painting never orbits the camera
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (curTool !== 'brush' || e.button !== 0) return;
+  const p = rayHitAfter(e);
+  if (!p) return;                    // off the mesh -> let the camera orbit
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  controls.enabled = false;
+  renderer.domElement.setPointerCapture(e.pointerId);
+  const group = new THREE.Group();
+  editGroup.add(group);
+  brush.active = { pts: [p], group, mode: brush.mode, radius: brush.radius, strength: brush.strength };
+  addStrokeDot(group, p, brush.mode, brush.radius);
+}, { capture: true });
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (curTool !== 'brush') return;
+  const p = rayHitAfter(e);
+  brushCursor.visible = !!p && !tControls.dragging;
+  if (p) {
+    brushCursor.position.copy(p);
+    const s = localToStl(p);
+    document.getElementById('hover-readout').textContent = `marker r=${brush.radius.toFixed(1)} · STL X=${s[0]}, Y=${s[1]}, Z=${s[2]}`;
+  }
+  const a = brush.active;
+  if (!a || !p) return;
+  const last = a.pts[a.pts.length - 1];
+  const step = Math.max(a.radius * 0.3, 0.25);
+  const dist = last.distanceTo(p);
+  if (dist < step) return;
+  const n = Math.min(Math.ceil(dist / step), 20);
+  for (let i = 1; i <= n; i++) {
+    const q = last.clone().lerp(p, i / n);
+    a.pts.push(q);
+    addStrokeDot(a.group, q, a.mode, a.radius);
+  }
+});
+
+function endStroke() {
+  const a = brush.active;
+  if (!a) return;
+  brush.active = null;
+  controls.enabled = true;
+  const item = { id: 'M' + (strokeSeq++), kind: 'stroke', op: a.mode, mesh: a.group, stroke: a, note: '' };
+  editItems.push(item);
+  renderEditList();
+}
+window.addEventListener('pointerup', endStroke);
+window.addEventListener('pointercancel', endStroke);
+
+// ---------- Live mesh vertex / edge editing ----------
+const vtx = {
+  sel: [],            // selected weld-group ids
+  base: [],           // group positions at selection time
+  pivot: new THREE.Object3D(),
+  start: new THREE.Vector3(),
+  mode: 'edge',
+  markers: [],
+  line: null,
+  overlay: null,
+};
+editGroup.add(vtx.pivot);
+
+function ensureVIndex(g) {
+  if (g.userData.vgroups) return;
+  const pos = g.attributes.position;
+  const map = new Map();
+  const groupOf = new Int32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const k = Math.round(pos.getX(i) * 1000) + ',' + Math.round(pos.getY(i) * 1000) + ',' + Math.round(pos.getZ(i) * 1000);
+    let gi = map.get(k);
+    if (gi === undefined) { gi = map.size; map.set(k, gi); }
+    groupOf[i] = gi;
+  }
+  const groups = Array.from({ length: map.size }, () => []);
+  for (let i = 0; i < pos.count; i++) groups[groupOf[i]].push(i);
+  g.userData.vgroups = groups;
+  g.userData.groupOf = groupOf;
+  g.userData.origPos = pos.array.slice();
+}
+
+function gPos(g, gid) {
+  const i = g.userData.vgroups[gid][0];
+  const p = g.attributes.position;
+  return new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i));
+}
+
+function clearVtxMarkers() {
+  vtx.markers.forEach((m) => editGroup.remove(m));
+  vtx.markers = [];
+  if (vtx.line) { editGroup.remove(vtx.line); vtx.line = null; }
+}
+
+function refreshVtxMarkers() {
+  const am = getAfterMesh();
+  if (!am) return;
+  clearVtxMarkers();
+  const pts = vtx.sel.map((gid) => gPos(am.geometry, gid));
+  pts.forEach((p) => {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false }));
+    s.renderOrder = 998;
+    s.position.copy(p);
+    editGroup.add(s);
+    vtx.markers.push(s);
+  });
+  if (pts.length === 2) {
+    vtx.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false }));
+    vtx.line.renderOrder = 997;
+    editGroup.add(vtx.line);
+  }
+}
+
+function rebuildEdgeOverlay() {
+  const am = getAfterMesh();
+  if (!am) return;
+  if (vtx.overlay) { editGroup.remove(vtx.overlay); vtx.overlay.geometry.dispose(); vtx.overlay = null; }
+  // FIX: EdgesGeometry over a 400k+ triangle sculpted mesh froze the browser on every drag.
+  if (am.geometry.attributes.position.count / 3 > EDGE_OVERLAY_MAX_TRIS) return;
+  vtx.overlay = new THREE.LineSegments(
+    new THREE.EdgesGeometry(am.geometry, 25),
+    new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 })
+  );
+  editGroup.add(vtx.overlay);
+}
+
+function selectVertexGroups(ids, additive) {
+  const am = getAfterMesh();
+  if (!am) return;
+  const g = am.geometry;
+  vtx.sel = additive ? Array.from(new Set([...vtx.sel, ...ids])) : ids.slice();
+  vtx.base = vtx.sel.map((gid) => gPos(g, gid));
+  const c = new THREE.Vector3();
+  vtx.base.forEach((p) => c.add(p));
+  c.divideScalar(Math.max(vtx.base.length, 1));
+  vtx.pivot.position.copy(c);
+  vtx.start.copy(c);
+  tControls.attach(vtx.pivot);
+  tControls.setMode('translate');
+  refreshVtxMarkers();
+  const s = localToStl(c);
+  document.getElementById('hover-readout').textContent =
+    `${vtx.sel.length} vertex group(s) selected · centre STL X=${s[0]}, Y=${s[1]}, Z=${s[2]}`;
+}
+
+function applyVertexDrag() {
+  const am = getAfterMesh();
+  if (!am || !vtx.sel.length) return;
+  const g = am.geometry;
+  const pos = g.attributes.position;
+  const d = vtx.pivot.position.clone().sub(vtx.start);
+  vtx.sel.forEach((gid, k) => {
+    const b = vtx.base[k];
+    g.userData.vgroups[gid].forEach((i) => pos.setXYZ(i, b.x + d.x, b.y + d.y, b.z + d.z));
+  });
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  refreshVtxMarkers();
+  const s = localToStl(vtx.pivot.position);
+  document.getElementById('hover-readout').textContent =
+    `Moving: centre STL X=${s[0]}, Y=${s[1]}, Z=${s[2]} (Δ ${d.x.toFixed(2)}, ${d.y.toFixed(2)}, ${d.z.toFixed(2)} mm)`;
+}
+
+function pickVertexOrEdge(ev, additive) {
+  const mesh = getAfterMesh();
+  if (!mesh || !afterGroup.visible) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouseNDC.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  mouseNDC.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouseNDC, camera);
+  const hit = raycaster.intersectObject(mesh, false)[0];
+  if (!hit || !hit.face) return;
+  const g = mesh.geometry;
+  ensureVIndex(g);
+  const hp = editGroup.worldToLocal(hit.point.clone());
+  const gids = [hit.face.a, hit.face.b, hit.face.c].map((i) => g.userData.groupOf[i]);
+  const pts = gids.map((gid) => gPos(g, gid));
+  if (vtx.mode === 'vertex') {
+    let bi = 0;
+    for (let i = 1; i < 3; i++) if (pts[i].distanceTo(hp) < pts[bi].distanceTo(hp)) bi = i;
+    selectVertexGroups([gids[bi]], additive);
+  } else {
+    let best = [0, 1];
+    let bd2 = Infinity;
+    [[0, 1], [1, 2], [2, 0]].forEach(([i, j]) => {
+      const seg = new THREE.Line3(pts[i], pts[j]);
+      const q = new THREE.Vector3();
+      seg.closestPointToPoint(hp, true, q);
+      const dd = q.distanceTo(hp);
+      if (dd < bd2) { bd2 = dd; best = [i, j]; }
+    });
+    selectVertexGroups([gids[best[0]], gids[best[1]]], additive);
+  }
+}
+
+window.setVtxMode = (m) => {
+  vtx.mode = m;
+  document.getElementById('vm-edge').classList.toggle('active', m === 'edge');
+  document.getElementById('vm-vertex').classList.toggle('active', m === 'vertex');
+  document.getElementById('vm-edge').classList.toggle('ok', m === 'edge');
+  document.getElementById('vm-vertex').classList.toggle('ok', m === 'vertex');
+};
+
+window.resetVertexMoves = () => {
+  const am = getAfterMesh();
+  if (am && am.geometry.userData.origPos) {
+    const g = am.geometry;
+    g.attributes.position.array.set(g.userData.origPos);
+    g.attributes.position.needsUpdate = true;
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+  }
+  if (tControls.object === vtx.pivot) tControls.detach();
+  vtx.sel = [];
+  vtx.base = [];
+  clearVtxMarkers();
+  if (vtx.overlay) { editGroup.remove(vtx.overlay); vtx.overlay.geometry.dispose(); vtx.overlay = null; }
+  if (curTool === 'vertex') rebuildEdgeOverlay();
+};
+
+function vertexMovesSpec(precise) {
+  const am = getAfterMesh();
+  const out = [];
+  if (!am || !am.geometry.userData.origPos) return out;
+  const g = am.geometry;
+  const orig = g.userData.origPos;
+  const conv = precise ? localToStlRaw : localToStl;
+  g.userData.vgroups.forEach((idxs) => {
+    const i = idxs[0];
+    const p = g.attributes.position;
+    const dx = p.getX(i) - orig[i * 3], dy = p.getY(i) - orig[i * 3 + 1], dz = p.getZ(i) - orig[i * 3 + 2];
+    if (Math.hypot(dx, dy, dz) < 0.005) return;
+    out.push({
+      from_stl: conv(new THREE.Vector3(orig[i * 3], orig[i * 3 + 1], orig[i * 3 + 2])),
+      to_stl: conv(new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i))),
+      delta_mm: [+dx.toFixed(2), +dy.toFixed(2), +dz.toFixed(2)],
+    });
+  });
+  return out;
+}
+
+window.toggleEditPanel = () => {
+  const b = document.getElementById('edit-body');
+  const btn = document.getElementById('btn-edit-collapse');
+  const hide = b.style.display !== 'none';
+  b.style.display = hide ? 'none' : 'block';
+  btn.textContent = hide ? 'Show' : 'Hide';
+};
+
+window.setTool = (t) => {
+  if (t !== 'view' && AN.mode === 'print' && !isIdentity(AN.R)) {
+    anStatus('Editing is paused while you preview another orientation — press Reset (or apply the orientation) first.', 'err');
+    t = 'view';
+  }
+  curTool = t;
+  ['view', 'brush', 'node', 'select', 'vertex'].forEach((k) => {
+    const b = document.getElementById('t-' + k);
+    if (b) b.classList.toggle('active', k === t);
+  });
+  hoverDot.visible = false;
+  brushCursor.visible = false;
+  if (t === 'vertex') {
+    if (tControls.object && tControls.object !== vtx.pivot) { tControls.detach(); selectedItem = null; }
+    rebuildEdgeOverlay();
+  } else {
+    if (tControls.object === vtx.pivot) tControls.detach();
+    clearVtxMarkers();
+    vtx.sel = [];
+    if (vtx.overlay) { editGroup.remove(vtx.overlay); vtx.overlay.geometry.dispose(); vtx.overlay = null; }
+  }
+  if (t === 'view' || t === 'brush') {
+    tControls.detach();
+    selectedItem = null;
+    renderEditList();
+  }
+  renderer.domElement.style.cursor = (t === 'node' || t === 'vertex' || t === 'brush') ? 'crosshair' : 'default';
+};
+
+window.setEditOp = (op) => {
+  curEditOp = op;
+  document.getElementById('op-add').classList.toggle('active', op === 'ADD');
+  document.getElementById('op-cut').classList.toggle('active', op === 'CUT');
+  if (selectedItem && (selectedItem.kind === 'box' || selectedItem.kind === 'wedge' || selectedItem.kind === 'connect')) {
+    selectedItem.op = op;
+    if (selectedItem.mesh.material && selectedItem.mesh.material.color) {
+      selectedItem.mesh.material.color.setHex(op === 'CUT' ? 0xf43f5e : 0x38bdf8);
+    }
+    renderEditList();
+  }
+};
+
+function selectEditItem(item) {
+  selectedItem = item;
+  editItems.forEach((it) => {
+    if (it.kind === 'node') it.mesh.material.color.setHex(it === item ? 0xfacc15 : 0xf97316);
+  });
+  if (item && item.kind !== 'connect' && item.kind !== 'stroke') {
+    tControls.attach(item.mesh);
+    if (item.kind === 'node') tControls.setMode('translate');
+  } else {
+    tControls.detach();
+  }
+  renderEditList();
+}
+
+function getAfterMesh() {
+  return afterGroup.children[0] || null;
+}
+
+function raycastAfter(ev) {
+  const mesh = getAfterMesh();
+  if (!mesh || !afterGroup.visible) return null;
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouseNDC.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  mouseNDC.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouseNDC, camera);
+  const hits = raycaster.intersectObject(mesh, false);
+  if (!hits.length) return null;
+  const hit = hits[0];
+  const localPt = editGroup.worldToLocal(hit.point.clone());
+  if (document.getElementById('chk-snap').checked && hit.face) {
+    const pos = mesh.geometry.attributes.position;
+    let best = localPt;
+    let bestD = 2.5;
+    for (const vi of [hit.face.a, hit.face.b, hit.face.c]) {
+      const vp = new THREE.Vector3(pos.getX(vi), pos.getY(vi), pos.getZ(vi));
+      const d = vp.distanceTo(localPt);
+      if (d < bestD) { bestD = d; best = vp; }
+    }
+    return best;
+  }
+  return localPt;
+}
+
+function addNodeAt(localPt) {
+  const id = 'P' + (nodeSeq++);
+  const m = new THREE.Mesh(
+    new THREE.SphereGeometry(1.15, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+  );
+  m.position.copy(localPt);
+  editGroup.add(m);
+  const item = { id, kind: 'node', op: curEditOp, mesh: m, note: '' };
+  editItems.push(item);
+  selectEditItem(item);
+}
+
+window.addPrimitive = (kind) => {
+  const id = (kind === 'box' ? 'B' : 'W') + (shapeSeq++);
+  const geom = kind === 'box' ? new THREE.BoxGeometry(10, 10, 10) : makeWedgeGeometry();
+  const m = new THREE.Mesh(geom, makeShapeMat(curEditOp));
+  const lastNode = [...editItems].reverse().find((it) => it.kind === 'node');
+  if (lastNode) {
+    m.position.copy(lastNode.mesh.position);
+  } else {
+    const am = getAfterMesh();
+    if (am) {
+      am.geometry.computeBoundingBox();
+      am.geometry.boundingBox.getCenter(m.position);
+    }
+  }
+  editGroup.add(m);
+  const item = { id, kind, op: curEditOp, mesh: m };
+  editItems.push(item);
+  setTool('select');
+  selectEditItem(item);
+};
+
+function buildConnectObject(nodeIds, op) {
+  const pts = nodeIds
+    .map((nid) => editItems.find((it) => it.id === nid))
+    .filter(Boolean)
+    .map((it) => it.mesh.position.clone());
+  if (pts.length < 2) return null;
+  if (pts.length === 2) {
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    return new THREE.Line(g, new THREE.LineBasicMaterial({ color: op === 'CUT' ? 0xf43f5e : 0xfacc15 }));
+  }
+  if (pts.length === 3) {
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    g.computeVertexNormals();
+    return new THREE.Mesh(g, makeShapeMat(op));
+  }
+  try {
+    const g = new ConvexGeometry(pts);
+    return new THREE.Mesh(g, makeShapeMat(op));
+  } catch (e) {
+    const g = new THREE.BufferGeometry().setFromPoints([...pts, pts[0]]);
+    return new THREE.Line(g, new THREE.LineBasicMaterial({ color: op === 'CUT' ? 0xf43f5e : 0xfacc15 }));
+  }
+}
+
+function rebuildConnectedShapes() {
+  editItems.forEach((it) => {
+    if (it.kind !== 'connect') return;
+    editGroup.remove(it.mesh);
+    if (it.mesh.geometry) it.mesh.geometry.dispose();
+    const next = buildConnectObject(it.nodeIds, it.op);
+    if (next) {
+      it.mesh = next;
+      editGroup.add(next);
+    }
+  });
+}
+
+window.connectNodes = () => {
+  const nodes = editItems.filter((it) => it.kind === 'node');
+  if (nodes.length < 2) {
+    document.getElementById('hover-readout').textContent = 'Place at least 2 nodes first (4+ nodes make a solid you can apply).';
+    return;
+  }
+  const nodeIds = nodes.map((n) => n.id);
+  const obj = buildConnectObject(nodeIds, curEditOp);
+  if (!obj) return;
+  editGroup.add(obj);
+  const id = 'C' + (shapeSeq++);
+  const item = { id, kind: 'connect', op: curEditOp, mesh: obj, nodeIds };
+  editItems.push(item);
+  selectEditItem(item);
+};
+
+function disposeItem(it) {
+  editGroup.remove(it.mesh);
+  if (it.kind !== 'stroke' && it.mesh.geometry) it.mesh.geometry.dispose();   // strokes share one sphere geometry
+}
+
+window.deleteEditItem = (id) => {
+  const idx = editItems.findIndex((it) => it.id === id);
+  if (idx < 0) return;
+  const it = editItems[idx];
+  if (selectedItem === it) { tControls.detach(); selectedItem = null; }
+  disposeItem(it);
+  editItems.splice(idx, 1);
+  rebuildConnectedShapes();
+  renderEditList();
+};
+
+window.undoEdit = () => {
+  if (!editItems.length) return;
+  window.deleteEditItem(editItems[editItems.length - 1].id);
+};
+
+window.clearEdits = () => {
+  window.resetVertexMoves();
+  tControls.detach();
+  selectedItem = null;
+  if (brush.active) { editGroup.remove(brush.active.group); brush.active = null; controls.enabled = true; }
+  editItems.forEach(disposeItem);
+  editItems = [];
+  nodeSeq = 1;
+  shapeSeq = 1;
+  strokeSeq = 1;
+  renderEditList();
+};
+
+function renderEditList() {
+  document.getElementById('edit-count').textContent = String(editItems.length);
+  const el = document.getElementById('edit-list');
+  if (!editItems.length) {
+    el.innerHTML = '<div style="color:#64748b;font-size:10.5px;padding:4px 0">No markers yet. Pick "Mark Region" and paint on the green mesh, or "Mark Point" and click it.</div>';
+    return;
+  }
+  el.innerHTML = '';
+  const esc = (t) => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  editItems.forEach((it) => {
+    const row = document.createElement('div');
+    row.className = 'edit-item' + (it === selectedItem ? ' sel' : '');
+    row.style.cssText = 'flex-direction:column;align-items:stretch;gap:4px';
+    let desc;
+    if (it.kind === 'node') {
+      desc = `<b style="color:#facc15">${it.id}</b> point [${localToStl(it.mesh.position).join(', ')}]`;
+    } else {
+      desc = `<b style="color:#fb923c">${it.id}</b> region · r=${it.stroke.radius.toFixed(1)} mm · ${it.stroke.pts.length} pts`;
+    }
+    row.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${desc}</span><button class="del" title="Delete">×</button></div>` +
+      `<textarea rows="2" placeholder="What should change here? e.g. smooth this bump, blend into the wall, remove this bubble…" style="width:100%;box-sizing:border-box;resize:vertical;font:11px/1.35 inherit;background:#0b1220;color:#e2e8f0;border:1px solid #334155;border-radius:5px;padding:4px 6px">${esc(it.note)}</textarea>`;
+    const ta = row.querySelector('textarea');
+    ta.oninput = () => { it.note = ta.value; };
+    ta.onclick = (e) => e.stopPropagation();
+    ta.onkeydown = (e) => e.stopPropagation();
+    row.onclick = (e) => {
+      if (e.target.classList.contains('del')) return window.deleteEditItem(it.id);
+      selectEditItem(it);
+    };
+    el.appendChild(row);
+  });
+}
+
+// ---------- Apply to model (server) ----------
+function buildOps() {
+  const ops = [];
+  const moves = vertexMovesSpec(true);
+  if (moves.length) ops.push({ type: 'vertex_moves', moves });
+  const o = offA();
+  const T = new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]);
+  editItems.forEach((it) => {
+    if (it.kind === 'stroke') {
+      const s = it.stroke;
+      ops.push({ type: 'brush', mode: s.mode, radius: s.radius, strength: s.strength, points_stl: s.pts.map(localToStlRaw) });
+    } else if (it.kind === 'box' || it.kind === 'wedge') {
+      it.mesh.updateMatrix();
+      const M = T.clone().multiply(it.mesh.matrix);
+      ops.push({ type: 'prim', shape: it.kind, op: it.op, matrix_stl: Array.from(M.elements) });
+    } else if (it.kind === 'connect' && it.nodeIds.length >= 4) {
+      const v = it.nodeIds.map((nid) => editItems.find((x) => x.id === nid)).filter(Boolean).map((x) => localToStlRaw(x.mesh.position));
+      ops.push({ type: 'hull', op: it.op, vertices_stl: v });
+    }
+  });
+  return ops;
+}
+
+let busy = false;
+function setBusy(b) {
+  busy = b;
+  ['btn-apply', 'btn-undo-apply'].forEach((id) => { document.getElementById(id).disabled = b; });
+}
+
+async function postJSON(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let j = {};
+  try { j = await r.json(); } catch (e) { j = { ok: false, error: `HTTP ${r.status}` }; }
+  return j;
+}
+
+function afterReload(j) {
+  if (j.metrics) { METRICS[curPart] = j.metrics; }
+  invalidatePart(curPart);
+  window.clearEdits();
+  loadPair(curPart);
+  renderMetrics();
+  renderPartList();
+  showHistory(j.snapshots);
+  clearHeat();
+}
+
+window.applyToModel = async () => {
+  if (busy) return;
+  const ops = buildOps();
+  if (!ops.length) { setStatus('Nothing to apply — paint strokes, add shapes (box/wedge/4+ node hull) or move vertices first.', 'err'); return; }
+  setBusy(true);
+  const t0 = performance.now();
+  setStatus(`<span class="spin"></span>Applying ${ops.length} edit(s) to ${curPart}… (usually 10–60 s)`, 'busy');
+  try {
+    const j = await postJSON('/api/apply', { part: curPart, ops, use_preset: document.getElementById('chk-preset').checked });
+    if (!j.ok) { setStatus('✗ ' + (j.error || 'failed') + '\nModel unchanged.', 'err'); return; }
+    const r = j.report;
+    const dv = r.volume_mm3 - r.volume_before_mm3;
+    setStatus(`✓ Applied in ${((performance.now() - t0) / 1000).toFixed(0)} s · watertight solid · ${(r.faces / 1000).toFixed(0)}k tris\n` +
+      `Overhang ${r.overhang_before_mm2} → ${r.overhang_mm2} mm² · volume ${dv >= 0 ? '+' : ''}${dv.toFixed(0)} mm³` +
+      (r.warnings.length ? '\n⚠ ' + r.warnings.join('\n⚠ ') : ''), 'ok');
+    afterReload(j);
+  } catch (e) {
+    setStatus('✗ ' + e, 'err');
+  } finally { setBusy(false); }
+};
+
+window.undoApply = async (reset) => {
+  if (busy) return;
+  if (reset && !confirm(`Reset ${curPart} to the state before your first sculpt apply?`)) return;
+  setBusy(true);
+  try {
+    const j = await postJSON(reset ? '/api/reset' : '/api/undo', { part: curPart });
+    if (!j.ok) { setStatus('✗ ' + (j.error || 'failed'), 'err'); return; }
+    setStatus(reset ? '↺ Reset to original.' : '↶ Undid last apply.', 'ok');
+    afterReload(j);
+  } finally { setBusy(false); }
+};
+
+window.downloadAfter = () => {
+  const a = document.createElement('a');
+  a.href = `/meshes/after/${curPart}.stl?download=1&v=${Date.now()}`;
+  a.download = `${curPart}_after.stl`;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+function showHistory(snaps) {
+  const n = Math.max((snaps || []).length - 1, 0);
+  document.getElementById('hist-info').textContent = snaps && snaps.length
+    ? `${n} applied edit(s) saved · original kept in meshes/after/.history/${curPart}/`
+    : 'No sculpt edits applied to this part yet.';
+}
+function refreshHistory() {
+  fetch('/api/history?part=' + encodeURIComponent(curPart)).then((r) => r.json()).then((j) => showHistory(j.snapshots)).catch(() => {});
+}
+function refreshPreset() {
+  fetch('/api/preset?part=' + encodeURIComponent(curPart)).then((r) => r.json()).then((j) => {
+    const p = j.preset;
+    document.getElementById('preset-info').textContent = p ? `(${p.protect.length} regions)` : '(none for this part)';
+    document.getElementById('chk-preset').disabled = !p;
+  }).catch(() => {});
+}
+
+window.confirmModel = async () => {
+  if (busy) return;
+  const part = curPart;                                  // locked: switching parts later cannot redirect this
+  const st = document.getElementById('confirm-status');
+  const btn = document.getElementById('btn-confirm');
+  const say = (t, c) => { st.textContent = t; st.style.color = c || '#94a3b8'; };
+  btn.disabled = true; say('Checking ' + part + ' against its source model… (can take up to a minute)');
+  try {
+    const chk = await postJSON('/api/confirm', { part, dry_run: true });
+    if (!chk.ok) { say('✗ ' + part + ': ' + (chk.error || 'check failed') + '\nNothing was replaced.', '#fca5a5'); return; }
+    if (!chk.fit.ok) {
+      say('✗ ' + part + ': cannot verify the orientation against ' + chk.source + ' (' + chk.fit.matching_surface_pct +
+          '% of the surface matches).\nNothing was replaced.', '#fca5a5'); return;
+    }
+    const msg = 'Replace the original model of ' + part + ' with the updated one?\n\n' +
+      'File replaced:  ' + chk.source + '\n' +
+      'Old file goes to:  ' + chk.archive_root + '/<timestamp>/\n' +
+      'Print file written:  support_opt/print/' + part + '.3mf\n' +
+      'Applied edits included:  ' + chk.edits_in_history + '\n' +
+      'Orientation check: OK (' + chk.fit.matching_surface_pct + '% of the surface matches)\n\n' +
+      'The updated mesh is written back in the source model\'s own orientation. A .step file next to it is NOT changed.';
+    if (!confirm(msg)) { say('Cancelled — nothing changed.'); return; }
+    say('Replacing ' + part + '…');
+    const j = await postJSON('/api/confirm', { part, dry_run: false, expect_source: chk.source });
+    if (!j.ok) { say('✗ ' + part + ': ' + (j.error || 'failed') + '\nNothing was replaced.', '#fca5a5'); return; }
+    say('✓ ' + part + ': ' + j.source + ' replaced.\nOld model archived in ' + j.archive + '/\nPrint file: ' + j.print_3mf, '#86efac');
+  } catch (e) {
+    say('✗ ' + e, '#fca5a5');
+  } finally { btn.disabled = false; }
+};
+
+window.copyEditSpec = () => {
+  const m = METRICS[curPart] || {};
+  const r2 = (v) => +v.toFixed(2);
+  const markers = editItems.filter((it) => it.kind === 'stroke').map((it) => {
+    const all = it.stroke.pts.map(localToStl);
+    const lo = [0, 1, 2].map((k) => r2(Math.min(...all.map((q) => q[k]))));
+    const hi = [0, 1, 2].map((k) => r2(Math.max(...all.map((q) => q[k]))));
+    const keep = Math.max(1, Math.ceil(all.length / 24));          // compact: at most ~24 path points
+    const path = all.filter((_, i) => i % keep === 0 || i === all.length - 1);
+    return {
+      id: it.id, type: 'region', note: (it.note || '').trim() || undefined,
+      brush_radius_mm: it.stroke.radius,
+      center_stl: [0, 1, 2].map((k) => r2(all.reduce((s2, q) => s2 + q[k], 0) / all.length)),
+      bounds_stl: { min: lo, max: hi },
+      path_stl: path,
+    };
+  });
+  const points = editItems.filter((it) => it.kind === 'node').map((it) => ({
+    id: it.id, type: 'point', note: (it.note || '').trim() || undefined, stl_xyz: localToStl(it.mesh.position),
+  }));
+  const spec = {
+    part_id: curPart,
+    orient: m.orient || 'Optimal (0°)',
+    how_to_read: 'Markers only point at areas. Coordinates are STL mm. For each marker, work out a suitable, elegant edit from its note and the surrounding geometry (not a literal brush stroke), keep the result one watertight solid, and do not harm connections, mating faces or clearances with other parts.',
+    note: document.getElementById('edit-note').value.trim() || undefined,
+    markers,
+    points,
+  };
+  const txt = '```json\n' + JSON.stringify(spec, null, 2) + '\n```';
+  const done = () => {
+    const btn = document.getElementById('btn-copy-spec');
+    btn.textContent = 'Copied! Paste into chat';
+    setTimeout(() => { btn.textContent = 'Copy Spec for Agent'; }, 1800);
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt, done));
+  } else fallbackCopy(txt, done);
+};
+function fallbackCopy(txt, done) {
+  const ta = document.createElement('textarea');
+  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { prompt('Copy the spec:', txt); }
+  ta.remove();
+}
+
+let ptrDownPos = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { ptrDownPos = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (curTool !== 'node') return;
+  const pt = raycastAfter(e);
+  if (pt) {
+    hoverDot.visible = true;
+    hoverDot.position.copy(pt);
+    const s = localToStl(pt);
+    document.getElementById('hover-readout').textContent = `After STL: X=${s[0]}, Y=${s[1]}, Z=${s[2]} mm`;
+  } else {
+    hoverDot.visible = false;
+  }
+});
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!ptrDownPos || tControls.dragging) return;
+  const moved = Math.hypot(e.clientX - ptrDownPos[0], e.clientY - ptrDownPos[1]);
+  ptrDownPos = null;
+  if (moved > 5) return; // ignore orbit drag
+  if (curTool === 'node') {
+    const pt = raycastAfter(e);
+    if (pt) addNodeAt(pt);
+  } else if (curTool === 'vertex') {
+    pickVertexOrEdge(e, e.shiftKey);
+  } else if (curTool === 'select') {
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouseNDC, camera);
+    const pickable = editItems.filter((it) => it.kind !== 'connect' && it.kind !== 'stroke').map((it) => it.mesh);
+    const hits = raycaster.intersectObjects(pickable, false);
+    if (hits.length) {
+      const found = editItems.find((it) => it.mesh === hits[0].object);
+      if (found) selectEditItem(found);
+    }
+  }
+});
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if (curTool === 'brush') {
+    if (e.key === '[') return setBrushRadius(brush.radius - 0.5);
+    if (e.key === ']') return setBrushRadius(brush.radius + 0.5);
+  }
+  if (e.key === 'g' || e.key === 'G') tControls.setMode('translate');
+  else if (e.key === 's' || e.key === 'S') { if (selectedItem && selectedItem.kind !== 'node' && selectedItem.kind !== 'stroke') tControls.setMode('scale'); }
+  else if (e.key === 'r' || e.key === 'R') { if (selectedItem && selectedItem.kind !== 'node' && selectedItem.kind !== 'stroke') tControls.setMode('rotate'); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedItem) window.deleteEditItem(selectedItem.id);
+  else if (e.key === 'Escape') setTool('view');
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ======================== DfAM HEATMAPS ========================
+const plyLoader = new PLYLoader();
+const heatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
+let focusMarker = null;
+
+function anStatus(msg, cls) { const el = document.getElementById('an-status'); el.className = cls || ''; el.innerHTML = msg || ''; }
+function clearHeat() {
+  heatPivot.children.slice().forEach((c) => { heatPivot.remove(c); if (c.geometry && c.geometry !== unitSphere) c.geometry.dispose(); });
+  if (focusMarker) { heatGroup.remove(focusMarker); focusMarker = null; }
+  applyMode();
+}
+function mul3(A, B) {
+  const C = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) C[i * 3 + j] += A[i * 3 + k] * B[k * 3 + j];
+  return C;
+}
+function rotM(axis, deg) {
+  const a = deg * Math.PI / 180, c = Math.round(Math.cos(a) * 1e9) / 1e9, s = Math.round(Math.sin(a) * 1e9) / 1e9;
+  if (axis === 'x') return [1, 0, 0, 0, c, -s, 0, s, c];
+  if (axis === 'y') return [c, 0, s, 0, 1, 0, -s, 0, c];
+  return [c, -s, 0, s, c, 0, 0, 0, 1];
+}
+function updatePivot() {
+  const o = offA();
+  const R = AN.mode === 'print' ? AN.R : [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const Rm = new THREE.Matrix4().set(R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1);
+  const M = Rm.clone().multiply(new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]));
+  const mesh = heatPivot.children.find((c) => c.isMesh && c.geometry !== unitSphere);
+  if (mesh) {   // drop the rotated part onto the grid, centred
+    const p = mesh.geometry.attributes.position, v = new THREE.Vector3(), lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate();
+    for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(M); lo.min(v); hi.max(v); }
+    M.premultiply(new THREE.Matrix4().makeTranslation(-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z));
+  }
+  heatPivot.matrix.copy(M);
+  heatPivot.matrixWorldNeedsUpdate = true;
+}
+
+window.setAnalysis = (mode) => {
+  AN.mode = mode;
+  ['off', 'sharp', 'print'].forEach((k) => document.getElementById('an-' + k).classList.toggle('active', k === mode));
+  document.getElementById('an-sharp-box').style.display = mode === 'sharp' ? 'block' : 'none';
+  document.getElementById('an-print-box').style.display = mode === 'print' ? 'block' : 'none';
+  document.getElementById('an-info').style.display = mode === 'off' ? 'none' : 'block';
+  document.getElementById('an-hot').innerHTML = '';
+  clearHeat();
+  if (mode === 'off') { anStatus(''); return; }
+  if (mode === 'sharp' && curTool === 'view') {} // editing stays available in sharp mode
+  runAnalysis();
+};
+window.setSigma = (v) => { AN.sigma = v; document.querySelectorAll('.an-sig').forEach((b) => b.classList.toggle('active', +b.dataset.v === v)); runAnalysis(); };
+window.setFocus = (v) => { AN.focus = v; document.querySelectorAll('.an-foc').forEach((b) => b.classList.toggle('active', b.dataset.v === v)); runAnalysis(); };
+window.setThr = (v) => { AN.thr = +v; runAnalysis(); };
+window.setBedOnly = (v) => { AN.bedOnly = v; runAnalysis(); };
+window.toggleTrunks = (v) => { AN.trunks = v; heatPivot.children.forEach((c) => { if (c.userData.trunk) c.visible = v; }); };
+window.rotPreview = (axis, deg) => {
+  if (AN.mode !== 'print') return;
+  if (curTool !== 'view') setTool('view');
+  AN.R = mul3(rotM(axis, deg), AN.R); AN.orient = null; runAnalysis();
+};
+window.resetPreview = () => { AN.R = [1, 0, 0, 0, 1, 0, 0, 0, 1]; AN.orient = null; runAnalysis(); };
+
+async function runAnalysis() {
+  if (AN.mode === 'off' || !OFFSETS[curPart]) return;
+  const tok = ++AN.token;
+  anStatus('<span class="spin"></span>Analysing ' + curPart + '… (a few seconds; first run per model is slower)', 'busy');
+  const body = { part: curPart, kind: AN.mode, sigma: AN.sigma, focus: AN.focus, thr: AN.thr, bed_only: AN.bedOnly, R: AN.R };
+  let j;
+  try { j = await postJSON('/api/analyze', body); } catch (e) { j = { ok: false, error: String(e) }; }
+  if (tok !== AN.token) return;
+  if (!j.ok) { anStatus('✗ ' + (j.error || 'analysis failed') + (String(j.error).includes('No module') ? '\nInstall the geometry libraries (see README_SCULPT.md).' : ''), 'err'); return; }
+  AN.last = j;
+  plyLoader.load(j.ply, (g) => {
+    if (tok !== AN.token) return;
+    const o = offA();
+    g.translate(o[0], o[1], o[2]);
+    g.computeVertexNormals();
+    clearHeat();
+    heatPivot.add(new THREE.Mesh(g, heatMat));
+    if (AN.mode === 'print') addTrunks(j);
+    updatePivot();
+    applyMode();
+    renderAnInfo(j);
+    anStatus('');
+  }, undefined, () => anStatus('✗ could not load heatmap mesh', 'err'));
+}
+
+function addTrunks(j) {
+  const o = offA();
+  const segBed = [], segPart = [];
+  (j.trunks || []).forEach((t) => {
+    const arr = t.on_part ? segPart : segBed;
+    arr.push(t.a[0] + o[0], t.a[1] + o[1], t.a[2] + o[2], t.b[0] + o[0], t.b[1] + o[1], t.b[2] + o[2]);
+  });
+  [[segBed, 0xfb923c], [segPart, 0xe879f9]].forEach(([arr, col]) => {
+    if (!arr.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    const ls = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 }));
+    ls.userData.trunk = true; ls.visible = AN.trunks; heatPivot.add(ls);
+  });
+  const im = new THREE.MeshBasicMaterial({ color: 0xff00ff });
+  (j.island_points || []).forEach((p) => {
+    const s = new THREE.Mesh(unitSphere, im); s.scale.setScalar(1.2);
+    s.position.set(p[0] + o[0], p[1] + o[1], p[2] + o[2]); s.userData.trunk = true; s.visible = AN.trunks; heatPivot.add(s);
+  });
+}
+
+function renderAnInfo(j) {
+  const info = document.getElementById('an-info');
+  const hot = document.getElementById('an-hot');
+  hot.innerHTML = '';
+  if (AN.mode === 'sharp') {
+    const b = j.bands;
+    info.innerHTML = `<div class="mrow"><span>Razor-sharp surface (≤1 mm)</span><b style="color:#f87171">${j.razor_area_pct}%</b></div>
+      <div class="mrow"><span>Sharp spots (clustered)</span><b>${j.n_hotspots}</b></div>
+      <div style="color:#64748b;font-size:10px;margin-top:3px">${j.resolution_note}. Inside corners concentrate stress; outside edges mostly matter for looks, handling and first-layer curl.</div>`;
+    (j.hotspots || []).forEach((h, i) => {
+      const r = document.createElement('div');
+      r.className = 'hot-row';
+      r.innerHTML = `<span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis"><b style="color:${h.concave ? '#f87171' : '#fdba74'}">${h.concave ? 'Inside' : 'Outside'}</b> R≈${h.min_radius_mm} mm · ${h.length_mm} mm long</span>
+        <span><button title="Fly to">👁</button> <button title="Add a Smooth brush stroke here">Smooth</button></span>`;
+      const [bFly, bSm] = r.querySelectorAll('button');
+      bFly.onclick = () => flyTo(h.center);
+      bSm.onclick = () => smoothHotspot(h);
+      hot.appendChild(r);
+    });
+  } else {
+    const cal = (j.calibrated_on || []).join(', ');
+    document.getElementById('an-cal').textContent = cal ? `calibrated on ${cal}` : 'default calibration';
+    info.innerHTML = `<div class="mrow"><span>Overhang > ${j.threshold_deg}°</span><b style="color:#fb923c">${j.overhang_mm2} mm²</b></div>
+      <div class="mrow"><span>Est. tree support</span><b style="color:#38bdf8">≈ ${j.est_support_g} g</b></div>
+      <div class="mrow"><span>Support landing on the part</span><b style="color:${j.lands_on_part_pct > 20 ? '#e879f9' : '#cbd5e1'}">${j.lands_on_part_mm2} mm² (${j.lands_on_part_pct}%)</b></div>
+      ${j.bed_only && j.lands_on_part_mm2 > 0 ? '<div class="stale">⚠ With "touching buildplate only" these magenta areas get NO support (sag / failed print), unless you allow supports on the model.</div>' : ''}
+      <div class="mrow"><span>Islands (start mid-air)</span><b style="color:${j.islands ? '#e879f9' : '#cbd5e1'}">${j.islands}</b></div>
+      <div class="mrow"><span>Height · bed contact</span><b>${j.height_mm} mm · ${j.bed_contact_mm2} mm²</b></div>`;
+    renderOrientTable();
+  }
+}
+
+function flyTo(stl) {
+  const o = offA();
+  const local = new THREE.Vector3(stl[0] + o[0], stl[1] + o[1], stl[2] + o[2]);
+  heatGroup.updateMatrixWorld(true);
+  const w = local.clone().applyMatrix4(heatPivot.matrixWorld);
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(w);
+  camera.position.copy(w.clone().add(dir.multiplyScalar(70)));
+  controls.update();
+  if (focusMarker) heatGroup.remove(focusMarker);
+  focusMarker = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
+  focusMarker.position.copy(heatGroup.worldToLocal(w.clone()));
+  heatGroup.add(focusMarker);
+}
+
+function smoothHotspot(h) {
+  const o = offA();
+  const pts = h.stroke.map((p) => new THREE.Vector3(p[0] + o[0], p[1] + o[1], p[2] + o[2]));
+  const group = new THREE.Group(); editGroup.add(group);
+  const r = h.concave ? 3.0 : 2.0;
+  pts.forEach((p) => addStrokeDot(group, p, 'smooth', r));
+  const stroke = { pts, group, mode: 'smooth', radius: r, strength: 0.9 };
+  editItems.push({ id: 'S' + (strokeSeq++), kind: 'stroke', op: 'smooth', mesh: group, stroke });
+  renderEditList();
+  setStatus(`Added a Smooth stroke (r=${r} mm) on that ${h.concave ? 'inside corner' : 'edge'} — add more, then press Apply to Model.`, 'ok');
+}
+
+window.findOrientations = async () => {
+  if (AN.mode !== 'print') return;
+  anStatus('<span class="spin"></span>Scoring ~650 orientations (flat faces + sphere sweep)…', 'busy');
+  const j = await postJSON('/api/analyze', { part: curPart, kind: 'orient', thr: AN.thr, bed_only: AN.bedOnly });
+  if (!j.ok) { anStatus('✗ ' + j.error, 'err'); return; }
+  AN.orient = j.candidates; anStatus('');
+  renderOrientTable();
+};
+function renderOrientTable() {
+  const el = document.getElementById('an-or');
+  if (!AN.orient) { el.innerHTML = ''; return; }
+  const cur = AN.R.map((v) => v.toFixed(3)).join();
+  el.innerHTML = `<table class="or"><tr><th>Orientation</th><th>supp g</th><th>ov mm²</th><th>on part</th><th>isl</th><th>h</th></tr>` +
+    AN.orient.map((r, i) => `<tr class="pick ${r.R.map((v) => v.toFixed(3)).join() === cur ? 'cur' : ''}" data-i="${i}">
+      <td>${i === 0 ? '★ ' : ''}${r.label}</td><td>${r.est_support_g}</td><td>${r.overhang_mm2.toFixed(0)}</td><td>${r.lands_on_part_pct}%</td><td>${r.islands}</td><td>${r.height_mm.toFixed(0)}</td></tr>`).join('') + '</table>';
+  el.querySelectorAll('tr.pick').forEach((tr) => { tr.onclick = () => { AN.R = AN.orient[+tr.dataset.i].R.slice(); runAnalysis(); }; });
+}
+
+window.applyOrientation = async () => {
+  if (AN.mode !== 'print' || isIdentity(AN.R)) { anStatus('Preview a different orientation first (rotate buttons or the table).', 'err'); return; }
+  if (!confirm(`Re-orient ${curPart} in meshes/after/ to this orientation? (undo is available)`)) return;
+  setBusy(true);
+  anStatus('<span class="spin"></span>Applying orientation…', 'busy');
+  try {
+    const j = await postJSON('/api/apply', { part: curPart, ops: [{ type: 'transform', R: AN.R }], use_preset: false });
+    if (!j.ok) { anStatus('✗ ' + j.error, 'err'); return; }
+    AN.R = [1, 0, 0, 0, 1, 0, 0, 0, 1]; AN.orient = null;
+    anStatus('✓ Orientation applied — the part file is now stored in this orientation. Re-slice to refresh Orca numbers.', '');
+    afterReload(j);
+  } finally { setBusy(false); }
+};
+
+window.calibrate = async () => {
+  anStatus('<span class="spin"></span>Calibrating support grams against every Orca result in metrics.json (can take a minute)…', 'busy');
+  const j = await postJSON('/api/calibrate', { part: curPart });
+  if (!j.ok) { anStatus('✗ ' + j.error, 'err'); return; }
+  const c = j.calibration;
+  anStatus(`✓ Calibrated on ${c.parts.length} slice(s): ${c.fit.map((f) => `${f.part} ${f.orca_g}g→${f.model_g.toFixed(2)}g`).join(' · ')}`, '');
+  runAnalysis();
+};
+
+renderEditList();
+(function anim() {
+  requestAnimationFrame(anim);
+  controls.update();
+  renderer.render(scene, camera);
+})();
+</script>
+</body>
+</html>

@@ -65,11 +65,15 @@ ARM_POST = (29.0, 35.3, 10.2, 22.0)  # X0, X1, Y0, Y1 of the post: deck (Z 3) ->
 #   Fitting: push the 4632-370 square onto the front wall, screw it from the pinion side, slide the cap on, 4 screws.
 CAP_Y0 = T.GB_FACE_Y                                # 12.8: the joint plane (gearbox mounting face)
 CAP_X0 = 35.5                                       # the cap starts here in X (the -X wall + arm post stay on the base)
-CAP_SCREWS = [(75.0, 6.0, T.GB_FACE_Y), (75.0, 38.0, T.GB_FACE_Y), (69.0, 50.0, T.GB_FACE_Y), (32.25, 50.0, 22.0)]
-# (X, Z, joint Y) of the 4 screws (axis along Y): 2 on the ear beside the front wall, 1 on a column above it (all clear of
-# the motor can's X 40.3..64.7 so the cap pulls off past it), 1 into the back face of the arm post
+# Former 4x CAP_SCREWS (ear + upper tabs) & lower +X CLAMP_BOLT replaced by twin compliant PETG snap-clips on +X!
+# Keep _CAP_EAR_Z / _CAP_TAB_POS geometry anchors so ear & upper guide tabs stay identical, with zero screw holes.
+CAP_SCREWS = []
+_CAP_EAR_X = 75.0
+_CAP_EAR_Z = (6.0, 38.0)
+_CAP_TAB_R = (69.0, 50.0, T.GB_FACE_Y)
+_CAP_TAB_L = (32.25, 50.0, 22.0)
 CAP_BOSS_R = 3.75
-CAP_BASE_Y0 = 6.0                                   # base bosses / ear: Y 6.0 .. 12.8 (6.8 deep, pilot 10 deep)
+CAP_BASE_Y0 = 6.0                                   # base bosses / ear: Y 6.0 .. 12.8 (6.8 deep)
 CAP_TAB_Y1 = 16.0                                   # cap tabs: Y 13.0 .. 16.0
 # Pinion cover (same idea): front plate (retainer-screw access hole), top and side walls around the climb pinion, open at
 # the bottom where it meshes the rack; pulls off along -Y (away from the front wall) after 3 x M3 screws along +Y - one into
@@ -83,9 +87,13 @@ PC_X = (37.2, 68.2)                                 # side walls' outer faces (p
 # +X edge (Z 58.5, 75.1) and 1 on the -X edge above the arm post (Z 75.1; the post fills the space below).  Undo the 3
 # bolts + 4 cap screws, the cap comes off along +Y.
 CLAMP_TOP_Z = 78.0                                  # below the body mount's top plate (78.5) the pods sweep past
-CLAMP_BOLTS = [(71.4, 58.5), (71.4, 75.1), (33.6, 75.1)]   # (X, Z), axis along Y, M3 x 10 socket cap + M3 nut
+CLAMP_BOLTS = [(71.4, 75.1), (33.6, 75.1)]          # 2x top M3 x 10 + M3 nut (down from 3x; lower +X uses PETG snap-clip!)
 CLAMP_FL_T = 3.0                                    # each flange 3 mm thick (Y)
-PC_SCREWS = [(32.0, 15.0, ARM_POST[2]), (73.0, 16.0, CAP_BASE_Y0), (73.0, 28.0, CAP_BASE_Y0)]   # (X, Z, base face Y)
+# P03 pinion cover is now 100% tool-less: twin opposing PETG snap-clips (-X @ Z=9.0..17.2, +X @ Z=4.0..12.8)
+# + 2x front-wall shear alignment tenons (carrying 623ZZ radial load directly into P01)!
+PC_SCREWS = []
+_PC_TAB_L = (32.0, 15.0, ARM_POST[2])
+_PC_TAB_R = ((73.0, 16.0, CAP_BASE_Y0), (73.0, 28.0, CAP_BASE_Y0))
 AXLE_COL_Z1 = 59.5                 # green axle column (cap -> up the axle), r 12: 1.5 mm under the arm hub (Z 61)
 AXLE_COL_R = 12.0
 BEAM_DEEP_Z0 = 48.0                # arm beam deepened down to here (outside r 13.5 of the axis), 1.5 mm over the cheeks
@@ -170,6 +178,30 @@ AXLE_Z = (B_BOT_Z0, 78.0)                 # 69 mm rod
 AXLE_TOP_CB_R = 4.7                       # counterbore in the top plate for the top screw's washer (M4: 9 mm OD) + head
 
 
+def build_axle_subparts() -> dict[str, bd.Part]:
+    """Individual machined / printed sub-parts of the P04 common 8 mm swivel axle stack."""
+    def cyl(r, z0, z1):
+        return bd.Cylinder(r, z1 - z0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((0, 0, z0)))
+
+    def ring(r, z0, z1, ri=4.05):
+        return cyl(r, z0, z1) - cyl(ri, z0 - 1, z1 + 1)
+
+    rod = cyl(AXLE_R, *AXLE_Z) - cyl(1.6, AXLE_Z[0] - 1, AXLE_Z[0] + 10) - cyl(1.6, AXLE_Z[1] - 10, AXLE_Z[1] + 1)
+    rod.label = f"{PART_IDS['axle_rod']}_Swivel_Axle_Rod_8x69"
+    sp_bot = ring(6.0, B_BOT_Z0 + B608_W, 28.0)
+    sp_bot.label = f"{PART_IDS['axle_spacer_bot']}_Axle_Spacer_12mm"
+    sp_mid = ring(6.0, AXLE_COL_Z1, B_TOP_Z0)
+    sp_mid.label = f"{PART_IDS['axle_spacer_mid']}_Axle_Spacer_4p5mm"
+    sp_top = ring(6.0, B_TOP_Z0 + B608_W, BOSS_Z0)
+    sp_top.label = f"{PART_IDS['axle_spacer_top']}_Axle_Spacer_1p5mm"
+    return {
+        "axle_rod": rod,
+        "axle_spacer_bot": sp_bot,
+        "axle_spacer_mid": sp_mid,
+        "axle_spacer_top": sp_top,
+    }
+
+
 def build_m8_bolt_assembly() -> bd.Compound:
     """the common 8 mm swivel axle + spacers + its two M4 end screws (name kept for the parts dict: 'm8_hardware')"""
     def cyl(r, z0, z1):
@@ -177,13 +209,16 @@ def build_m8_bolt_assembly() -> bd.Compound:
 
     def ring(r, z0, z1, ri=4.05):
         return cyl(r, z0, z1) - cyl(ri, z0 - 1, z1 + 1)
-    rod = cyl(AXLE_R, *AXLE_Z) - cyl(1.6, AXLE_Z[0] - 1, AXLE_Z[0] + 10) - cyl(1.6, AXLE_Z[1] - 10, AXLE_Z[1] + 1)
-    spacers = [ring(6.0, B_BOT_Z0 + B608_W, 28.0), ring(6.0, AXLE_COL_Z1, B_TOP_Z0), ring(6.0, B_TOP_Z0 + B608_W, BOSS_Z0)]
+
+    sub = build_axle_subparts()
     z = AXLE_Z[0]                                                     # bottom: DIN 9021 washer + M4 x 10 socket cap from below
     bottom = [ring(6.0, z - 1.0, z, 2.2), cyl(3.5, z - 5.0, z - 1.0), cyl(2.0, z - 1.0, z + 9.0)]
     z = AXLE_Z[1]                                                     # top: DIN 125 washer + M4 x 10 socket cap from above
     top = [ring(4.5, z, z + 0.8, 2.2), cyl(3.5, z + 0.8, z + 4.8), cyl(2.0, z - 9.2, z + 0.8)]
-    return bd.Compound(children=[rod] + spacers + bottom + top, label="Swivel_Axle_8mm")
+    return bd.Compound(
+        children=[sub["axle_rod"], sub["axle_spacer_bot"], sub["axle_spacer_mid"], sub["axle_spacer_top"]] + bottom + top,
+        label="Swivel_Axle_8mm",
+    )
 
 
 def _build_carriage_pod_full() -> bd.Part:
@@ -306,10 +341,10 @@ def _build_carriage_pod_full() -> bd.Part:
         # 7. Motor cap fixing - on the base side of the joint plane (Y <= 12.8): ear beside the front wall (+X) for the two
         #    lower screws, columns on top of the front wall for the two upper ones
         ear_x0 = gb_x1 + wall - 0.7
-        with bd.Locations((ear_x0, CAP_BASE_Y0, CAP_SCREWS[0][1] - CAP_BOSS_R)):
-            bd.Box(CAP_SCREWS[0][0] + CAP_BOSS_R - ear_x0, CAP_Y0 - CAP_BASE_Y0, CAP_SCREWS[1][1] - CAP_SCREWS[0][1] + 2 * CAP_BOSS_R,
+        with bd.Locations((ear_x0, CAP_BASE_Y0, _CAP_EAR_Z[0] - CAP_BOSS_R)):
+            bd.Box(_CAP_EAR_X + CAP_BOSS_R - ear_x0, CAP_Y0 - CAP_BASE_Y0, _CAP_EAR_Z[1] - _CAP_EAR_Z[0] + 2 * CAP_BOSS_R,
                    align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN))
-        x, z, _ = CAP_SCREWS[2]
+        x, z, _ = _CAP_TAB_R
         with bd.Locations((x - CAP_BOSS_R, CAP_BASE_Y0, gb_z1 - 4.0)):
             bd.Box(2 * CAP_BOSS_R, CAP_Y0 - CAP_BASE_Y0, z + CAP_BOSS_R - (gb_z1 - 4.0), align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN))
 
@@ -319,8 +354,11 @@ def _build_carriage_pod_full() -> bd.Part:
 
 # Part IDs engraved on every printed part (0.6 mm deep = 3 layers at 0.2 mm), with the print batch.  Change BATCH per print run.
 BATCH = "B01"
-PART_IDS = {"carriage_pod": "P01", "motor_cap": "P02", "pinion_cover": "P03", "body_mount": "P04",
-            "gear_20t": "P05", "pinion": "P06"}   # (can clamp front half = part of P01; the 10 x 10 x 2.5 retainer is too small to mark)
+PART_IDS = {
+    "carriage_pod": "P01", "motor_cap": "P02", "pinion_cover": "P03", "body_mount": "P04",
+    "axle_rod": "P04-AX1", "axle_spacer_bot": "P04-SP1", "axle_spacer_mid": "P04-SP2", "axle_spacer_top": "P04-SP3",
+    "gear_20t": "P05", "pinion": "P06",
+}   # (can clamp front half = part of P01; the 10 x 10 x 2.5 retainer is too small to mark)
 ENGRAVE_DEPTH = 0.6
 
 
@@ -354,6 +392,72 @@ def build_carriage_pod_option1() -> bd.Part:
     for x, z, yf in PC_SCREWS:                                           # pinion cover screws: pilots into the post / ear
         part = part - _ycyl(1.3, yf - 0.5, min(yf + 9.0, CAP_Y0 - 0.3) if yf == CAP_BASE_Y0 else yf + 9.0, x, z)
     part = part + _clamp_front_half()
+    # Lower +X snap-clip catch notch on P01's ear (Z=14.0..30.0, strictly outside PC_SCREWS @ X=73.0 -> X>=75.0)
+    with bd.BuildPart() as _ear_notch:
+        with bd.BuildSketch(bd.Plane.XY.offset(13.8)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (76.4, 5.8), (79.0, 5.8), (79.0, 13.0), (76.4, 13.0),
+                    (76.4, 11.0), (75.0, 9.6), (75.0, 6.2), (76.4, 5.8),
+                )
+            bd.make_face()
+        bd.extrude(amount=16.4)
+    part = part - _ear_notch.part
+    # Lower -X snap-clip catch window in P01's -X gearbox wall (X=33.3..35.5, Y=27.2..30.6, Z=20.0..33.0):
+    # Compact & right next to P02's back wall (no long arm needed; stays strictly inside ARM_POST X>=29.0 shadow!)
+    with bd.BuildPart() as _post_notch:
+        with bd.BuildSketch(bd.Plane.XY.offset(19.9)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (33.3, 26.8), (33.1, 26.8), (33.1, 32.2), (33.3, 32.2),
+                    (33.3, 31.6), (34.6, 30.3), (34.6, 27.3), (33.3, 26.8),
+                )
+            bd.make_face()
+        bd.extrude(amount=13.2)
+    part = part - _post_notch.part
+    # P03 tool-less snap-clip catch notches on P01 (strictly clear of P02's clips & 40T gear):
+    # - +X lower ear notch (Z=3.8..13.0, below P02's +X clip @ Z=14.3..29.7)
+    with bd.BuildPart() as _pc_r_notch:
+        with bd.BuildSketch(bd.Plane.XY.offset(3.8)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (76.4, 5.8), (79.0, 5.8), (79.0, 12.6), (76.4, 12.6),
+                    (76.4, 11.4), (75.0, 10.0), (75.0, 8.2), (76.4, 6.8),
+                    (76.4, 5.8),
+                )
+            bd.make_face()
+        bd.extrude(amount=9.2)
+    part = part - _pc_r_notch.part
+    # - -X ARM_POST lower notch (Z=8.8..17.4, strictly below 40T gear @ Z=18.0 & P02's -X clip @ Z=20.2)
+    with bd.BuildPart() as _pc_l_notch:
+        with bd.BuildSketch(bd.Plane.XY.offset(8.8)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (29.0, 10.0), (28.8, 10.0), (28.8, 16.0), (29.0, 16.0),
+                    (29.0, 15.2), (30.4, 13.8), (30.4, 12.0), (29.0, 10.6),
+                    (29.0, 10.0),
+                )
+            bd.make_face()
+        bd.extrude(amount=8.6)
+    part = part - _pc_l_notch.part
+    # - 2x precision shear alignment pockets in P01 front wall (Y=10.0..12.6, Z=19.0..22.0) for P03's 623ZZ radial load tenons
+    for tx0, tx1 in ((38.0, 43.5), (61.5, 67.0)):
+        part = part - bd.Box(tx1 - tx0 + 0.3, 2.7, 3.3, align=(bd.Align.MIN,) * 3).moved(
+            bd.Location((tx0 - 0.15, 10.0, 18.85))
+        )
+    # 45-deg support-free chamfer under front motor-can sleeve (ported from support_opt DfAM)
+    mc_x, mc_y = T.GB_X_CENTER, T.GB_FACE_Y + M.GB_H / 2
+    r_in, r_out = M.MOTOR_D / 2 + 0.8, M.MOTOR_D / 2 + 0.8 + 2.4
+    cham = bd.Cone(r_in + 0.1, r_out + 0.5, 2.8, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(
+        bd.Location((mc_x, mc_y, 39.2))
+    )
+    cham = cham & bd.Box(2 * r_out + 2, r_out + 1, 5.0, align=(bd.Align.CENTER, bd.Align.MAX, bd.Align.MIN)).moved(
+        bd.Location((mc_x, mc_y - 0.1, 38.5))
+    )
+    cham = cham - bd.Cylinder(r_in, 8.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(
+        bd.Location((mc_x, mc_y, 38.0))
+    )
+    part = part + cham
     part = engrave(part, mark("carriage_pod"), (ARM_POST[0], (ARM_POST[2] + ARM_POST[3]) / 2, 40.0), (0, 0, 1), (-1, 0, 0), 4.0)
     part.label = "Option1_Carriage_Pod_40T"
     part.color = bd.Color(0.18, 0.55, 0.88)
@@ -389,25 +493,50 @@ def build_pinion_cover_option1() -> bd.Part:
     box = lambda x0, x1, y0, y1, z0, z1: bd.Box(x1 - x0, y1 - y0, z1 - z0, align=(bd.Align.MIN,) * 3).moved(bd.Location((x0, y0, z0)))
     x0, x1 = PC_X
     yb = PC_BACK_Y
-    c = box(x0, x1, PC_FRONT[0], PC_FRONT[1], PC_Z[0], PC_Z[1])                    # front plate
-    c = c + _ycyl(7.0, PC_FRONT[0] - 1.2, -5.6, T.PINION_X, T.PINION_Z)              # Ø14 x 5.2 outboard 623ZZ bearing housing boss (Z_min -1.675 > -2.475 rail)
-    c = c + box(x0, x1, PC_FRONT[0], yb, PC_Z[1] - 3.4, PC_Z[1])                    # thickened top
-    c = c + box(x0, x0 + W, PC_FRONT[0], yb, G.PLATE_T + 5.7, PC_Z[1])              # -X wall (above the deck, Z 8.7)
-    c = c + box(x0, x0 + W, PC_FRONT[0], -2.0, PC_Z[0], PC_Z[1])                    #   (and beside the pinion face below it)
-    c = c + box(x1 - W - 0.6, x1, PC_FRONT[0], yb, PC_Z[0], PC_Z[1])                # +X wall
-    # -X tab in front of the arm post's front face (Y 10.2); +X block reaching the ear's front face (Y 6.0)
-    xs, zs, ys = PC_SCREWS[0]
-    c = c + box(xs - CAP_BOSS_R, x0 + W, ys - 3.4, ys - 0.2, zs - CAP_BOSS_R, zs + CAP_BOSS_R)
-    zlo, zhi = PC_SCREWS[1][1] - CAP_BOSS_R, PC_SCREWS[2][1] + CAP_BOSS_R
-    c = c + box(x1 - W - 0.6, PC_SCREWS[1][0] + CAP_BOSS_R, PC_FRONT[0], CAP_BASE_Y0 - 0.2, zlo, zhi)
+    y_front = PC_FRONT[0] - 1.2                                                      # -10.8: flush flat front face (no boss protrusion -> prints face-down support-free)
+    c = box(x0, x1, y_front, PC_FRONT[1], PC_Z[0], PC_Z[1])                          # front plate
+    c = c + _ycyl(7.0, y_front, -5.6, T.PINION_X, T.PINION_Z)                        # Ø14 outboard 623ZZ bearing housing (flush with front face)
+    c = c + box(x0, x1, y_front, yb, PC_Z[1] - 3.4, PC_Z[1])                          # thickened top
+    c = c + box(x0, x0 + W, y_front, yb, G.PLATE_T + 5.7, PC_Z[1])                    # -X wall (above the deck, Z 8.7)
+    c = c + box(x0, x0 + W, y_front, -2.0, PC_Z[0], PC_Z[1])                          #   (and beside the pinion face below it)
+    c = c + box(x1 - W - 0.6, x1, y_front, yb, PC_Z[0], PC_Z[1])                      # +X wall
+    # -X & +X outer anchor blocks run flush to y_front (-10.8) AND flush to the outer snap-clip borders (X=26.75 & X=78.75)
+    # so both snap-clip arms grow continuously straight out of the border with a full 2.1 mm solid root (0.00 g support)!
+    xs, zs, ys = _PC_TAB_L
+    c = c + box(26.75, x0 + W, y_front, ys - 0.2, 9.0, 17.2)
+    c = c + box(x1 - W - 0.6, 78.75, y_front, CAP_BASE_Y0 - 0.2, 4.0, 12.8)
+    # 2x precision shear alignment tenons plugging into P01's front wall (carry 100% of 623ZZ radial climb load in X/Z!)
+    for tx0, tx1 in ((38.0, 43.5), (61.5, 67.0)):
+        c = c + box(tx0, tx1, yb - 0.5, yb + 2.4, 19.0, 22.0)
+    # Twin opposing compliant PETG squeeze-release snap-clips (0 screws, print straight up from y_front with 0.00 g support!):
+    # - +X lower snap-clip (Z=4.0..12.8, clicks into P01's lower +X ear notch, cleanly below P02's +X clip @ Z=14.3)
+    with bd.BuildPart() as _pc_r_clip:
+        with bd.BuildSketch(bd.Plane.XY.offset(4.0)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (76.65, CAP_BASE_Y0 - 0.4), (78.75, CAP_BASE_Y0 - 0.4),
+                    (78.75, 11.4), (76.65, 11.4), (75.25, 10.0), (75.25, 8.4),
+                    (76.65, 7.0), (76.65, CAP_BASE_Y0 - 0.4),
+                )
+            bd.make_face()
+        bd.extrude(amount=8.8)
+    c = c + _pc_r_clip.part
+    # - -X lower snap-clip (Z=9.0..17.2, clicks into P01's ARM_POST lower notch, cleanly below 40T gear @ Z=18.0)
+    with bd.BuildPart() as _pc_l_clip:
+        with bd.BuildSketch(bd.Plane.XY.offset(9.0)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (28.75, ys - 0.4), (26.75, ys - 0.4),
+                    (26.75, 15.0), (28.75, 15.0), (30.15, 13.6), (30.15, 12.2),
+                    (28.75, 10.8), (28.75, ys - 0.4),
+                )
+            bd.make_face()
+        bd.extrude(amount=8.2)
+    c = c + _pc_l_clip.part
     # 623ZZ slip-fit bore (Ø10.1, open +Y so P03 pulls straight off) + Ø7.2 front lip & M3x12 bolt-head access hole
     c = c - _ycyl(5.05, PC_FRONT[0], -5.0, T.PINION_X, T.PINION_Z)
-    c = c - _ycyl(3.6, PC_FRONT[0] - 2.0, -5.0, T.PINION_X, T.PINION_Z)
-    # screw holes + counterbores (3 mm of flange under each head)
-    for x, z, yf in PC_SCREWS:
-        c = c - _ycyl(1.7, PC_FRONT[0] - 1.0, yf + 1.0, x, z)
-        c = c - _ycyl(3.1, PC_FRONT[0] - 1.0, yf - 0.2 - 3.0, x, z)
-    c = engrave(c, mark("pinion_cover"), (T.PINION_X, PC_FRONT[0], 16.0), (1, 0, 0), (0, -1, 0), 3.0)
+    c = c - _ycyl(3.6, y_front - 1.0, -5.0, T.PINION_X, T.PINION_Z)
+    c = engrave(c, mark("pinion_cover"), (T.PINION_X, y_front, 16.0), (1, 0, 0), (0, -1, 0), 3.0)
     c.label = "Option1_Pinion_Cover"
     c.color = bd.Color(0.56, 0.82, 1.00)        # sky blue
     return c
@@ -428,7 +557,7 @@ def _clamp_flanges(y0, y1):
     neg = [b for b in CLAMP_BOLTS if b[0] < mc_x]
     if pos:
         x0, x1 = mc_x + r_in + 0.5, max(x for x, _ in pos) + 3.6
-        z0 = min(z for _, z in pos) - 3.3
+        z0 = 55.2
         out.append(bd.Box(x1 - x0, y1 - y0, CLAMP_TOP_Z - z0, align=(bd.Align.MIN,) * 3).moved(bd.Location((x0, y0, z0))))
     if neg:
         x0, x1 = min(x for x, _ in neg) - 3.6, mc_x - r_in - 0.5
@@ -475,22 +604,33 @@ def _clamp_front_half() -> bd.Part:
         bd.Location((mc_x, mc_y, wf_z0 - 2.0)))
     c = c + web_l
 
-    # Fill +X gap between front wall / CAP_SCREWS[2] column (X 65.25..72.75, Y 10.2..12.8) and the +X motor-can sleeve;
-    # keep flush at CAP_SCREWS[2] column top (Z 53.75) so nothing sticks out above it or in front of CLAMP_BOLTS[0] (71.4, 58.5)
-    zt0, zt1 = CAP_SCREWS[2][1] - CAP_BOSS_R - 0.4, CAP_SCREWS[2][1] + CAP_BOSS_R + 0.4
-    col_top_z = CAP_SCREWS[2][1] + CAP_BOSS_R  # 53.75: exact top of CAP_SCREWS[2] column
+    # Fill +X gap between front wall / _CAP_TAB_R column (X 65.25..72.75, Y 10.2..12.8) and the +X motor-can sleeve;
+    # keep flush at _CAP_TAB_R column top (Z 53.75) so nothing sticks out above it
+    zt0, zt1 = _CAP_TAB_R[1] - CAP_BOSS_R - 0.4, _CAP_TAB_R[1] + CAP_BOSS_R + 0.4
+    col_top_z = _CAP_TAB_R[1] + CAP_BOSS_R  # 53.75
     web_r = bd.Box(72.75 - mc_x, T.GB_FACE_Y - 10.2, col_top_z - wf_z0, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)).moved(
         bd.Location((mc_x, 10.2, wf_z0)))
     web_r = web_r - bd.Cylinder(r_in, 30.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(
         bd.Location((mc_x, mc_y, wf_z0 - 1.0)))
-    # Preserve CAP_SCREWS[2] M3 pilot hole (X 69.0, Z 50.0, Y 2.8..13.3) in the column
-    web_r = web_r - _ycyl(1.3, CAP_BASE_Y0 - 4.0, CAP_Y0 + 1.0, CAP_SCREWS[2][0], CAP_SCREWS[2][1])
     c = c + web_r
 
     for f in _clamp_flanges(mc_y - 0.1 - CLAMP_FL_T, mc_y - 0.1):
         c = c + f
     for x, z in CLAMP_BOLTS:
         c = c - _ycyl(1.7, mc_y - 10.0, mc_y + 1.0, x, z)
+    # Upper +X snap-clip catch notch on P01's clamp flange (Z = 55.2..63.8, replacing lower +X CLAMP_BOLT)
+    with bd.BuildPart() as _fl_notch:
+        with bd.BuildSketch(bd.Plane.XY.offset(55.0)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (72.6, mc_y - 0.1 - CLAMP_FL_T - 0.3), (75.3, mc_y - 0.1 - CLAMP_FL_T - 0.3),
+                    (75.3, mc_y + 0.1), (72.6, mc_y + 0.1),
+                    (72.6, mc_y - 0.3), (71.2, mc_y - 1.7), (71.2, mc_y - 0.1 - CLAMP_FL_T - 0.3),
+                    (72.6, mc_y - 0.1 - CLAMP_FL_T - 0.3),
+                )
+            bd.make_face()
+        bd.extrude(amount=9.0)
+    c = c - _fl_notch.part
     # notches where the cap's two upper screw tabs / ribs pass beside the can along +Y:
     #   +X tab (extended down to Z 43.5 onto P02's lid) at Y >= 12.8, X >= 65.0; -X tab at Y >= 21.8, X <= 40.5
     c = c - bd.Box(20, 40, zt1 - 43.2, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)).moved(bd.Location((65.0, T.GB_FACE_Y, 43.2)))
@@ -505,28 +645,51 @@ def build_motor_cap_option1() -> bd.Part:
     cap = full & _cap_region(0.2)
     # lower tabs: a plate on the +X wall over the base's ear
     x0 = T.GB_X_CENTER + M.GB_W / 2 + 0.8
-    cap = cap + bd.Box(CAP_SCREWS[0][0] + CAP_BOSS_R - x0, CAP_TAB_Y1 - cy0, CAP_SCREWS[1][1] - CAP_SCREWS[0][1] + 2 * CAP_BOSS_R,
-                       align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)).moved(bd.Location((x0, cy0, CAP_SCREWS[0][1] - CAP_BOSS_R)))
-    # upper right tab: disc + full-height rib down to Z 43.5 so it seats solidly into P02's gearbox lid (Z 44.025)
+    cap = cap + bd.Box(_CAP_EAR_X + CAP_BOSS_R - x0, CAP_TAB_Y1 - cy0, _CAP_EAR_Z[1] - _CAP_EAR_Z[0] + 2 * CAP_BOSS_R,
+                       align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)).moved(bd.Location((x0, cy0, _CAP_EAR_Z[0] - CAP_BOSS_R)))
+    # Lower +X compliant PETG outer squeeze-release snap-clip (Z = 14.3..29.7, clicks into P01's +X ear notch!)
+    with bd.BuildPart() as _lo_clip:
+        with bd.BuildSketch(bd.Plane.XY.offset(14.3)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (76.65, CAP_TAB_Y1 - 0.2), (78.75, CAP_TAB_Y1 - 0.2),
+                    (78.75, 6.4), (76.65, 6.4), (75.25, 7.8), (75.25, 9.2),
+                    (76.65, 10.6), (76.65, CAP_TAB_Y1 - 0.2),
+                )
+            bd.make_face()
+        bd.extrude(amount=15.4)
+    cap = cap + _lo_clip.part
+    # Compact lower -X compliant PETG snap-clip (Z = 20.2..32.8):
+    # Anchored flush to P02's flat back face (Y = 35.3..39.45 -> 0.00 g support!), short 8 mm arm runs forward right
+    # along P01's -X gearbox wall (X = 30.9..33.05, tucked inside ARM_POST X>=29.0!) and clicks into P01's catch notch!
+    back_y1_l = T.GB_FACE_Y + M.GB_H / 2 + M.MOTOR_D / 2 + 0.8 + 2.4  # 39.45 (flush with P02 flat back wall)
+    cap = cap + bd.Box(CAP_X0 + 1.5 - 30.9, back_y1_l - 35.3, 12.6, align=(bd.Align.MIN,) * 3).moved(
+        bd.Location((30.9, 35.3, 20.2)))
+    with bd.BuildPart() as _lo_l_clip:
+        with bd.BuildSketch(bd.Plane.XY.offset(20.2)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (33.05, 35.5), (30.9, 35.5),
+                    (30.9, 27.1), (33.05, 27.1), (34.35, 28.4), (34.35, 29.9),
+                    (33.05, 31.2), (33.05, 35.5),
+                )
+            bd.make_face()
+        bd.extrude(amount=12.6)
+    cap = cap + _lo_l_clip.part
+    # upper right guide rib down to Z 43.5 so it seats solidly into P02's gearbox lid (Z 44.025)
     mc_x, mc_y, bore = T.GB_X_CENTER, T.GB_FACE_Y + M.GB_H / 2, M.MOTOR_D / 2 + 0.8
-    x, z, _ = CAP_SCREWS[2]
+    x, z, _ = _CAP_TAB_R
     rib_z0 = 43.5
-    cap = cap + _ycyl(CAP_BOSS_R, cy0, CAP_TAB_Y1, x, z)
     cap = cap + bd.Box(x + CAP_BOSS_R - (mc_x + bore), mc_y + 2.0 - cy0, z + CAP_BOSS_R - rib_z0, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)).moved(
         bd.Location((mc_x + bore, cy0, rib_z0)))
-    # upper left tab: plate on the arm post's back face (Y 22.2..25.4), plus rib down to Z 43.5 onto P02's gearbox lid (X >= 35.5)
-    x, z, yj = CAP_SCREWS[3]
+    # upper left guide tab: plate on the arm post's back face (Y 22.2..25.4), plus rib down to Z 43.5 onto P02's gearbox lid (X >= 35.5)
+    x, z, yj = _CAP_TAB_L
     px0 = ARM_POST[0] + 0.5
     cap = cap + bd.Box(mc_x - bore - px0, 3.2, 2 * CAP_BOSS_R, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)).moved(
         bd.Location((px0, yj + 0.2, z - CAP_BOSS_R)))
     cap = cap + bd.Box(mc_x - bore - CAP_X0, 3.2, z - rib_z0, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)).moved(
         bd.Location((CAP_X0, yj + 0.2, rib_z0)))
-    for x, z, yj in CAP_SCREWS:
-        y0 = cy0 if yj == CAP_Y0 else yj + 0.2
-        cap = cap - _ycyl(1.7, y0 - 1.0, y0 + 3.0 + 1.0 + (CAP_TAB_Y1 - cy0 - 3.0 if yj == CAP_Y0 else 0.2), x, z)
-    x, z, _ = CAP_SCREWS[2]                                              # head pocket through the right rib
-    cap = cap - _ycyl(3.1, CAP_TAB_Y1, CAP_TAB_Y1 + 20.0, x, z)
-    # can clamp: the sleeve's back half runs on up to CLAMP_TOP_Z, flanges + bolt holes on both edges
+    # can clamp: the sleeve's back half runs on up to CLAMP_TOP_Z, flanges + 2x top M3 bolt holes + upper +X snap-clip
     cmx, cmy, r_in, r_out = _clamp_geom()
     z1 = T.GB_Z_CENTER + M.GB_L / 2 + 0.8 + 2.4 - 2.0 + M.MOTOR_L            # top of the original sleeve (72.8)
     ext = bd.Cylinder(r_out, CLAMP_TOP_Z - z1 + 0.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((cmx, cmy, z1 - 0.5))) \
@@ -537,8 +700,28 @@ def build_motor_cap_option1() -> bd.Part:
         cap = cap + f
     for x, z in CLAMP_BOLTS:
         cap = cap - _ycyl(1.7, cmy - 1.0, cmy + CLAMP_FL_T + 1.0, x, z)
+    # Upper +X compliant PETG outer squeeze-release snap-clip (Z = 55.5..63.3, clicks into P01's +X clamp flange!)
+    with bd.BuildPart() as _hi_clip:
+        with bd.BuildSketch(bd.Plane.XY.offset(55.5)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (72.85, cmy + CLAMP_FL_T - 0.2), (74.95, cmy + CLAMP_FL_T - 0.2),
+                    (74.95, cmy - 3.25), (72.85, cmy - 3.25),
+                    (71.45, cmy - 2.55), (71.45, cmy - 1.85),
+                    (72.85, cmy - 0.45), (72.85, cmy + CLAMP_FL_T - 0.2),
+                )
+            bd.make_face()
+        bd.extrude(amount=7.8)
+    cap = cap + _hi_clip.part
     gb_y1 = T.GB_FACE_Y + M.GB_H + 0.8 + 2.4
-    cap = engrave(cap, mark("motor_cap"), (T.GB_X_CENTER, gb_y1, 17.0), (-1, 0, 0), (0, 1, 0), 5.0)
+    back_y1 = cmy + r_out  # 39.45 mm: flush with outer motor-can sleeve apex (eliminates Z=41.6 back overhang!)
+    gb_x0 = max(CAP_X0, T.GB_X_CENTER - M.GB_W / 2 - 0.8 - 2.4)
+    gb_x1 = T.GB_X_CENTER + M.GB_W / 2 + 0.8 + 2.4
+    gb_z0 = T.GB_Z_CENTER - M.GB_L / 2 - 0.8 - 2.4
+    gb_z1 = T.GB_Z_CENTER + M.GB_L / 2 + 0.8 + 2.4
+    cap = cap + bd.Box(gb_x1 - gb_x0, back_y1 - (gb_y1 - 1.0), gb_z1 - gb_z0,
+                       align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)).moved(bd.Location((gb_x0, gb_y1 - 1.0, gb_z0)))
+    cap = engrave(cap, mark("motor_cap"), (T.GB_X_CENTER, back_y1, 17.0), (-1, 0, 0), (0, 1, 0), 5.0)
     if isinstance(cap, bd.Compound) or len(cap.solids()) > 1:
         cap = max(cap.solids(), key=lambda q: q.volume) if len(cap.solids()) > 1 else cap
     cap.label = "Option1_Motor_Cap"
@@ -612,60 +795,96 @@ def build_body_mount_option1() -> bd.Part:
             bd.Cylinder(radius=12.0, height=5.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
         # Structural truss arm connecting M8 spindle cap (0, 0, 28..33) to Servo Cage (-18, 0, 46..52)
         # Split into two outer side cheeks at Y = ±15.5 mm (completely outside 25T horn R=10 and 40T gear!)
-        # Axle column: the cap grows up the axle to Z 59.5 (r 12) - the 8 mm axle is held by green over its whole length
+        # Axle column: Z 28..53.5 (r 12) + 45-deg self-supporting cone Z 53.5..59.5 (r 12 -> r 6 spacer seat)
         with bd.Locations((0, 0, 28.0)):
-            bd.Cylinder(radius=AXLE_COL_R, height=AXLE_COL_Z1 - 28.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
-        # Solid web between the cheeks + round the column (Z 28 .. 46.5, X -19 .. 2): no slots between column and cheeks;
-        # stops 1.2 mm short of the servo body (X -20.2) and its ear screws, 1 mm over the blue tower, 1.5 mm under the beam
+            bd.Cylinder(radius=AXLE_COL_R, height=53.5 - 28.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+        with bd.Locations((0, 0, 53.5)):
+            bd.Cone(AXLE_COL_R, 6.0, AXLE_COL_Z1 - 53.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+        # Solid web between the cheeks + round the column (Z 28 .. 46.5, X -19 .. 2)
         with bd.Locations((-19.0, -19.0, 28.0)):
             bd.Box(21.0, 38.0, 18.5, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN))
-        for sy in (-1, 1):                       # cheeks 6.5 mm thick (were 4): Y 12.5 .. 19.0, running the whole length under the
-            with bd.Locations((-35.0, sy * 15.75, 28.0)):   # servo cage (X -72 .. 2, was -30 .. 2) so cage and cap are one beam
+        for sy in (-1, 1):                       # cheeks 6.5 mm thick: Y 12.5 .. 19.0, running under servo cage
+            with bd.Locations((-35.0, sy * 15.75, 28.0)):
                 bd.Box(74.0, 6.5, 18.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
             with bd.Locations((0, sy * 10.0, 28.0)):
                 bd.Box(16.0, 11.0, 5.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
-            # M3 through-hole in cheek exterior zone (perpendicular Y-axis tie for outside-nut P10-UP / P10-LO ears)
-            with bd.Locations(bd.Location((-55.0, sy * 15.75, 32.0), (90, 0, 0))):
-                bd.Cylinder(radius=1.65, height=9.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.CENTER), mode=bd.Mode.SUBTRACT)
+            # 45-deg lofted corbel on column side tab (Z=33.0 -> 46.5 into axle column)
+            with bd.BuildSketch(bd.Plane.XY.offset(33.0)):
+                with bd.Locations((0.0, sy * 10.0)):
+                    bd.Rectangle(16.0, 11.0)
+            with bd.BuildSketch(bd.Plane.XY.offset(46.50)):
+                with bd.Locations((-1.0, sy * 2.5)):
+                    bd.Rectangle(6.0, 5.0)
+            bd.loft()
+            # 45-deg cheek balcony bevel along servo cage (X=-72.0..-18.25, Z=46.45..51.75, clear of P01 sweep)
+            y_in, y_out = sy * 13.70, sy * 19.0
+            with bd.BuildSketch(bd.Plane.YZ.offset(-72.0)):
+                bd.insert(bd.Polygon((y_in, 46.45), (y_out, 46.45), (y_in, 46.45 + 5.30), align=None))
+            bd.extrude(amount=53.75)
+
+        # In P01 sweep zone (X=-18.25..+2.0), chamfer bridge cheek upper-outer edge at 45 deg (Z=46.5 -> 41.25)
+        for sy in (-1, 1):
+            y_in, y_out = sy * 13.75, sy * 19.1
+            with bd.BuildSketch(bd.Plane.YZ.offset(-18.25)):
+                bd.insert(bd.Polygon((y_in, 46.55), (y_out, 46.55), (y_out, 41.20), align=None))
+            bd.extrude(amount=20.30, mode=bd.Mode.SUBTRACT)
 
         # Top-bearing boss under the top plate (inner race of the top 608ZZ is clamped to its face, Z = BOSS_Z0)
         with bd.Locations((0, 0, BOSS_Z0)):
             bd.Cylinder(radius=BOSS_R, height=SERVO_TOP_Z + 5.0 - BOSS_Z0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
 
-        # Common axle bore through the cap + column (8 mm close fit)
-        with bd.Locations((0, 0, 26.0)):
-            bd.Cylinder(radius=4.05, height=AXLE_COL_Z1 - 26.0 + 1.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+        # 3. Top Robot Column Clamp Plate spanning X = -76.75 .. +12.0 mm (flush with servo cage, Z = 78.5 .. 83.0)
+        with bd.Locations((-32.375, 0, top_plate_z1)):
+            bd.Box(88.75, 36.0, 4.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
 
-        # 3. Top Robot Column Clamp Plate spanning X = -76 .. +12 mm (Z = 78.5 .. 83.0)
-        with bd.Locations((-32.0, 0, top_plate_z1)):
-            bd.Box(88.0, 36.0, 4.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+    part = bm.part
+    # Self-supporting 45-deg V-groove in web top (X=-18.25..+2.0, Z=46.5 -> 32.75), sparing r=12 axle column
+    with bd.BuildPart() as vg:
+        with bd.BuildSketch(bd.Plane.YZ.offset(-18.25)):
+            bd.insert(bd.Polygon((-13.75, 46.55), (13.75, 46.55), (0.0, 46.55 - 13.75), align=None))
+        bd.extrude(amount=20.30)
+    col_keep = bd.Cylinder(AXLE_COL_R, 40.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((0.0, 0.0, 26.0)))
+    part = part - (vg.part - col_keep)
+
+    with bd.BuildPart() as bm_cuts:
+        bd.insert(part)
+        # Common axle bore (8 mm close fit) + top end-screw counterbore
+        with bd.Locations((0, 0, 26.0)):
+            bd.Cylinder(radius=4.05, height=AXLE_Z[1] - 26.0 + 0.2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+        with bd.Locations((0, 0, AXLE_Z[1])):
+            bd.Cylinder(radius=AXLE_TOP_CB_R, height=top_plate_z1 + 4.5 - AXLE_Z[1] + 0.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+
+        # M3 through-hole (clean circle, no teardrop)
+        with bd.Locations(bd.Location((-55.0, 0.0, 32.0), (90, 0, 0))):
+            bd.Cylinder(radius=1.65, height=40.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.CENTER), mode=bd.Mode.SUBTRACT)
+
         for sx in (-1, 1):
             cx = -32.0 + sx * 30.0
             for sy in (-1, 1):
                 cy = sy * 12.0
                 with bd.Locations((cx, cy, top_plate_z1 + 5.0)):
                     bd.Hole(radius=2.25, depth=6.0)
-                # Option B: side-entry captive M4 hex nut slot (7.3 mm AF x 4.5 mm tall, Z 74.0..78.5, open on Y = +-18.0 side face)
-                # so M4 x 35 bolts drive cleanly from the open front of the 30 x 25 x 2 mm hollow column without removing the servo
+                # Side-entry captive M4 hex nut slot + 45-deg gable roof (Z 74.0 -> 70.35)
                 y_in = cy - sy * 4.4
                 y_out = sy * (mount_w / 2.0 + 0.5)
                 y0_s, y1_s = min(y_in, y_out), max(y_in, y_out)
                 with bd.Locations((cx, (y0_s + y1_s) / 2.0, 74.0)):
                     bd.Box(7.3, y1_s - y0_s, top_plate_z1 - 74.0 + 0.05, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+                with bd.BuildSketch(bd.Plane.XZ.offset(-y1_s)):
+                    bd.insert(bd.Polygon((cx - 3.65, 74.05), (cx, 74.05 - 3.65), (cx + 3.65, 74.05), align=None))
+                bd.extrude(amount=y1_s - y0_s, mode=bd.Mode.SUBTRACT)
                 with bd.Locations((cx, cy, 73.6)):     # M4 bolt tip clearance pocket (above SERVO_TOP_Z = 73.5)
                     bd.Cylinder(2.5, top_plate_z1 - 73.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
 
-        # Common axle: 8 mm bore (close fit) through the boss, counterbore in the plate top for the top end screw + washer
-        with bd.Locations((0, 0, BOSS_Z0 - 0.5)):
-            bd.Cylinder(radius=4.05, height=AXLE_Z[1] - BOSS_Z0 + 0.6, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-        with bd.Locations((0, 0, AXLE_Z[1])):
-            bd.Cylinder(radius=AXLE_TOP_CB_R, height=top_plate_z1 + 4.5 - AXLE_Z[1] + 0.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-
-        # 4. Subtract flipped TD-8125MG servo pocket cleanly + wire-boot slot
+        # 4. Subtract flipped TD-8125MG servo pocket cleanly + wire-boot slot with 45-deg gable roof
         with bd.Locations((SERVO_X_OFF, 0, SERVO_CAP_Z - 0.3)):
             bd.Box(srv_l, srv_w, (SERVO_TOP_Z - SERVO_CAP_Z) + 0.8, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-        with bd.Locations((SERVO_X_OFF - S.BODY_L / 2 - 4.0, 0, SERVO_TOP_Z - 14.0)):
-            bd.Box(12.0, 9.0, 14.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+        wx0, wx1 = SERVO_X_OFF - S.BODY_L / 2 - 10.0, SERVO_X_OFF - S.BODY_L / 2 + 2.0
+        with bd.Locations(((wx0 + wx1) / 2.0, 0, SERVO_TOP_Z - 14.0)):
+            bd.Box(wx1 - wx0, 9.0, 14.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+        with bd.BuildSketch(bd.Plane.YZ.offset(wx0)):
+            bd.insert(bd.Polygon((-4.55, 59.55), (0.0, 59.55 - 4.55), (4.55, 59.55), align=None))
+        bd.extrude(amount=wx1 - wx0, mode=bd.Mode.SUBTRACT)
         # Clear any overlap with Ø20 mm horn + 40T gear below Z = 32.0
         with bd.Locations((SERVO_PIVOT_X, 0, 25.0)):
             bd.Cylinder(radius=12.0, height=7.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
@@ -676,7 +895,7 @@ def build_body_mount_option1() -> bd.Part:
                 with bd.Locations((SERVO_X_OFF + sx * S.HOLE_PITCH_X / 2, sy * S.HOLE_PITCH_Y / 2, ear_z_top + 10.0)):
                     bd.Hole(radius=1.4, depth=12.0)
 
-    part = bm.part
+    part = bm_cuts.part
     part = engrave(part, mark("body_mount"), (SERVO_X_OFF, mount_w / 2, 62.0), (-1, 0, 0), (0, 1, 0), 5.0)
     part.label = "Option1_Body_Mount"
     part.color = bd.Color(0.20, 0.72, 0.45)
@@ -739,14 +958,11 @@ def build_fasteners():
         yh = yf - 0.2 - 3.0
         pcover += [_ycyl(2.75, yh - 2.4, yh, x, z), _ycyl(1.5, yh, yh + (10.0 if yf == CAP_BASE_Y0 else 12.0), x, z)]
     cmx, cmy, _, _ = _clamp_geom()
-    for x, z in CLAMP_BOLTS:                     # H21 M3 x 10 socket cap (head on cap's flange) + H22 M3 DIN 934 hex nut (5.5 AF x 2.4, on P01 front flange)
+    for x, z in CLAMP_BOLTS:                     # 2x top H21 M3 x 10 socket cap + H22 M3 hex nut (explode with motor cap!)
         ny1 = cmy - 0.1 - CLAMP_FL_T
-        turn += [_ycyl(2.75, cmy + CLAMP_FL_T, cmy + CLAMP_FL_T + 3.0, x, z),
-                 _ycyl(1.5, cmy + CLAMP_FL_T - 10.0, cmy + CLAMP_FL_T, x, z),
-                 _hexz(3.175, 0.0, 2.4, 0.0, 0.0).moved(bd.Location((x, ny1 - 2.4, z), (-90, 0, 0)))]
-    for x, z, yj in CAP_SCREWS:                  # motor cap -> base: pan head on the cap's tab, along -Y into the base's boss
-        yh = CAP_TAB_Y1 if yj == CAP_Y0 else yj + 3.4
-        cap += [_ycyl(2.75, yh, yh + 2.4, x, z), _ycyl(1.5, yh - 12.0, yh, x, z)]
+        cap += [_ycyl(2.75, cmy + CLAMP_FL_T, cmy + CLAMP_FL_T + 3.0, x, z),
+                _ycyl(1.5, cmy + CLAMP_FL_T - 10.0, cmy + CLAMP_FL_T, x, z),
+                _hexz(3.175, 0.0, 2.4, 0.0, 0.0).moved(bd.Location((x, ny1 - 2.4, z), (-90, 0, 0)))]
     # H17 M3 x 12 socket cap clamping 623ZZ inner race + stepped retainer into E01 shaft tip (Y -3.0..+3.0)
     pinion += [_ycyl(2.75, PC_FRONT[0] - 3.0, PC_FRONT[0], T.PINION_X, T.PINION_Z),
                _ycyl(1.5, PC_FRONT[0], PC_FRONT[0] + 12.0, T.PINION_X, T.PINION_Z)]
@@ -765,7 +981,8 @@ def build_fasteners():
     out = {}
     for k, lst in (("fasteners_turn", turn), ("fasteners_fixed", fixed), ("fasteners_gear", gear),
                    ("screws_pcover", pcover), ("screws_cap", cap), ("screw_pinion", pinion)):
-        out[k] = bd.Compound(children=lst, label=k)
+        if lst:
+            out[k] = bd.Compound(children=lst, label=k)
     return out
 
 
@@ -825,11 +1042,16 @@ def main():
     os.makedirs(SIM_MESH_DIR, exist_ok=True)
 
     parts = build_assembled_parts()
+    axle_sub = build_axle_subparts()
     printable = {
         "opt1_carriage_pod_40t": parts["carriage_pod"],
         "opt1_motor_cap": parts["motor_cap"],
         "opt1_pinion_cover": parts["pinion_cover"],
         "opt1_body_mount": parts["body_mount"],
+        f"{PART_IDS['axle_rod']}_axle_rod": axle_sub["axle_rod"],
+        f"{PART_IDS['axle_spacer_bot']}_axle_spacer_bot": axle_sub["axle_spacer_bot"],
+        f"{PART_IDS['axle_spacer_mid']}_axle_spacer_mid": axle_sub["axle_spacer_mid"],
+        f"{PART_IDS['axle_spacer_top']}_axle_spacer_top": axle_sub["axle_spacer_top"],
         "opt1_20t_servo_gear": parts["gear_20t"],
         "opt1_25t_horn": parts["alum_horn"],
         "opt1_pinion_14t": parts["pinion"],
@@ -841,7 +1063,10 @@ def main():
         bb = part.bounding_box()
         print(f"{name:24s} -> {bb.size.X:.1f} x {bb.size.Y:.1f} x {bb.size.Z:.1f} mm")
 
-    asm = bd.Compound(children=list(parts.values()), label="Option1_TSlot_Dual608ZZ_Assembly")
+    asm = bd.Compound(
+        children=[v for v in parts.values() if getattr(v, "_wrapped", None) is not None and len(v.solids()) > 0],
+        label="Option1_TSlot_Dual608ZZ_Assembly",
+    )
     asm_step = os.path.join(OUT_DIR, "opt1_complete_assembly.step")
     bd.export_step(asm, asm_step)
     print(f"Exported full STEP: {asm_step}")
@@ -856,6 +1081,8 @@ def main():
             m = v.moved(servo_origin)
         else:
             m = v
+        if len(v.solids()) == 0:
+            continue
         bd.export_stl(m, os.path.join(SIM_MESH_DIR, f"{k}.stl"), tolerance=0.01, angular_tolerance=0.1)
     print(f"Exported {len(parts)} rig meshes to {SIM_MESH_DIR}")
 

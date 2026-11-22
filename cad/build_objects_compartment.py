@@ -282,10 +282,63 @@ def _build_kp08_pillow(y0: float, y1: float, cx: float, cz: float) -> bd.Part:
     return (housing + collar + shield) - OB._cyl_axis(4.20, y0 - 2.0, y1 + 2.0, "y", cx, cz)
 
 
+def _build_clean_r44_fk_base() -> bd.Part:
+    """Build clean symmetric 4x4 + X-diagonal underside base for R44-FK with 45-deg self-supporting pocket walls."""
+    box = OB._box
+    z0, z1 = OB.TRAY_RIB_Z0, OB.TRAY_TOP_Z
+    z_ceil = z1 - OB.TRAY_DECK_T  # 174.00 mm
+
+    # 1. Start from solid tray block (180 x 175 x 10 mm) so every pocket carves a 45-deg self-supporting pyramid
+    base = box(OB.TRAY_X0, OB.TRAY_X1, OB.TRAY_Y0, OB.TRAY_Y1, z0, z1)
+
+    # 2. Symmetric 4x4 grid cells (4 cols x 36.50 mm, 4 rows x 35.25 mm):
+    #    - Outer Cols (0, 3; height 6.0 mm): 1x1 cell + 3.0 mm X-diagonals
+    #    - Middle Cols (1, 2; height 2.8 mm): 2x2 sub-cells (2.4 mm + rib) + 2.3 mm X-diagonals -> r_in = 2.74 mm <= 2.80 mm!
+    col_bounds = ((98.0, 134.5), (140.5, 177.0), (183.0, 219.5), (225.5, 262.0))
+    row_bounds = ((-237.0, -201.75), (-195.75, -160.50), (-154.50, -119.25), (-113.25, -78.0))
+    voids = []
+    for r_idx, (cy0, cy1) in enumerate(row_bounds):
+        for c_idx, (cx0, cx1) in enumerate(col_bounds):
+            if r_idx == 0 and c_idx in (1, 2):
+                continue  # solid flush R53 mounting pad occupies Row 1 Cols 2 & 3
+            if c_idx in (0, 3):
+                z_top_cell, hw = z_ceil, 1.50
+                sub_cells = [(cx0, cx1, cy0, cy1)]
+            else:
+                z_top_cell, hw, cross_w = 170.80, 1.15, 2.40
+                sw = 0.5 * ((cx1 - cx0) - cross_w)
+                sh = 0.5 * ((cy1 - cy0) - cross_w)
+                sub_cells = [
+                    (sx0, sx1, sy0, sy1)
+                    for sx0, sx1 in ((cx0, cx0 + sw), (cx1 - sw, cx1))
+                    for sy0, sy1 in ((cy0, cy0 + sh), (cy1 - sh, cy1))
+                ]
+            h_cut = (z_top_cell - z0) + 0.1
+            for sx0, sx1, sy0, sy1 in sub_cells:
+                dx, dy = sx1 - sx0, sy1 - sy0
+                diag = math.hypot(dx, dy)
+                dx_off, dy_off = hw * diag / dy, hw * diag / dx
+                cx_m, cy_m = 0.5 * (sx0 + sx1), 0.5 * (sy0 + sy1)
+                tris = (
+                    [(sx0 + dx_off, sy0), (sx1 - dx_off, sy0), (cx_m, cy_m - dy_off)],  # South
+                    [(sx1 - dx_off, sy1), (sx0 + dx_off, sy1), (cx_m, cy_m + dy_off)],  # North
+                    [(sx0, sy1 - dy_off), (sx0, sy0 + dy_off), (cx_m - dx_off, cy_m)],  # West
+                    [(sx1, sy0 + dy_off), (sx1, sy1 - dy_off), (cx_m + dx_off, cy_m)],  # East
+                )
+                for tri_pts in tris:
+                    with bd.BuildPart() as vp:
+                        with bd.BuildSketch(bd.Plane.XY.offset(z0 - 0.1)):
+                            bd.Polygon(*tri_pts, align=None)
+                        bd.extrude(amount=h_cut, taper=45.0)
+                    voids.append(vp.part)
+
+    return base - bd.Compound(children=voids)
+
+
 def build_forklift_deck(tray_clean: bd.Part):
     """Build R46 sloped deck, rear wall, KP08 housing & 17HS4401 cradle + all fixed fasteners."""
     box = OB._box
-    z0 = OB.TRAY_TOP_Z + 0.05  # 178.05 mm
+    z0 = OB.TRAY_TOP_Z - 0.20  # 177.80 mm: overlaps R44-FK (168..178) by 0.20 mm for 1-solid monolithic fusion!
 
     profile_yz = [
         (WALL_Y0, z0),
@@ -318,18 +371,22 @@ def build_forklift_deck(tray_clean: bd.Part):
     comp = comp - box(OB.BXR - FORK_DX + 2.4, OB.BXR - FORK_DX + 10.4, WALL_Y0 - 0.5, WALL_Y1 + 0.5, GEAR_Z0 - 0.5, GEAR_Z1 + 0.6)
     comp = comp - box(OB.BXR + FORK_DX - 10.4, OB.BXR + FORK_DX - 2.4, WALL_Y0 - 0.5, WALL_Y1 + 0.5, GEAR_Z0 - 0.5, GEAR_Z1 + 0.6)
     tray_clean = tray_clean - box(SCREW_X - 12.6, SCREW_X + 12.6, WALL_Y1, -77.5, NUT_TRENCH_Z, OB.TRAY_TOP_Z + 0.5)
-    # Recessed under-floor sewer duct in R44 (Y=-217..-89 L / -217..-86 C+R) + R50 pylon travel slots through R46 ceiling;
+    # Recessed under-floor sewer duct in R44 (Y=-217..-89 L / -217..-78 C+R) + R50 pylon travel slots through R46 ceiling;
     # 170.80..173.40 sewer bed ties all R44 waffle ribs into 1 solid (+2.9 mm clear of R45), while R46 bridges R47/R48 overhead!
-    # Plus solid flush underside mounting pad on R44 (X=147..213, Y=-245..-208.5, Z=168.0..172.9) so extended R53-B01 clamps flat,
-    # AND solid 5.15 mm thick blue R44-FK switch-cradle blocks (X=141.5..166.2, Z=168.0..178.0) under BOTH Home & Max limit switches!
-    tray_clean = tray_clean + box(SCREW_X - 38.0, SCREW_X + 38.5, -217.5, -89.2, 170.80, NUT_TRENCH_Z)
-    tray_clean = tray_clean + box(SCREW_X - 15.5, SCREW_X + 38.5, -89.4, -85.5, 170.80, NUT_TRENCH_Z)
-    tray_clean = tray_clean + box(SCREW_X - 36.0, SCREW_X + 36.0, OB.TRAY_Y0, -210.0, OB.TRAY_RIB_Z0, 172.90)
-    tray_clean = tray_clean + box(SCREW_X - 38.5, SCREW_X - 13.8, OB.TRAY_Y0, -216.8, OB.TRAY_RIB_Z0, OB.TRAY_TOP_Z)
-    tray_clean = tray_clean + box(SCREW_X - 38.5, SCREW_X - 13.8, -91.2, OB.TRAY_Y1, OB.TRAY_RIB_Z0, OB.TRAY_TOP_Z)
-    # Remove old side-slotted r=8.0 nut boss remnants at left R45 points before cutting sewer & rebuilding 360-deg bosses
-    for ly_l in (-202.0, -114.0):
-        tray_clean = tray_clean - OB._cyl_axis(8.25, OB.TRAY_RIB_Z0 - 0.2, 174.20, "z", 137.5, ly_l)
+    # Plus solid flush underside mounting pad on R44 (X=140.5..219.5, Y=-245..-201.75, Z=168.0..172.9) so extended R53-B01 clamps flat,
+    # AND solid 5.15 mm thick R44-FK switch-cradle blocks (X=140.5..166.2, Z=168.0..178.0) flush with vertical rib V1 under BOTH switches!
+    tray_clean = tray_clean + box(140.5, 219.5, -217.5, -89.2, 170.80, NUT_TRENCH_Z)
+    tray_clean = tray_clean + box(164.5, 219.5, -89.4, -78.0, 170.80, NUT_TRENCH_Z)
+    tray_clean = tray_clean + box(140.5, 219.5, OB.TRAY_Y0, -201.75, OB.TRAY_RIB_Z0, 172.90)
+    tray_clean = tray_clean + box(140.5, SCREW_X - 13.8, OB.TRAY_Y0, -216.8, OB.TRAY_RIB_Z0, OB.TRAY_TOP_Z)
+    tray_clean = tray_clean + box(140.5, SCREW_X - 13.8, -91.2, OB.TRAY_Y1, OB.TRAY_RIB_Z0, OB.TRAY_TOP_Z)
+    # 45-deg outward flare around Max switch block (Z=168.0..170.80) so its inner walls meet the sewer bed at 45 deg
+    with bd.BuildPart() as max_flare:
+        with bd.BuildSketch(bd.Plane.XY.offset(OB.TRAY_RIB_Z0)):
+            with bd.Locations((0.5 * (140.5 + (SCREW_X - 13.8)), 0.5 * (-91.2 + OB.TRAY_Y1))):
+                bd.Rectangle((SCREW_X - 13.8) - 140.5, OB.TRAY_Y1 - (-91.2))
+        bd.extrude(amount=170.80 - OB.TRAY_RIB_Z0 + 0.1, taper=-45.0)
+    tray_clean = tray_clean + (max_flare.part & box(140.5, SCREW_X - 13.8 + 3.0, -94.2, OB.TRAY_Y1, OB.TRAY_RIB_Z0, 170.95))
     tray_clean = tray_clean - box(SCREW_X - 36.25, SCREW_X + 36.25, -217.0, -89.0, NUT_TRENCH_Z, OB.TRAY_TOP_Z + 0.2)
     tray_clean = tray_clean - box(SCREW_X - 15.5, SCREW_X + 36.25, -89.5, -86.0, NUT_TRENCH_Z, OB.TRAY_TOP_Z + 0.2)
     for py_x0, py_x1, py_y1 in (
@@ -338,16 +395,21 @@ def build_forklift_deck(tray_clean: bd.Part):
     ):
         comp = comp - box(py_x0, py_x1, -217.0, py_y1, NUT_TRENCH_Z, BAY_FLOOR_Z + 0.5)
         tray_clean = tray_clean - box(py_x0, py_x1, -217.0, py_y1, NUT_TRENCH_Z, OB.TRAY_TOP_Z + 0.5)
-    # Rebuild all 4 R45 live-wishbone M4 nut bosses as complete 360-deg closed cylindrical bosses (zero broken rings or shards!)
-    for lx, ly, r_boss, z_top_boss in (
-        (137.5, -202.0, 6.20, OB.TRAY_TOP_Z),
-        (137.5, -114.0, 6.20, OB.TRAY_TOP_Z),
-        (208.5, -174.0, 6.50, 174.20),
-        (208.5, -142.0, 6.50, 174.20),
+    # Build all 4 R45 live-wishbone M4 nut bosses with 45-deg self-supporting flares up to the ceiling
+    for lx, ly, r_lo, r_hi, z_top_boss in (
+        (137.5, -202.0, 6.80, 6.20, OB.TRAY_TOP_Z),
+        (137.5, -114.0, 6.80, 6.20, OB.TRAY_TOP_Z),
+        (208.5, -174.0, 7.20, 6.50, 174.20),
+        (208.5, -142.0, 7.20, 6.50, 174.20),
     ):
-        tray_clean = tray_clean + OB._cyl_axis(r_boss, OB.TRAY_RIB_Z0, z_top_boss, "z", lx, ly)
+        cone_h = 170.80 - OB.TRAY_RIB_Z0
+        flare = bd.Cone(r_lo, r_lo + cone_h, cone_h, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(
+            bd.Location((lx, ly, OB.TRAY_RIB_Z0))
+        )
         if lx < 150.0:
-            tray_clean = tray_clean + box(128.0, lx, ly - 5.0, ly + 5.0, OB.TRAY_RIB_Z0, z_top_boss)
+            flare = flare & box(120.0, 143.70, ly - 15.0, ly + 15.0, OB.TRAY_RIB_Z0, 170.90)
+        tray_clean = tray_clean + flare
+        tray_clean = tray_clean + OB._cyl_axis(r_hi, 170.70, z_top_boss, "z", lx, ly)
         tray_clean = tray_clean - OB._cyl_axis(2.20, OB.TRAY_RIB_Z0 - 0.5, 173.85, "z", lx, ly)
         with bd.BuildPart() as hx_cut:
             with bd.Locations((lx, ly, 170.20)):
@@ -362,10 +424,11 @@ def build_forklift_deck(tray_clean: bd.Part):
     # - Rear (Home, Y=-225.4): 2x M2x17 through R44-FK into counterbored green R53-B01 shoulder (Z=164.2..167.85) w/ captive M2 hex nuts
     # - Front (Max, Y=-81.1):  2x M2x11 through R44-FK floor (Z=168.0..173.15) w/ captive M2 hex nuts in underside counterbores
     for sw_y0, sw_y1, t_y0, t_y1, pin_y in (
-        (-229.0, -217.4, -233.6, -228.5, -225.4),
+        (-229.0, -217.4, -233.3, -228.5, -225.4),
         (-89.1,  -77.7,  -78.2,  -73.4,  -81.1),
     ):
         comp = comp - box(SCREW_X - 36.8, SCREW_X - 15.6, sw_y0, sw_y1, 173.15, BAY_FLOOR_Z + 0.5)
+        comp = comp - box(SCREW_X - 36.4, SCREW_X - 15.8, t_y0, t_y1, 173.15, BAY_FLOOR_Z + 0.5)
         tray_clean = tray_clean - box(SCREW_X - 36.4, SCREW_X - 15.6, sw_y0, sw_y1, 173.15, OB.TRAY_TOP_Z + 0.5)
         tray_clean = tray_clean - box(SCREW_X - 36.2, SCREW_X - 16.0, t_y0, t_y1, 173.15, OB.TRAY_TOP_Z + 0.5)
         for pin_x in (SCREW_X - 30.75, SCREW_X - 21.25):  # exact 9.5 mm KW4-3Z-3 pitch @ X=149.25 & 158.75 (5.25 mm inside R53 X=144!)
@@ -396,59 +459,30 @@ def build_forklift_deck(tray_clean: bd.Part):
     for nx0, nx1 in ((OB.TRAY_X0 + CURB_W, OB.TRAY_X0 + 11.0), (OB.TRAY_X1 - 11.0, OB.TRAY_X1 - CURB_W)):
         comp = comp + box(nx0, nx1, OB.TRAY_Y1 - 6.0, OB.TRAY_Y1, SLOPE_Z_FRONT - 0.5, 183.80)
 
-    # 3b) Drop-on outer R46 skirts falling over R44 edges flush to bottom (Z=168.0) at 4 vertices + side mid-edges
-    #     (Placed BEFORE the 178.60 mm skid landing channel cut so the corner wrap top bridges are trimmed flush to Z=178.60!)
+    # 3b) R46A is now fused monolithically onto R44-FK (Z=168..200) -> no hanging drop-on skirts needed!
+    #     Keep SK_T, SK_Z0 constants for R58-B01's front L-apron below.
     SK_T, SK_Z0 = 3.2, OB.TRAY_RIB_Z0
-    Z_JOIN = 180.40  # ties over R44 top (Z=178.0) directly into R46 deck (SLOPE_Z >= 181.60)
-    # Vertices (24 mm corner wraps)
-    for cx_out, cx_in, cx_sign in ((OB.TRAY_X0 - SK_T - 0.05, OB.TRAY_X0 + 24.0, -1), (OB.TRAY_X1 - 24.0, OB.TRAY_X1 + SK_T + 0.05, 1)):
-        px0, px1 = (cx_out, OB.TRAY_X0 - 0.05) if cx_sign < 0 else (OB.TRAY_X1 + 0.05, cx_in)
-        tx0, tx1 = (cx_out, OB.TRAY_X0 + 2.5) if cx_sign < 0 else (OB.TRAY_X1 - 2.5, cx_in)
-        for vy0, vy1, wy0, wy1, y_edge, ysgn in (
-            (OB.TRAY_Y0 - SK_T - 0.05, OB.TRAY_Y0 + 24.0, OB.TRAY_Y0 - SK_T - 0.05, OB.TRAY_Y0 - 0.05, OB.TRAY_Y0 + 2.5, -1),
-            (OB.TRAY_Y1 - 24.0, OB.TRAY_Y1 + SK_T + 0.05, OB.TRAY_Y1 + 0.05, OB.TRAY_Y1 + SK_T + 0.05, OB.TRAY_Y1 - 2.5, 1),
-        ):
-            # X-edge side drop + top bridge into R46
-            comp = comp + box(px0, px1, vy0, vy1, SK_Z0, Z_JOIN)
-            comp = comp + box(tx0, tx1, max(vy0, OB.TRAY_Y0), min(vy1, OB.TRAY_Y1), OB.TRAY_TOP_Z + 0.05, Z_JOIN)
-            # Y-edge rear/front drop + top bridge into R46 (kept strictly inside X=90..101 & 259..270 on top so skid lanes stay 100% flat!)
-            ux0, ux1 = (OB.TRAY_X0, OB.TRAY_X0 + 24.0) if cx_sign < 0 else (OB.TRAY_X1 - 24.0, OB.TRAY_X1)
-            comp = comp + box(ux0, ux1, wy0, wy1, SK_Z0, Z_JOIN)
-            comp = comp + box(ux0, ux1, wy0 if ysgn < 0 else y_edge, y_edge if ysgn < 0 else wy1, OB.TRAY_TOP_Z + 0.05, Z_JOIN)
-    # Mid-edge Right (X=270, centered at Y=-157.5)
-    comp = comp + box(OB.TRAY_X1 + 0.05, OB.TRAY_X1 + SK_T + 0.05, -175.5, -139.5, SK_Z0, Z_JOIN)
-    comp = comp + box(OB.TRAY_X1 - 2.5, OB.TRAY_X1 + SK_T + 0.05, -175.5, -139.5, OB.TRAY_TOP_Z + 0.05, Z_JOIN)
-    # Mid-edge Left (X=90, Y=-161.5..-133.5 -> clears R41 boom brace at Y=-175..-164.5 by 3 mm)
-    comp = comp + box(OB.TRAY_X0 - SK_T - 0.05, OB.TRAY_X0 - 0.05, -161.5, -133.5, SK_Z0, Z_JOIN)
-    comp = comp + box(OB.TRAY_X0 - SK_T - 0.05, OB.TRAY_X0 + 2.5, -161.5, -133.5, OB.TRAY_TOP_Z + 0.05, Z_JOIN)
-    # Mid-edge Front (Y=-70, X=148..212 -> top bridge tying R46A deck at Z=178.05..180.40)
-    for sx0, sx1 in ((148.0, 163.5), (196.5, 212.0)):
-        comp = comp + box(sx0, sx1, OB.TRAY_Y1 - 2.5, OB.TRAY_Y1, OB.TRAY_TOP_Z + 0.05, Z_JOIN)
-    # Re-apply lowered 20.0 mm flat skid landing channels (X=101.0..121.0 & 239.0..259.0, Z=178.60 mm) AFTER corner wraps
-    # so the front/rear corner top bridges never create a raised Z=180.40 lip inside the skid channel!
-    comp = comp - box(OB.BXR - 79.0, BAY_X0 + 0.1, WALL_Y1, OB.TRAY_Y1 + 0.5, 178.60, WALL_TOP_Z + 2.0)
-    comp = comp - box(BAY_X1 - 0.1, OB.BXR + 79.0, WALL_Y1, OB.TRAY_Y1 + 0.5, 178.60, WALL_TOP_Z + 2.0)
 
     # Unified Rear KP08 housing + wrapped 17HS4401 cradle (R46B-B01: split at Y = WALL_Y0 = -245.0 mm so BOTH R46A & R46B
     # print flat inside a 220 x 220 mm bed, triple-clamped across Y = -245.0 by R53 bottom tie, 2x shear tenons + 2x M3
     # horizontal stop-wall bolts, and R56 top cover bridge!)
-    CRADLE_Z0 = 155.70
-    TIE_SPLIT_Z = 160.20
+    CRADLE_Z0 = 157.00
+    TIE_BOT_Z = 152.00
     TIE_Y0 = -288.00
     REAR_CAP_Y0 = BULK_Y0 - 43.4  # -338.9 mm (3.0 mm rear cap behind 17HS4401)
     SEAM_Y = WALL_Y0 - 0.05       # -245.05 mm (0.05 mm assembly clearance plane against R46A stop wall at -245.00)
-    # 1) Continuous full-width cradle bed: 155.70 under motor, stepping to TIE_SPLIT_Z under Y=-288..-245.05 for flush R53-B01
+    # 1) Continuous full-width flush-bottom cradle bed (Z=157.00..159.05 under motor, Z=157.00..163.20 closed coupler bay floor
+    #    providing 3.0 mm solid floor above the 3.25 mm R53 slide-in dovetail channel, still 8.3 mm clear of Ø19 coupler!)
     rear_cradle = box(SCREW_X - 33.0, SCREW_X + 33.0, REAR_CAP_Y0, TIE_Y0, CRADLE_Z0, SCREW_Z - 21.45)
-    rear_cradle = rear_cradle + box(SCREW_X - 33.0, SCREW_X + 33.0, BULK_Y0, TIE_Y0 + 0.1, CRADLE_Z0, 161.20)
-    rear_cradle = rear_cradle + box(SCREW_X - 33.0, SCREW_X + 33.0, TIE_Y0, SEAM_Y, TIE_SPLIT_Z, 161.20)
+    rear_cradle = rear_cradle + box(SCREW_X - 33.0, SCREW_X + 33.0, BULK_Y0, SEAM_Y, CRADLE_Z0, 161.20)
+    rear_cradle = rear_cradle + box(SCREW_X - 33.0, SCREW_X + 33.0, TIE_Y0, SEAM_Y, CRADLE_Z0, 163.20)
     # 2) KP08 flat pedestal raised flush under KP08 (-259.0..SEAM_Y) + unified Z=200.00 outer cheeks (-291.5..SEAM_Y)
-    rear_cradle = rear_cradle + box(SCREW_X - 33.0, SCREW_X + 33.0, KP08_Y0 - 0.5, SEAM_Y, TIE_SPLIT_Z, 165.40)
+    rear_cradle = rear_cradle + box(SCREW_X - 33.0, SCREW_X + 33.0, KP08_Y0 - 0.5, SEAM_Y, CRADLE_Z0, 165.40)
     for rx0, rx1 in ((SCREW_X - 33.0, SCREW_X - 28.0), (SCREW_X + 28.0, SCREW_X + 33.0)):
-        rear_cradle = rear_cradle + box(rx0, rx1, BULK_Y1, TIE_Y0 + 0.1, CRADLE_Z0, WALL_TOP_Z)
-        rear_cradle = rear_cradle + box(rx0, rx1, TIE_Y0, SEAM_Y, TIE_SPLIT_Z, WALL_TOP_Z)
-    # Solid internal M3x14 anchor bosses at Y=-280.5..-269.5 flanking the Ø19 coupler (X=147..164 & 196..213, Z=160.2..173.5)
+        rear_cradle = rear_cradle + box(rx0, rx1, BULK_Y1, SEAM_Y, CRADLE_Z0, WALL_TOP_Z)
+    # Solid internal M3x14 anchor bosses at Y=-280.5..-269.5 flanking the Ø19 coupler (X=147..164 & 196..213, Z=157.0..173.5)
     for bx0, bx1 in ((SCREW_X - 33.0, SCREW_X - 16.0), (SCREW_X + 16.0, SCREW_X + 33.0)):
-        rear_cradle = rear_cradle + box(bx0, bx1, -280.5, -269.5, TIE_SPLIT_Z, 173.50)
+        rear_cradle = rear_cradle + box(bx0, bx1, -280.5, -269.5, CRADLE_Z0, 173.50)
 
     kp_housing = box(SCREW_X - 33.0, SCREW_X + 33.0, KP08_Y0 - 0.5, SEAM_Y, 165.40, WALL_TOP_Z)
     kp_foot_cut = box(SCREW_X - 27.8, SCREW_X + 27.8, KP08_Y0 - 1.0, KP08_Y1 + 0.3, 165.00, SCREW_Z - 9.7)
@@ -508,7 +542,7 @@ def build_forklift_deck(tray_clean: bd.Part):
         x_in = SCREW_X + sgn_g * 33.0
         x_out = OB.BXR + sgn_g * (FORK_DX + REAR_OUT_PAD)
         rear_cradle = rear_cradle + OB._extrude_xz_poly(
-            [(x_in, TIE_SPLIT_Z), (x_out, 179.05), (x_in, 179.05)], REAR_CAP_Y0, SEAM_Y
+            [(x_in, CRADLE_Z0), (x_out, 179.05), (x_in, 179.05)], REAR_CAP_Y0, SEAM_Y
         )
     # Reinforced upper front boss pillars on R46B (X=145.0..153.5 & 206.5..215.0, Z=188.0..200.0) + 2x interlocking shear
     # alignment tenons (X=147.6..151.6 & 208.4..212.4, Z=181.5..187.5, Y=-245.05..-242.05) plugging into R46A stop wall!
@@ -534,93 +568,61 @@ def build_forklift_deck(tray_clean: bd.Part):
         for my_f in (-202.0, -166.0, -130.0, -94.0):
             comp = comp - OB._cyl_axis(0.95, 178.40, BAY_FLOOR_Z + 0.5, "z", mx_flg, my_f)
 
-    # 5) Removable Under-Tray Rear Cantilever Tie Plate (R53-B01): docks cleanly beneath R46B (Y=-287.85..-245, Z=155.7..160.15)
-    #    & extends 35.0 mm forward under R44 blue tray deck (X=144..216, Y=-245..-210.0) with a smooth triangular front wedge (-221.5..-210.0)!
-    under_tie = box(SCREW_X - 33.0, SCREW_X + 33.0, TIE_Y0 + 0.15, WALL_Y0 + 0.2, CRADLE_Z0, TIE_SPLIT_Z - 0.05)
+    # 5) Quick-Lock Sliding-Dovetail Under-Tray Rear Cantilever Tie Plate (R53-B01):
+    #    Docks flush beneath R46B (Y=-287.85..-245, Z=152.00..156.95) & extends 35.0 mm forward under R46A (Y=-245..-210.0).
+    #    Lift R53 up at dY = +16 mm and slide 16 mm backward (-Y) to lock BOTH 45-deg dovetail tongues into R46A & R46B;
+    #    the 2x M5x18 KP08 bolts then lock R53 axially in Y -> eliminates all 4x M3x14 underside bolts with 0.00 g support!
+    under_tie = box(SCREW_X - 33.0, SCREW_X + 33.0, TIE_Y0 + 0.15, WALL_Y0 + 0.2, TIE_BOT_Z, CRADLE_Z0 - 0.05)
     with bd.BuildPart() as gus_bp:
         with bd.BuildSketch(bd.Plane.YZ.offset(SCREW_X - 36.0)):
             with bd.BuildLine():
                 bd.Polyline(
-                    (WALL_Y0, CRADLE_Z0),
-                    (-221.5, CRADLE_Z0),
+                    (WALL_Y0, TIE_BOT_Z),
+                    (-221.5, TIE_BOT_Z),
                     (-210.0, 167.25),
                     (-210.0, 167.85),
                     (WALL_Y0, 167.85),
-                    (WALL_Y0, CRADLE_Z0),
+                    (WALL_Y0, TIE_BOT_Z),
                 )
             bd.make_face()
         bd.extrude(amount=72.0)
     under_tie = under_tie + gus_bp.part
 
+    def _r53_dovetail_prism(y0: float, y1: float, z0: float, h: float, clr: float = 0.0) -> bd.Part:
+        """45-deg XZ dovetail tongue (14 mm neck -> 20 mm top, h=3.0 mm) extruded along Y (0.00 g support!)."""
+        hw_bot = 7.0 + clr
+        hw_top = 7.0 + h + clr
+        pts = [
+            (SCREW_X - hw_bot, z0 - clr),
+            (SCREW_X + hw_bot, z0 - clr),
+            (SCREW_X + hw_top, z0 + h + clr),
+            (SCREW_X - hw_top, z0 + h + clr),
+        ]
+        return OB._extrude_xz_poly(pts, y0, y1)
+
+    # Rear dovetail tongue on R53 -> locks into R46B floor (drop-in entry Y=-270..-253, locked channel Y=-286.5..-270)
+    under_tie = under_tie + _r53_dovetail_prism(-286.0, -270.0, CRADLE_Z0 - 0.10, 3.05, clr=0.0)
+    rear_cradle = rear_cradle - _r53_dovetail_prism(-286.5, -270.0, CRADLE_Z0 - 0.10, 3.10, clr=0.25)
+    rear_cradle = rear_cradle - box(SCREW_X - 10.35, SCREW_X + 10.35, -270.1, -253.0, CRADLE_Z0 - 0.3, CRADLE_Z0 + 3.25)
+
+    # Front dovetail tongue on R53 -> locks into R46A solid underside pad (drop-in entry Y=-228..-211, locked channel Y=-244.5..-228)
+    under_tie = under_tie + _r53_dovetail_prism(-244.0, -228.0, 167.80, 3.15, clr=0.0)
+    _front_dt_cut = _r53_dovetail_prism(-244.5, -228.0, 167.80, 3.20, clr=0.25) + box(
+        SCREW_X - 10.45, SCREW_X + 10.45, -228.1, -211.0, OB.TRAY_RIB_Z0 - 0.3, 171.25
+    )
+    comp = comp - _front_dt_cut
+    tray_clean = tray_clean - _front_dt_cut
+
     hw_solids = []
-
-    # 4x Top deck M3 screws positioned in the outer sloped wing strip (X = 95.5 & 264.5 mm, outside the 101..121 & 239..259 skid lanes!)
-    m3_pts = (
-        (OB.TRAY_X0 + 5.5, OB.TRAY_Y1 - 10.0, 179.45, 1.60),
-        (OB.TRAY_X1 - 5.5, OB.TRAY_Y1 - 10.0, 179.45, 1.60),
-        (OB.TRAY_X0 + 5.5, WALL_Y1 + 8.0, 181.20, 3.00),
-        (OB.TRAY_X1 - 5.5, WALL_Y1 + 8.0, 181.20, 3.00),
-    )
-    for mx, my, z_seat, hd_h in m3_pts:
-        comp = comp - OB._cyl_axis(1.70, z0 - 0.5, z_seat + 0.5, "z", mx, my)
-        comp = comp - OB._cyl_axis(3.10, z_seat, WALL_TOP_Z + 1.0, "z", mx, my)
-        tray_clean = tray_clean - OB._cyl_axis(1.45, OB.TRAY_RIB_Z0 + 2.0, OB.TRAY_TOP_Z + 0.5, "z", mx, my)
-        head = OB._cyl_axis(2.75, z_seat + 0.05, z_seat + 0.05 + hd_h, "z", mx, my)
-        shank = OB._cyl_axis(1.40, OB.TRAY_RIB_Z0 + 3.0, z_seat + 0.05, "z", mx, my)
-        hw_solids.append(head + shank)
-
-    # Horizontal M3 x 10 mm clamping screws tying corner & mid-edge drop skirts firmly into R44 perimeter
-    side_m3 = (
-        # (axis, x, y, z, out_dir: -1 or +1)
-        ("x", OB.TRAY_X0 - SK_T - 0.05, -226.0, 173.0, -1),
-        ("x", OB.TRAY_X0 - SK_T - 0.05, -147.5, 173.0, -1),
-        ("x", OB.TRAY_X0 - SK_T - 0.05, -88.0, 173.0, -1),
-        ("x", OB.TRAY_X1 + SK_T + 0.05, -226.0, 173.0, 1),
-        ("x", OB.TRAY_X1 + SK_T + 0.05, -157.5, 173.0, 1),
-        ("x", OB.TRAY_X1 + SK_T + 0.05, -88.0, 173.0, 1),
-        ("y", 104.0, OB.TRAY_Y0 - SK_T - 0.05, 173.0, -1),
-        ("y", 256.0, OB.TRAY_Y0 - SK_T - 0.05, 173.0, -1),
-        ("y", 104.0, OB.TRAY_Y1 + SK_T + 0.05, 173.0, 1),
-        ("y", 256.0, OB.TRAY_Y1 + SK_T + 0.05, 173.0, 1),
-    )
-    for ax, sx, sy, sz, odir in side_m3:
-        if ax == "x":
-            p_in = OB.TRAY_X0 - SK_T - 0.6 if odir < 0 else OB.TRAY_X1 + 0.0
-            p_out = OB.TRAY_X0 + 0.0 if odir < 0 else OB.TRAY_X1 + SK_T + 0.6
-            comp = comp - OB._cyl_axis(1.65, min(p_in, p_out), max(p_in, p_out), "x", sy, sz)
-            tray_clean = tray_clean - OB._cyl_axis(1.45, OB.TRAY_X0 - 0.2 if odir < 0 else OB.TRAY_X1 - 8.0,
-                                                   OB.TRAY_X0 + 8.0 if odir < 0 else OB.TRAY_X1 + 0.2, "x", sy, sz)
-            hw_solids.append(_socket_bolt(2.70, 2.4, 1.40, 10.0, "x", sx, sy, sz, head_dir=odir))
-        else:
-            p_in = OB.TRAY_Y0 - SK_T - 0.6 if odir < 0 else OB.TRAY_Y1 + 0.0
-            p_out = OB.TRAY_Y0 + 0.0 if odir < 0 else OB.TRAY_Y1 + SK_T + 0.6
-            comp = comp - OB._cyl_axis(1.65, min(p_in, p_out), max(p_in, p_out), "y", sx, sz)
-            tray_clean = tray_clean - OB._cyl_axis(1.45, OB.TRAY_Y0 - 0.2 if odir < 0 else OB.TRAY_Y1 - 8.0,
-                                                   OB.TRAY_Y0 + 8.0 if odir < 0 else OB.TRAY_Y1 + 0.2, "y", sx, sz)
-            hw_solids.append(_socket_bolt(2.70, 2.4, 1.40, 10.0, "y", sx, sy, sz, head_dir=odir))
-
-    # 4x Identical Collinear M3 x 14 mm underside bolts on R53-B01 aligned at X = SCREW_X ± 21.0 (159.0 & 201.0, matching M5 KP08):
-    # - 2x Front at Y = -234.5 mm (10.5 mm inside blue R44 tray deck pad, 9.1 mm behind Home limit switch, 7.4 mm clear of step wall!)
-    # - 2x Rear  at Y = -275.0 mm (30.0 mm behind seam into solid R46B coupler side bosses, Z = 158.25..172.25 mm)
-    for ux in (SCREW_X - 21.0, SCREW_X + 21.0):
-        # Front pair (Y = -234.5 into R44-FK blue tray pad)
-        under_tie = under_tie - OB._cyl_axis(1.65, CRADLE_Z0 - 0.5, 168.2, "z", ux, -234.5)
-        under_tie = under_tie - OB._cyl_axis(3.10, CRADLE_Z0 - 0.5, 158.30, "z", ux, -234.5)
-        tray_clean = tray_clean - OB._cyl_axis(1.45, OB.TRAY_RIB_Z0 - 0.5, 172.60, "z", ux, -234.5)
-        hw_solids.append(_socket_bolt(2.70, 2.40, 1.40, 14.0, "z", ux, -234.5, 158.25, head_dir=-1))
-        # Rear pair (Y = -275.0 into R46B-B01 coupler side bosses)
-        under_tie = under_tie - OB._cyl_axis(1.65, CRADLE_Z0 - 0.5, TIE_SPLIT_Z + 0.5, "z", ux, -275.0)
-        under_tie = under_tie - OB._cyl_axis(3.10, CRADLE_Z0 - 0.5, 158.30, "z", ux, -275.0)
-        rear_cradle = rear_cradle - OB._cyl_axis(1.45, TIE_SPLIT_Z - 0.5, 172.60, "z", ux, -275.0)
-        hw_solids.append(_socket_bolt(2.70, 2.40, 1.40, 14.0, "z", ux, -275.0, 158.25, head_dir=-1))
+    # (4x top deck M3 + 10x horizontal skirt M3 removed by R46A+R44-FK merge; 4x R53 underside M3 removed by twin 45-deg dovetails!)
 
     kp_yc = (KP08_Y0 + KP08_Y1) / 2.0
     for bx in (SCREW_X - 21.0, SCREW_X + 21.0):
-        rear_cradle = rear_cradle - OB._cyl_axis(2.65, TIE_SPLIT_Z - 0.5, 166.0, "z", bx, kp_yc)
-        under_tie = under_tie - OB._cyl_axis(2.65, CRADLE_Z0 - 0.5, TIE_SPLIT_Z + 0.5, "z", bx, kp_yc)
-        under_tie = under_tie - OB._cyl_axis(5.10, CRADLE_Z0 - 0.5, 159.8, "z", bx, kp_yc)
-        hw_solids.append(_socket_bolt(4.25, 4.5, 2.40, 15.2, "z", bx, kp_yc, 170.60, head_dir=1))
-        hw_solids.append(_hex_nut(8.0, 3.6, "z", bx, kp_yc, 155.90, 2.45))
+        rear_cradle = rear_cradle - OB._cyl_axis(2.65, CRADLE_Z0 - 0.5, 166.0, "z", bx, kp_yc)
+        under_tie = under_tie - OB._cyl_axis(2.65, TIE_BOT_Z - 0.5, CRADLE_Z0 + 0.5, "z", bx, kp_yc)
+        under_tie = under_tie - OB._cyl_axis(5.10, TIE_BOT_Z - 0.5, 155.80, "z", bx, kp_yc)
+        hw_solids.append(_socket_bolt(4.25, 4.5, 2.40, 18.0, "z", bx, kp_yc, 170.60, head_dir=1))
+        hw_solids.append(_hex_nut(8.0, 3.6, "z", bx, kp_yc, 152.10, 2.45))
 
     for sx in (-15.5, 15.5):
         for sz in (-15.5, 15.5):
@@ -643,8 +645,8 @@ def build_forklift_deck(tray_clean: bd.Part):
     for pin_y in (-225.4, -81.1):
         for pin_x in (SCREW_X - 30.75, SCREW_X - 21.25):  # 149.25 & 158.75 (exact 9.50 mm pitch, 5.25 mm inside R53 X=144!)
             if pin_y < -200.0:
-                under_tie = under_tie - OB._cyl_axis(1.12, CRADLE_Z0 - 0.5, 168.20, "z", pin_x, pin_y)
-                under_tie = under_tie - OB._cyl_axis(2.42, CRADLE_Z0 - 0.5, 164.20, "z", pin_x, pin_y)
+                under_tie = under_tie - OB._cyl_axis(1.12, TIE_BOT_Z - 0.5, 168.20, "z", pin_x, pin_y)
+                under_tie = under_tie - OB._cyl_axis(2.42, TIE_BOT_Z - 0.5, 164.20, "z", pin_x, pin_y)
                 hw_solids.append(_socket_bolt(1.75, 1.15, 0.95, 17.0, "z", pin_x, pin_y, 179.25, head_dir=1))
                 hw_solids.append(_hex_nut(4.0, 1.60, "z", pin_x, pin_y, 162.50, 1.05))
             else:
@@ -656,37 +658,55 @@ def build_forklift_deck(tray_clean: bd.Part):
     #    R46B-B01 (6x M3x10) AND R46A-B01's stop wall (2x M3x10 at Y=-241.5), forming a rigid top structural flange bridge!
     LID_X0, LID_X1 = OB.BXR - FORK_DX - REAR_OUT_PAD, OB.BXR + FORK_DX + REAR_OUT_PAD  # 127.6..232.4
     LID_Z0, LID_Z1 = WALL_TOP_Z + 0.05, WALL_TOP_Z + 5.20  # 200.05..205.20 (0.05 mm clear of R46A/R46B Z=200.00 rim)
+    # 100% flat-top R56-B01 lid (Z=200.05..205.20) with an open rear JST cable/plug notch (prints upside-down with 0.00 g support!)
     top_cover = (
         box(LID_X0, LID_X1, REAR_CAP_Y0, WALL_Y1, LID_Z0, LID_Z1)
         - box(SCREW_X - 33.2, SCREW_X + 33.2, REAR_CAP_Y0 - 0.2, BULK_Y1 + 0.3, LID_Z0 - 0.2, 202.05)  # clears Z=201.80 NEMA walls
-    ) + box(SCREW_X - 9.5, SCREW_X + 9.5, REAR_CAP_Y0, BULK_Y0 - 26.5, LID_Z1 - 0.4, 209.00)  # raised JST connector hood
-    # Internal JST socket & rear 4-wire exit tunnel underneath hood (201.80..206.80 -> clears 206.15 JST plug)
-    top_cover = top_cover - box(SCREW_X - 6.8, SCREW_X + 6.8, REAR_CAP_Y0 - 0.2, BULK_Y0 - 29.0, 201.50, 206.80)
+        - box(SCREW_X - 6.8, SCREW_X + 6.8, REAR_CAP_Y0 - 0.2, BULK_Y0 - 29.0, LID_Z0 - 0.2, LID_Z1 + 0.5)  # open JST plug & wire notch
+    )
+
+    # 4x Compliant PETG outer squeeze-release snap-clips on R56 (replaces all 6x rear M3x10 bolts into R46B;
+    # 45-deg snap barbs & 45-deg catch notches print support-free on BOTH R56 upside-down and R46B upright!)
+    for cy0, cy1 in ((-325.0, -307.0), (-268.0, -250.0)):
+        for sgn_s in (-1, 1):
+            x_wall = LID_X0 if sgn_s < 0 else LID_X1  # 127.6 / 232.4
+            x_arm_in = x_wall + sgn_s * 0.25          # 0.25 mm flex clearance off R46B outer face
+            x_arm_out = x_wall + sgn_s * 2.15         # 1.90 mm thick PETG flex arm
+            x_barb = x_wall - sgn_s * 1.15            # 1.15 mm inward snap-hook barb
+            clip_xz = [
+                (x_wall - sgn_s * 0.5, LID_Z1),
+                (x_arm_out, LID_Z1),
+                (x_arm_out, 192.40),
+                (x_arm_in, 192.40),
+                (x_barb, 193.80),
+                (x_barb, 195.40),
+                (x_arm_in, 195.40),
+                (x_arm_in, LID_Z0),
+                (x_wall - sgn_s * 0.5, LID_Z0),
+            ]
+            top_cover = top_cover + OB._extrude_xz_poly(clip_xz, cy0, cy1)
+            # Matching 45-deg roofed catch notch in R46B outer wall (0.25 mm clearance all around)
+            x_n_in = x_wall - sgn_s * 1.50
+            x_n_out = x_wall + sgn_s * 0.20
+            notch_xz = [
+                (x_n_out, 192.00),
+                (x_n_in, 192.00),
+                (x_n_in, 195.75),
+                (x_n_out, 197.45),
+            ]
+            rear_cradle = rear_cradle - OB._extrude_xz_poly(notch_xz, cy0 - 0.35, cy1 + 0.35)
 
     cover_hw = []
-    lid_m3_rear = (
-        (LID_X0 + 3.4, -252.0), (LID_X1 - 3.4, -252.0),   # front outer cheeks of R46B (X=131.0, 229.0)
-        (LID_X0 + 3.4, -331.5), (LID_X1 - 3.4, -331.5),   # rear outer cheeks of R46B (X=131.0, 229.0)
-        (147.5, -286.0), (212.5, -286.0),                  # center pylons of R46B
-    )
-    for lx, ly in lid_m3_rear:
-        top_cover = top_cover - OB._cyl_axis(1.70, LID_Z0 - 0.5, LID_Z1 + 0.5, "z", lx, ly)
-        top_cover = top_cover - OB._cyl_axis(3.05, 202.40, LID_Z1 + 0.5, "z", lx, ly)
-        rear_cradle = rear_cradle - OB._cyl_axis(1.45, 191.00, WALL_TOP_Z + 0.5, "z", lx, ly)
-        cover_hw.append(_socket_bolt(2.70, 2.40, 1.40, 10.0, "z", lx, ly, 202.45, head_dir=1))
-    # 2x forward M3 x 10 mm bridge bolts through R56-B01 into top of R46A-B01 stop wall (Y=-241.5, X=162.0 & 198.0)
+    # Keep 2x forward M3 x 10 mm seam-bridge bolts through R56-B01 into top of R46A-B01 stop wall (Y=-241.5, X=162.0 & 198.0)
     for lx, ly in ((162.0, -241.5), (198.0, -241.5)):
         top_cover = top_cover - OB._cyl_axis(1.70, LID_Z0 - 0.5, LID_Z1 + 0.5, "z", lx, ly)
         top_cover = top_cover - OB._cyl_axis(3.05, 202.40, LID_Z1 + 0.5, "z", lx, ly)
         comp = comp - OB._cyl_axis(1.45, 191.00, WALL_TOP_Z + 0.5, "z", lx, ly)
         cover_hw.append(_socket_bolt(2.70, 2.40, 1.40, 10.0, "z", lx, ly, 202.45, head_dir=1))
 
-    # 7) Removable Screwed 1-Piece Center-Bay Overhead Shroud + Front 688ZZ Bearing Arch + Full-Width L-Shaped Front Apron (R58-B01):
-    #    - Combines the center shroud, front 688ZZ bearing arch saddle, AND the full-width front L-shaped apron wall
-    #      (X=139.4..220.6 at top Z=186.90..190.10 and X=148.0..212.0 down to Z=168.00 mm across Y=-69.95..-66.75 mm)
-    #      into ONE solid part that completely seals the front 688ZZ bearing and internal bay against dust and fingers.
-    #    - Fastened by the 4x M2 x 14 mm top corner screws (shared with R47/R48 ends at X=160.5/199.5, Y=-234.6/-72.4)
-    #      PLUS the 2x M3 x 10 mm horizontal front apron screws at (X=155.0 & 205.0, Y=-66.75, Z=173.0) into R44-FK!
+    # 7) Removable Quick-Release Center-Bay Overhead Shroud + Front 688ZZ Bearing Arch + Full-Width L-Shaped Front Apron (R58-B01):
+    #    - Rear end locks tool-lessly via twin slide-in tongues into R46A's stop wall (Y=-241.0..-238.0, Z=188.65..190.10)
+    #    - Front end secured by 2x M2x14 corner anchors + 2x M3x10 horizontal front apron screws clamping the 688ZZ bearing arch!
     bay_cover = (
         box(139.4, 220.6, -238.0, -66.75, 188.65, 190.10)
         + box(139.4, 144.4, -238.0, -66.75, 186.90, 190.10)
@@ -694,8 +714,11 @@ def build_forklift_deck(tray_clean: bd.Part):
         + box(139.4, 220.6, -69.95, -66.75, 186.90, 190.10)   # full-width 81.2 mm front upper L-lip across entire shroud width
         + box(148.0, 212.0, -69.95, -66.75, SK_Z0, 190.10)    # full-depth 64.0 mm front apron wall down to Z=168.00 (incl. 2x M3 screws)
     )
+    # Twin rear slide-in locking tongues on R58 + matching mortise slots in R46A stop wall (replaces 2x rear M2 shroud screws!)
+    for tx0, tx1 in ((152.0, 164.0), (196.0, 208.0)):
+        bay_cover = bay_cover + box(tx0, tx1, WALL_Y1 - 3.0, WALL_Y1 + 0.5, 188.65, 190.10)
+        comp = comp - box(tx0 - 0.25, tx1 + 0.25, WALL_Y1 - 3.35, WALL_Y1 + 0.3, 188.45, 190.35)
     for sx0, sx1 in ((157.8, 163.2), (196.8, 202.2)):
-        bay_cover = bay_cover + box(sx0, sx1, -237.2, -231.8, 186.65, 188.75)  # rear feet onto R47/R48 (+0.05 mm clear)
         bay_cover = bay_cover + box(sx0, sx1, -75.2, -69.5, 186.65, 188.75)    # front feet tied directly into front L-apron!
     bay_cover = (
         bay_cover
@@ -705,26 +728,31 @@ def build_forklift_deck(tray_clean: bd.Part):
     )
     bay_cover_hw = []
     for sgn_c in (-1, 1):
-        bx = SCREW_X + sgn_c * 19.5  # 160.5 / 199.5 (shared end anchor bores with R47/R48 -> R46 -> R44!)
-        for by in RACK_BOLT_YS:
-            bay_cover = bay_cover - OB._cyl_axis(1.10, 186.50, 190.30, "z", bx, by)
-            bay_cover = bay_cover - OB._cyl_axis(1.90, 188.90, 190.30, "z", bx, by)
-            bay_cover_hw.append(_socket_bolt(1.75, 1.15, 0.95, 14.0, "z", bx, by, 188.95, head_dir=1))
+        bx = SCREW_X + sgn_c * 19.5  # 160.5 / 199.5
+        # Front M2x14 screws clamp R58 + R47/R48 + R46A; rear M2x10 screws anchor R47/R48 independently beneath R58!
+        by_front = RACK_BOLT_YS[1]
+        bay_cover = bay_cover - OB._cyl_axis(1.10, 186.50, 190.30, "z", bx, by_front)
+        bay_cover = bay_cover - OB._cyl_axis(1.90, 188.90, 190.30, "z", bx, by_front)
+        bay_cover_hw.append(_socket_bolt(1.75, 1.15, 0.95, 14.0, "z", bx, by_front, 188.95, head_dir=1))
+        by_rear = RACK_BOLT_YS[0]
+        hw_solids.append(_socket_bolt(1.75, 1.15, 0.95, 10.0, "z", bx, by_rear, 186.65, head_dir=1))
     # 2x Horizontal M3 x 10 mm front apron screws (X=155.0 & 205.0, Z=173.0) through R58-B01's front L-apron into R44-FK
     for fx_ap in (155.0, 205.0):
         bay_cover = bay_cover - OB._cyl_axis(1.65, OB.TRAY_Y1 - 0.2, OB.TRAY_Y1 + SK_T + 0.6, "y", fx_ap, 173.0)
         tray_clean = tray_clean - OB._cyl_axis(1.45, OB.TRAY_Y1 - 8.0, OB.TRAY_Y1 + 0.2, "y", fx_ap, 173.0)
         bay_cover_hw.append(_socket_bolt(2.70, 2.40, 1.40, 10.0, "y", fx_ap, OB.TRAY_Y1 + SK_T + 0.05, 173.0, head_dir=1))
 
+    # Fuse R44-FK base + R46A forklift deck into ONE monolithic 1-solid printed deck (180 x 175 x 32 mm, 0 hanging skirts!)
+    comp_merged = tray_clean + comp
     # Engrave R46A-B01 on front face of stop wall, R46B-B01 on rear face of motor cap, R53-B01 on under-tie, R56-B01 & R58-B01 on lids
     comp_part = _engrave_verified(
-        comp, "forklift_deck", (OB.BXR - 54.0, WALL_Y1, 193.0), (1, 0, 0), (0, 1, 0), 4.0
+        comp_merged, "forklift_deck", (OB.BXR - 54.0, WALL_Y1, 193.0), (1, 0, 0), (0, 1, 0), 4.0
     )
     rear_cradle_part = _engrave_verified(
         rear_cradle, "fork_rear_cradle", (SCREW_X - 18.0, REAR_CAP_Y0, 176.0), (1, 0, 0), (0, -1, 0), 4.0
     )
     under_tie_part = _engrave_verified(
-        under_tie, "under_tie", (SCREW_X - 18.0, -262.0, CRADLE_Z0), (1, 0, 0), (0, 0, -1), 4.2
+        under_tie, "under_tie", (SCREW_X - 18.0, -262.0, TIE_BOT_Z), (1, 0, 0), (0, 0, -1), 4.2
     )
     top_cover_part = _engrave_verified(
         top_cover, "fork_top_cover", (SCREW_X - 18.0, -270.0, LID_Z1), (1, 0, 0), (0, 0, 1), 4.5
@@ -732,7 +760,8 @@ def build_forklift_deck(tray_clean: bd.Part):
     bay_cover_part = _engrave_verified(
         bay_cover, "fork_bay_cover", (SCREW_X - 10.0, -155.0, 190.10), (1, 0, 0), (0, 0, 1), 4.0
     )
-    return tray_clean, comp_part, rear_cradle_part, under_tie_part, hw_solids, top_cover_part, cover_hw, bay_cover_part, bay_cover_hw
+    tray_empty = bd.Compound()
+    return tray_empty, comp_part, rear_cradle_part, under_tie_part, hw_solids, top_cover_part, cover_hw, bay_cover_part, bay_cover_hw
 
 
 def build_forklift_mechanism():
@@ -1035,11 +1064,7 @@ def build_forklift_mechanism():
 def build_objects_base_and_forklift():
     """Assemble base stack (R41 + TAL220 + R45 + R44) + R46A/R46B deck + R47..R58 forklift + fasteners."""
     boom, live_wish, load_cell, lc_hw = OB.build_tray_boom_and_loadcell()
-    picker = OB.build_tray_and_picker()
-    tray_clean = picker["tray_deck"] & OB._box(
-        OB.TRAY_X0 - 1.0, OB.TRAY_X1 + 1.0, OB.TRAY_Y0 - 1.0, OB.TRAY_Y1 + 1.0,
-        OB.TRAY_RIB_Z0 - 1.0, OB.TRAY_TOP_Z
-    )
+    tray_clean = _build_clean_r44_fk_base()
     tray_clean, comp_deck, rear_cradle, under_tie, comp_hw, top_cover, cover_hw, bay_cover, bay_cover_hw = build_forklift_deck(tray_clean)
     fork_parts = build_forklift_mechanism()
     rack_hw = fork_parts.pop("_rack_fasteners")
@@ -1082,7 +1107,7 @@ def build_objects_base_and_forklift():
 def check_forklift_clearances(parts: dict) -> bool:
     """Verify 0 solid collisions across base + R46A/R46B..R58 MGN rails + shroud + switches at Home (0 mm) & +240 mm."""
     keys = (
-        "base_boom", "load_cell", "live_wishbone", "tray_deck", "compartment_deck", "fork_rear_cradle",
+        "base_boom", "load_cell", "live_wishbone", "compartment_deck", "fork_rear_cradle",
         "fork_under_tie", "fork_top_cover", "fork_cover_fasteners",
         "fork_bay_cover", "fork_bay_cover_fasteners", "base_fasteners",
         "fork_base_rails", "fork_mid_stage", "fork_limit_switches",
@@ -1097,7 +1122,7 @@ def check_forklift_clearances(parts: dict) -> bool:
                 bad.append(("home", k1, k2, v))
 
     fixed_plus_f04 = bd.Compound(children=[parts[k] for k in (
-        "base_boom", "load_cell", "live_wishbone", "tray_deck", "compartment_deck", "fork_rear_cradle",
+        "base_boom", "load_cell", "live_wishbone", "compartment_deck", "fork_rear_cradle",
         "fork_under_tie", "fork_top_cover", "fork_cover_fasteners",
         "fork_bay_cover", "fork_bay_cover_fasteners", "base_fasteners",
         "fork_base_rails", "fork_drive", "fork_limit_switches",
@@ -1140,7 +1165,7 @@ def check_forklift_clearances(parts: dict) -> bool:
 
     # Carried 12 mm-skid crate test (crate bottom seated on FORK_Z1=191.60 mm, skids hanging down to Z=179.60 mm)
     carried_load = parts["ref_load"].moved(bd.Location((0.0, 0.0, FORK_Z1 - 195.60)))
-    for ck in ("tray_deck", "compartment_deck", "fork_rear_cradle", "fork_bay_cover", "fork_hold_rails", "fork_top_cover",
+    for ck in ("compartment_deck", "fork_rear_cradle", "fork_bay_cover", "fork_hold_rails", "fork_top_cover",
                "fork_tines", "fork_cover_fasteners", "fork_bay_cover_fasteners", "fork_hold_fasteners"):
         vc = _overlap(carried_load, parts[ck])
         if vc > 1e-3:
@@ -1164,25 +1189,26 @@ def main():
     parts = build_objects_base_and_forklift()
     print_solids = parts.pop("_print_solids")
     for lbl in (
-        "base_boom", "live_wishbone", "tray_deck", "compartment_deck", "fork_rear_cradle", "fork_under_tie", "fork_top_cover",
+        "base_boom", "live_wishbone", "compartment_deck", "fork_rear_cradle", "fork_under_tie", "fork_top_cover",
         "fork_bay_cover", "fork_mid_stage", "fork_pinion_left", "fork_pinion_right", "fork_t8_nut",
     ):
         assert len(parts[lbl].solids()) == 1, f"{lbl} expected 1 solid"
 
     for name, shape in parts.items():
+        if hasattr(shape, "solids") and len(shape.solids()) == 0:
+            continue
         bd.export_stl(shape, os.path.join(SIM_MESH_DIR, f"{name}.stl"), tolerance=0.03, angular_tolerance=0.15)
 
-    # Export clean 1-solid-per-file printable STLs stamped with CLAUDE.md R46..R56 + B01 IDs
+    # Export clean 1-solid-per-file printable STLs stamped with CLAUDE.md R46..R58 + B01 IDs
     for old_p in glob.glob(os.path.join(OUT_DIR, "*.stl")):
         os.remove(old_p)
     for k, sh in print_solids.items():
         pid = PART_IDS[k]
         bd.export_stl(sh, os.path.join(OUT_DIR, f"{pid}_{k}_{BATCH}.stl"), tolerance=0.01, angular_tolerance=0.1)
-    bd.export_stl(parts["tray_deck"], os.path.join(OUT_DIR, f"R44_forklift_tray_deck_{BATCH}.stl"), tolerance=0.01, angular_tolerance=0.1)
-    print(f"Exported {len(parts)} viewer meshes + {len(print_solids) + 1} printable R44-FK & R46..R58-{BATCH} STLs")
+    print(f"Exported {len(parts)} viewer meshes + {len(print_solids)} printable merged R46A & R46B..R58-{BATCH} STLs")
 
     asm = bd.Compound(
-        children=[v for k, v in parts.items() if not k.startswith("ref_")],
+        children=[v for k, v in parts.items() if not k.startswith("ref_") and getattr(v, "_wrapped", None) is not None],
         label="Objects_Compartment_Forklift_CNC4759A_R46_R57",
     )
     step_path = os.path.join(OUT_DIR, "objects_forklift_assembly.step")

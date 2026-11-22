@@ -49,11 +49,14 @@ COL_Y0 = COL_Y1 - COL_D                     # -170.5
 COL_YC = (COL_Y0 + COL_Y1) / 2.0            # -158.0
 COL_Z0, COL_Z1 = 10.165, 350.165
 
-# Body Attachment Collar (B01) sits strictly in the leg-free mid-span
+# Body Attachment Collar (R40) sits strictly in the leg-free mid-span
 BODY_Z0, BODY_Z1 = 128.0, 226.0
 BODY_COL_BOLTS_Z = (140.0, 214.0)
 BODY_SIDE_BOLTS_Z = (146.0, 210.0)
-BODY_WING_BOLTS_X = (31.5, 40.0)             # 2x2 double-shear bolt grid per wing (with B01 wings to +/-44.5)
+BODY_R41_BOLTS_X = (32.5,)                   # 2x M4 locking bolts on +X (R41) wing; -X (R42) is 100% tool-less dovetail + snap-latch
+DOVETAIL_LUGS_Z = ((140.0, 160.0), (182.0, 202.0))   # twin 20 mm drop-in 45-deg dovetail lugs (21 mm vertical engagement stroke)
+DOVETAIL_X_RAMP = (38.0, 40.2)               # 45-deg dovetail flare (+2.2 mm in +-Y) from |X|=38.0 to 40.2..44.5
+DOVETAIL_FLARE_Y = 2.2
 
 # Compact Prototype Tray (B04: 180 x 175 mm printable flat deck) & Prototype Basket / Rack
 BXR = 180.0                                 # prototype bay center X (trimmed to match compact 3D-printed tray)
@@ -140,13 +143,82 @@ def build_column_stub_and_plug():
     return col, plug
 
 
+def _dovetail_lug(sx: int, z0: float, z1: float, clr: float = 0.0) -> bd.Part:
+    """45-deg XY dovetail lug on R40 wing (+-X) with 45-deg underside support chamfer (0.00 g support)."""
+    x_in = DOVETAIL_X_RAMP[0] - clr
+    x_mid = DOVETAIL_X_RAMP[1] - clr
+    x_out = 44.5 + clr
+    dy = DOVETAIL_FLARE_Y + clr
+    y0, y1 = -164.0, -145.6
+    # XY dovetail polygon (protruding in both -Y and +Y at |X| = x_in..x_out)
+    pts_front = [(sx * x_in, y0 + 0.1), (sx * x_mid, y0 - dy), (sx * x_out, y0 - dy), (sx * x_out, y0 + 0.1)]
+    pts_rear = [(sx * x_in, y1 - 0.1), (sx * x_mid, y1 + dy), (sx * x_out, y1 + dy), (sx * x_out, y1 - 0.1)]
+    if sx < 0:
+        pts_front = list(reversed(pts_front))
+        pts_rear = list(reversed(pts_rear))
+    lug = _extrude_xy_poly(pts_front, z0 - clr, z1 + clr) + _extrude_xy_poly(pts_rear, z0 - clr, z1 + clr)
+    # 45-deg underside chamfer under each lug (Z = z0 - dy .. z0) for 0.00 g support
+    xa, xb = (sx * x_in, sx * x_out) if sx > 0 else (sx * x_out, sx * x_in)
+    for y_base, y_tip in ((y0, y0 - dy), (y1, y1 + dy)):
+        with bd.BuildPart() as ch:
+            with bd.BuildSketch(bd.Plane.YZ.offset(xa)):
+                with bd.BuildLine():
+                    bd.Polyline((y_base, z0 - clr), (y_tip, z0 - clr), (y_base, z0 - clr - dy), (y_base, z0 - clr))
+                bd.make_face()
+            bd.extrude(amount=xb - xa)
+        lug = lug + ch.part
+    return lug
+
+
+def _dovetail_pocket_cut(sx: int, clr: float = 0.25) -> bd.Part:
+    """Matching drop-in dovetail pockets + 21 mm entry channels (with 45-deg ceilings) for R41 (+X) and R42 (-X)."""
+    x_inner = COL_W / 2 + 6.5  # 26.5
+    xa = x_inner if sx > 0 else -(44.5 + clr)
+    xb = (44.5 + clr) if sx > 0 else -x_inner
+    dy = DOVETAIL_FLARE_Y + clr
+    y0, y1 = -164.0, -145.6
+    cuts = []
+    # 1) Locked dovetail pockets at seated Z = DOVETAIL_LUGS_Z (with 45-deg top ceiling for 0.00 g support)
+    for z0, z1 in DOVETAIL_LUGS_Z:
+        cuts.append(_dovetail_lug(sx, z0, z1, clr=clr))
+        # 45-deg top roof above pocket (z1 + clr .. z1 + clr + dy)
+        x_in = DOVETAIL_X_RAMP[0] - clr
+        x_out = 44.5 + clr
+        px0, px1 = (x_in, x_out) if sx > 0 else (-x_out, -x_in)
+        for y_base, y_tip in ((y0, y0 - dy), (y1, y1 + dy)):
+            with bd.BuildPart() as rf:
+                with bd.BuildSketch(bd.Plane.YZ.offset(px0)):
+                    with bd.BuildLine():
+                        bd.Polyline((y_base, z1 + clr), (y_tip, z1 + clr), (y_base, z1 + clr + dy), (y_base, z1 + clr))
+                    bd.make_face()
+                bd.extrude(amount=px1 - px0)
+            cuts.append(rf.part)
+    # 2) Wide 21 mm drop-in entry channels (Z = 131.5..140.0 for lower lug, Z = 160.2..182.0 for upper lug)
+    for ez0, ez1 in ((131.5, 140.0), (160.2, 182.0)):
+        cuts.append(_box(xa, xb, y0 - dy, y0 + 0.1, ez0, ez1))
+        cuts.append(_box(xa, xb, y1 - 0.1, y1 + dy, ez0, ez1))
+        for y_base, y_tip in ((y0, y0 - dy), (y1, y1 + dy)):
+            with bd.BuildPart() as erf:
+                with bd.BuildSketch(bd.Plane.YZ.offset(xa)):
+                    with bd.BuildLine():
+                        bd.Polyline((y_base, ez1), (y_tip, ez1), (y_base, ez1 + dy), (y_base, ez1))
+                    bd.make_face()
+                bd.extrude(amount=xb - xa)
+            cuts.append(erf.part)
+    out = cuts[0]
+    for c in cuts[1:]:
+        out = out + c
+    return out
+
+
 def build_body_column_collar():
-    """B01 Body Attachment Closed-Box Collar: wraps all 4 faces over upper mid-span (Z=175..226 rear strap
-    clearing H2<=168.8 and H1>=253.6), plus widened +/-44.5 mm 2x2 double-shear wings for B02 and B03.
+    """R40 Body Attachment Closed-Box Collar: wraps all 4 faces over upper mid-span (Z=175..226 rear strap
+    with 45-deg bevel clearing H2<=168.8), plus flush-bottom +/-44.5 mm 45-deg gable wings with twin drop-in
+    dovetail lugs (-X tool-less snap-latch for R42; +X dovetail + 2x M4 locking bolts for R41).
     """
     gap = 0.15
     x_out = COL_W / 2 + 6.5                              # 26.5
-    x_wing = 44.5                                        # widened wing (+/-26.5 .. +/-44.5) for 2x2 bolt pattern
+    x_wing = 44.5                                        # widened wing (+/-26.5 .. +/-44.5)
     y_out0, y_out1 = COL_Y0 - 6.5, COL_Y1 - 0.1          # -177.0 .. -145.6
 
     with bd.BuildPart() as bp:
@@ -155,33 +227,64 @@ def build_body_column_collar():
         # Closed-box upper rear strap (Z = 175..226, Y = -145.65..-139.0): keeps Z<175 open for H2 while closing torsion loop
         with bd.Locations((0.0, (-145.65 + -139.0) / 2.0, 175.0)):
             bd.Box(2 * x_out, -139.0 - (-145.65), BODY_Z1 - 175.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
-        # Widened 4-bolt double-shear side wings (Y = -164.0 .. -145.6)
+        # 45-deg self-supporting bevel under rear strap (Z=175 -> 168.90, clears H2<=168.8)
+        with bd.BuildSketch(bd.Plane.YZ.offset(-x_out)):
+            with bd.BuildLine():
+                bd.Polyline((-145.70, 175.05), (-139.0, 175.05), (-145.70, 168.90), (-145.70, 175.05))
+            bd.make_face()
+        bd.extrude(amount=2 * x_out)
+        # Side wings extended flush to BODY_Z0 (128.0) on build plate (Y = -164.0 .. -145.6)
         for sx in (-1, 1):
             fx0 = sx * x_out if sx > 0 else -x_wing
             fx1 = x_wing if sx > 0 else -x_out
-            with bd.Locations(((fx0 + fx1) / 2, (-164.0 + y_out1) / 2.0, BODY_Z0 + 4.0)):
-                bd.Box(abs(fx1 - fx0), y_out1 - (-164.0), BODY_Z1 - BODY_Z0 - 8.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+            with bd.Locations(((fx0 + fx1) / 2, (-164.0 + y_out1) / 2.0, BODY_Z0)):
+                bd.Box(abs(fx1 - fx0), y_out1 - (-164.0), (BODY_Z1 - 4.0) - BODY_Z0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
         with bd.Locations((0.0, COL_YC, BODY_Z0 - 1.0)):
             bd.Box(COL_W + 2 * gap, COL_D + 2 * gap, BODY_Z1 - BODY_Z0 + 2.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
         for zp in BODY_COL_BOLTS_Z:
             for sx in (-12.0, 12.0):
                 with bd.Locations(bd.Location((sx, y_out0 - 1.0, zp), (-90, 0, 0))):
                     bd.Cylinder(2.25, 16.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-        # access holes (11 mm: head + EPDM / steel washers + socket) for the mirrored lower pod's own column bolts that fall
-        # inside the collar's height (z = JZ_LO + 62 = 152): the collar used to cover them
+        # access holes (11 mm: head + EPDM / steel washers + socket) for the mirrored lower pod's own column bolts
         for zp in [DL.JZ_LO + DL.HUB_SIGN["lower"] * z for z in (-62.0, -2.0)] + [DL.JZ_UP + DL.HUB_SIGN["upper"] * z for z in (-62.0, -2.0)]:
             if BODY_Z0 - 6.0 <= zp <= BODY_Z1 + 6.0:
                 for sx in (-12.0, 12.0):
                     with bd.Locations(bd.Location((sx, y_out0 - 1.0, zp), (-90, 0, 0))):
                         bd.Cylinder(5.5, COL_Y0 + 0.2 - (y_out0 - 1.0), align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-        for sx in (-1, 1):
-            for bx in BODY_WING_BOLTS_X:
-                wx = sx * bx
-                for zp in BODY_SIDE_BOLTS_Z:
-                    with bd.Locations(bd.Location((wx, -165.0, zp), (-90, 0, 0))):
-                        bd.Cylinder(2.25, 22.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+        # +X wing (R41): 2x M4 circular locking bolt bores (down from 4x)
+        for bx in BODY_R41_BOLTS_X:
+            for zp in BODY_SIDE_BOLTS_Z:
+                with bd.Locations(bd.Location((bx, -166.0, zp), (-90, 0, 0))):
+                    bd.Cylinder(2.25, 22.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
 
-    collar = O.engrave(bp.part, f"{BODY_IDS['collar']}-{O.BATCH}", (0.0, y_out0, 187.0), (1, 0, 0), (0, -1, 0), 4.2)
+    collar = bp.part
+    # Bevel both wing tops at 45 deg (Z = 212.80..222.0, peak Y = -154.80) to mate R41/R42 gable U-slot ceilings
+    for sx in (-1, 1):
+        wx0 = x_out if sx > 0 else -x_wing
+        wx1 = x_wing if sx > 0 else -x_out
+        for y_edge in (-164.0, -145.6):
+            with bd.BuildPart() as wcut:
+                with bd.BuildSketch(bd.Plane.YZ.offset(wx0 - 0.1)):
+                    with bd.BuildLine():
+                        bd.Polyline((y_edge, 212.80), (-154.80, 222.05), (y_edge, 222.50), (y_edge, 212.80))
+                    bd.make_face()
+                bd.extrude(amount=(wx1 - wx0) + 0.2)
+            collar = collar - wcut.part
+        # Twin 45-deg drop-in dovetail lugs on both -X (R42) and +X (R41) wings
+        for lz0, lz1 in DOVETAIL_LUGS_Z:
+            collar = collar + _dovetail_lug(sx, lz0, lz1, clr=0.0)
+
+    # -X wing (R42): front catch notch for R42's tool-less PETG snap-latch (with 45-deg roof -> 0.00 g support)
+    collar = collar - _box(-37.5, -30.9, -164.2, -161.6, 137.6, 143.4)
+    with bd.BuildPart() as nrf:
+        with bd.BuildSketch(bd.Plane.YZ.offset(-37.5)):
+            with bd.BuildLine():
+                bd.Polyline((-164.2, 143.4), (-161.6, 143.4), (-164.2, 146.0), (-164.2, 143.4))
+            bd.make_face()
+        bd.extrude(amount=6.6)
+    collar = collar - nrf.part
+
+    collar = O.engrave(collar, f"{BODY_IDS['collar']}-{O.BATCH}", (0.0, y_out0, 187.0), (1, 0, 0), (0, -1, 0), 4.2)
 
     fast_list = []
     for zp in BODY_COL_BOLTS_Z:
@@ -196,18 +299,17 @@ def build_body_column_collar():
                         bd.RegularPolygon(radius=7.0 / math.sqrt(3.0), side_count=6, rotation=30.0)
                     bd.extrude(amount=3.1)
             fast_list.append(epdm + wash + head + shank + hn.part)
-    for sx in (-1, 1):
-        for bx in BODY_WING_BOLTS_X:
-            wx = sx * bx
-            for zp in BODY_SIDE_BOLTS_Z:
-                y_end = -139.0 if zp >= 175.0 else -145.6
-                bolt = _cyl_axis(3.5, -180.0, -176.0, "y", wx, zp) + _cyl_axis(2.0, -176.0, y_end + 4.0, "y", wx, zp)
-                with bd.BuildPart() as wn:
-                    with bd.Locations(bd.Location((wx, y_end, zp), (-90, 0, 0))):
-                        with bd.BuildSketch():
-                            bd.RegularPolygon(radius=7.0 / math.sqrt(3.0), side_count=6, rotation=30.0)
-                        bd.extrude(amount=3.1)
-                fast_list.append(bolt + wn.part)
+    # Only 2x M4 locking bolts + hex nuts on +X wing (R41); -X wing (R42) is 100% tool-less!
+    for bx in BODY_R41_BOLTS_X:
+        for zp in BODY_SIDE_BOLTS_Z:
+            y_end = -139.0
+            bolt = _cyl_axis(3.5, -180.0, -176.0, "y", bx, zp) + _cyl_axis(2.0, -176.0, y_end + 4.0, "y", bx, zp)
+            with bd.BuildPart() as wn:
+                with bd.Locations(bd.Location((bx, y_end, zp), (-90, 0, 0))):
+                    with bd.BuildSketch():
+                        bd.RegularPolygon(radius=7.0 / math.sqrt(3.0), side_count=6, rotation=30.0)
+                    bd.extrude(amount=3.1)
+            fast_list.append(bolt + wn.part)
     return collar, bd.Compound(children=fast_list, label="Body_Attachment_Fasteners")
 
 
@@ -218,12 +320,24 @@ def build_tray_boom_and_loadcell():
     lc_yc = -158.0
     lc_z0, lc_z1 = 145.5, 158.2                     # 7.5 mm gap above sturdy base (138.0), ~9.8 mm under B04 (168.0)
 
-    # 1. B02: Double-shear front+top+rear wrap on B01 +X wing -> truss + U-channel boom -> sturdy sub-base + OP0019 pedestal
+    # 1. R41: Double-shear wrap with 45-deg gable ceiling + drop-in dovetail pockets + 2x M4 locking bolts + 45-deg truss
     flange = _box(x_flange + 0.15, 51.5, -176.0, -164.15, BODY_Z0 + 4.0, BODY_Z1 - 3.8)
     top_cap_hood = _box(x_flange + 0.15, 51.5, -176.0, -139.0, BODY_Z1 - 3.85, BODY_Z1)
-    upper_rear_lip = _box(x_flange + 0.15, 51.5, -145.45, -139.0, 175.0, BODY_Z1 - 3.8)
-    outer_spine_hi = _box(44.65, 51.5, -176.0, -139.0, 175.0, BODY_Z1 - 3.8)
-    outer_spine_lo = _box(44.65, 51.5, -176.0, -164.15, 132.0, 175.1)
+    rear_lip = _box(x_flange + 0.15, 51.5, -145.45, -139.0, 132.0, BODY_Z1 - 3.8)
+    outer_spine = _box(44.65, 51.5, -176.0, -139.0, 132.0, BODY_Z1 - 3.8)
+    # Pointed 45-deg gable peak inside U-slot ceiling (Y=-164.20..-145.40, apex Y=-154.80, Z=222.20)
+    with bd.BuildPart() as g1:
+        with bd.BuildSketch(bd.Plane.YZ.offset(x_flange + 0.15)):
+            with bd.BuildLine():
+                bd.Polyline((-164.20, 222.20), (-154.80, 222.20), (-164.20, 212.75), (-164.20, 222.20))
+            bd.make_face()
+        bd.extrude(amount=51.5 - (x_flange + 0.15))
+    with bd.BuildPart() as g2:
+        with bd.BuildSketch(bd.Plane.YZ.offset(x_flange + 0.15)):
+            with bd.BuildLine():
+                bd.Polyline((-145.40, 222.20), (-154.80, 222.20), (-145.40, 212.75), (-145.40, 222.20))
+            bd.make_face()
+        bd.extrude(amount=51.5 - (x_flange + 0.15))
     # Tapered Y-boom floor (Z = 132..138) + deep U-channel side truss flanges (Z = 132..147, 4-6x stiffer than flat plate!)
     boom_arm = _extrude_xy_poly(
         [(44.65, -176.0), (124.0, -190.0), (124.0, -126.0), (44.65, -144.0)],
@@ -237,13 +351,13 @@ def build_tray_boom_and_loadcell():
         [(44.65, -144.0), (124.0, -126.0), (134.0, -126.0), (134.0, -132.0), (124.0, -132.0), (44.65, -150.0)],
         138.0, 147.0
     )
-    # Cable-stayed truss gusset with triangular lightening cutout (Z = 222 -> elbow 92, 164 -> base 132)
+    # 45-deg pointed triangular truss window, symmetric around COL_YC=-158.0 and widened to 16 mm (Y=-166..-150)
     diag_gusset = _extrude_xz_poly(
-        [(26.65, 222.2), (44.5, 222.2), (92.0, 164.0), (132.0, 140.0), (132.0, 132.0), (26.65, 132.0)],
-        -175.0, -164.5
+        [(44.65, 222.2), (51.5, 222.2), (92.0, 164.0), (132.0, 140.0), (132.0, 132.0), (44.65, 132.0)],
+        -166.0, -150.0
     ) - _extrude_xz_poly(
-        [(49.0, 200.0), (49.0, 145.0), (86.0, 145.0), (86.0, 160.0)],
-        -176.0, -163.5
+        [(51.5, 193.5), (51.5, 145.0), (86.0, 145.0)],
+        -167.0, -149.0
     )
     # Sturdy rectangular base platform centered under tray (X = 122..228, Y = -215..-101, Z = 132..138)
     base_plate = _box(122.0, 228.0, -215.0, -101.0, 132.0, 138.0)
@@ -252,9 +366,11 @@ def build_tray_boom_and_loadcell():
         [(136.0, -208.0), (154.0, -208.0), (166.0, -168.0), (166.0, -148.0), (154.0, -108.0), (136.0, -108.0), (144.0, -148.0), (144.0, -168.0)],
         138.0, lc_z0 - 0.1
     )
-    b02_raw = (flange + top_cap_hood + upper_rear_lip + outer_spine_hi + outer_spine_lo
+    b02_raw = (flange + top_cap_hood + rear_lip + outer_spine + g1.part + g2.part
                + boom_arm + u_flange_front + u_flange_rear + diag_gusset + base_plate + pedestal_wish)
-    for wx in BODY_WING_BOLTS_X:
+    # Cut matching +X drop-in dovetail pockets + 2x M4 circular locking bolt bores
+    b02_raw = b02_raw - _dovetail_pocket_cut(+1, clr=0.25)
+    for wx in BODY_R41_BOLTS_X:
         for zp in BODY_SIDE_BOLTS_Z:
             b02_raw = b02_raw - _cyl_axis(2.25, -180.0, -135.0, "y", wx, zp)
     # Two M5 thru-bores going UP from under sturdy base (X = 145, 160) into TAL220 fixed end + counterbore pockets
@@ -328,38 +444,85 @@ def build_battery_pod():
         with bd.Locations((bx0 + 6.5, by0 + 3.2, bz0 + 3.5)):
             bd.Box((bx1 - bx0) - 13.0, (by1 - by0) - 6.4, bz1 - bz0, align=(bd.Align.MIN,) * 3, mode=bd.Mode.SUBTRACT)
 
-    # Region 2: True double-shear wrap-around pocket enclosing B01 -X wing from front, TOP (Z = 222.15..226), and upper rear (Z = 175..222.2)
-    # Zero protruding ribs behind B03's -122 rear wall (Region 1 completely clean!)
+    # Region 2: Full-height double-shear wrap-around pocket + 45-deg gable ceiling + flat cuboid base (0.00 g support)
     wing_plate = _box(-51.5, x_flange - 0.15, -176.0, -164.15, BODY_Z0 + 4.0, BODY_Z1 - 3.8)
     top_cap_hood = _box(-51.5, x_flange - 0.15, -176.0, -139.0, BODY_Z1 - 3.85, BODY_Z1)
-    upper_rear_lip = _box(-51.5, x_flange - 0.15, -145.45, -139.0, 175.0, BODY_Z1 - 3.8)
+    rear_lip = _box(-51.5, x_flange - 0.15, -145.45, -139.0, BODY_Z0 + 4.0, BODY_Z1 - 3.8)
     bridge_spine = (
         _box(-51.5, -44.65, -176.0, -139.0, BODY_Z0 + 4.0, BODY_Z1 - 3.8)
         + _box(-51.5, -44.65, -139.5, by1, BODY_Z0 + 4.0, bz1)
     )
-    # Smooth triangular knee gusset under B03: slopes from spine base (-51.5, 132.0) up to outer bottom corner (-132.5, 154.0)
-    tri_gusset = _extrude_xz_poly(
-        [(-45.5, bz0 + 0.5), (bx0, bz0 + 0.5), (bx0, bz0), (-51.5, BODY_Z0 + 4.0), (-45.5, BODY_Z0 + 4.0)],
-        by0, by1
-    )
-    b03_full = b03.part + wing_plate + top_cap_hood + upper_rear_lip + bridge_spine + tri_gusset
-    # Flush M3 lid mounting bores directly in the 6.5 mm end walls (zero side ears sticking out)
-    for ex, ey in ((bx0 + 3.25, -145.0), (bx1 - 3.25, -145.0)):
-        b03_full = b03_full - _cyl_axis(1.55, bz1 - 9.0, bz1 + 1.0, "z", ex, ey)
+    # Flat-bottomed cuboid base (Z = 132..154) sitting flush on build plate + 45-deg gable U-slot ceiling & floor chamfers
+    cuboid_base = _box(bx0, -45.5, by0, by1, BODY_Z0 + 4.0, bz0 + 1.0)
+    with bd.BuildPart() as bp1:
+        with bd.BuildSketch(bd.Plane.YZ.offset(-51.5)):
+            with bd.BuildLine():
+                bd.Polyline((-164.20, 222.20), (-154.80, 222.20), (-164.20, 212.75), (-164.20, 222.20))
+            bd.make_face()
+        bd.extrude(amount=(x_flange - 0.15) - (-51.5))
+    with bd.BuildPart() as bp2:
+        with bd.BuildSketch(bd.Plane.YZ.offset(-51.5)):
+            with bd.BuildLine():
+                bd.Polyline((-145.40, 222.20), (-154.80, 222.20), (-145.40, 212.75), (-145.40, 222.20))
+            bd.make_face()
+        bd.extrude(amount=(x_flange - 0.15) - (-51.5))
+    b03_full = b03.part + wing_plate + top_cap_hood + rear_lip + bridge_spine + cuboid_base + bp1.part + bp2.part
+    # Tool-less snap-fit pockets in R42 front (-Y) & rear (+Y) walls (100% clear of the +X column spine!):
+    # - +Y rear wall (-125.2..-122.0): horizontal slide-in mortise slot for R43's alignment tongue
+    # - -Y front wall (-168.0..-164.8): thumb-release latch window for R43's compliant PETG snap-barb (well above R42-B01 @ Z=187)
+    b03_full = b03_full - _box(-100.2, -83.8, by1 - 3.4, by1 - 1.0, bz1 - 5.2, bz1 - 2.4)
+    b03_full = b03_full - _box(-99.2, -84.8, by0 - 0.2, by0 + 3.4, bz1 - 9.0, bz1 - 4.4)
     b03_full = b03_full - _box(bx0 + 6.5, bx1 - 6.5, by0 + 3.2, by1 - 3.2, bz0 + 3.5, bz1 + 2.0)
-    for bx in BODY_WING_BOLTS_X:
-        for zp in BODY_SIDE_BOLTS_Z:
-            b03_full = b03_full - _cyl_axis(2.25, -180.0, -135.0, "y", -bx, zp)
+    # Cut matching -X drop-in dovetail pockets (0 wing bolts!)
+    b03_full = b03_full - _dovetail_pocket_cut(-1, clr=0.25)
+    # Integrated compliant PETG thumb-release snap-latch on R42 front wing flange (X = -37.2..-31.2, Z = 132.5..166.0):
+    # Leaves a thick 3.15 mm solid edge pillar (X = -29.8..-26.65) so there is zero thin sliver!
+    b03_full = b03_full - _box(-38.6, -29.8, -173.0, -164.0, 131.5, 166.0)
+    b03_full = b03_full - _box(-38.6, -37.2, -176.2, -164.0, 131.5, 166.0)
+    b03_full = b03_full - _box(-31.2, -29.8, -176.2, -164.0, 131.5, 166.0)
+    # - Add inward catch barb (sits cleanly inside R40's front notch Z = 137.6..143.4, roof to 146.0) with 45-deg slopes (0.00 g support)
+    with bd.BuildPart() as _w_barb:
+        with bd.BuildSketch(bd.Plane.YZ.offset(-37.2)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (-173.2, 137.8), (-173.2, 145.0), (-164.15, 145.0),
+                    (-162.0, 142.85), (-162.0, 139.95), (-164.15, 137.8),
+                    (-173.2, 137.8),
+                )
+            bd.make_face()
+        bd.extrude(amount=6.0)
+    b03_full = b03_full + _w_barb.part
     b03_part = O.engrave(b03_full, f"{BODY_IDS['battery_box']}-{O.BATCH}", (-92.0, by0, 187.0), (1, 0, 0), (0, -1, 0), 4.0)
 
-    # Flush separate flat-printable top cover lid B03L (flush at Z = 226.0, also covers rear -51.5..-44.65 spine shoulder)
+    # Tool-less snap-fit Battery Pod Lid R43 (prints upside-down at Z=226.0 with 0.00 g support!):
+    # - +Y rear slide-in tongue engages R42's rear mortise; press -Y front thumb-latch and pull straight forward (-Y) clear of spine!
+    with bd.BuildPart() as _t_bp:
+        with bd.BuildSketch(bd.Plane.YZ.offset(-99.6)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (by1 - 5.4, bz1 + 0.25), (by1 - 3.4, bz1 + 0.25), (by1 - 3.4, bz1 - 2.65),
+                    (by1 - 1.3, bz1 - 2.65), (by1 - 1.3, bz1 - 4.95), (by1 - 3.4, bz1 - 4.95),
+                    (by1 - 5.4, bz1 - 2.95), (by1 - 5.4, bz1 + 0.25),
+                )
+            bd.make_face()
+        bd.extrude(amount=15.2)
+    with bd.BuildPart() as _l_bp:
+        with bd.BuildSketch(bd.Plane.YZ.offset(-98.6)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (by0 + 3.45, bz1 + 0.25), (by0 + 5.25, bz1 + 0.25), (by0 + 5.25, bz1 - 8.75),
+                    (by0 + 3.45, bz1 - 8.75), (by0 + 1.95, bz1 - 7.25), (by0 + 1.95, bz1 - 4.70),
+                    (by0 + 3.45, bz1 - 4.70), (by0 + 3.45, bz1 + 0.25),
+                )
+            bd.make_face()
+        bd.extrude(amount=13.2)
     lid = (
         _box(bx0, bx1 - 0.15, by0, by1, bz1 + 0.15, bz1 + 3.65)
         + _box(bx1 - 0.5, -44.65, -138.85, by1, bz1 + 0.15, bz1 + 3.65)
         + _box(bx0 + 6.7, bx1 - 6.7, by0 + 3.4, by1 - 3.4, bz1 - 1.5, bz1 + 0.25)
+        + _t_bp.part
+        + _l_bp.part
     )
-    for ex, ey in ((bx0 + 3.25, -145.0), (bx1 - 3.25, -145.0)):
-        lid = lid - _cyl_axis(1.70, bz1 - 2.0, bz1 + 4.5, "z", ex, ey)
     lid_part = O.engrave(lid, f"{BODY_IDS['battery_lid']}-{O.BATCH}", (-92.0, -145.0, bz1 + 3.65), (1, 0, 0), (0, 1, 0), 4.0)
 
     bat_pack = _box(bx0 + 8.5, bx1 - 8.5, by0 + 5.0, by1 - 18.0, bz0 + 5.0, bz1 - 12.0)
@@ -524,7 +687,7 @@ def check_body_clearances(parts: dict):
     fixed_pk = ("body_mount", "bearing_bot", "bearing_top", "m8_hardware", "servo_body", "fasteners_fixed", "gear_20t", "alum_horn",
                 "servo_spline", "fasteners_gear")
     turn_pk = ("gantry_plate", "v_wheels", "motor_housing", "motor_shaft", "pinion", "retainer", "bearing_pinion", "carriage_pod",
-               "motor_cap", "pinion_cover", "fasteners_turn", "screws_pcover", "screws_cap", "screw_pinion")
+               "motor_cap", "pinion_cover", "fasteners_turn", "screws_cap", "screw_pinion")
     for tag, key, zc in (("H2_lower", "lower", JZ_LO), ("H1_upper", "upper", JZ_UP)):
         base = DL.HUB_BASE[key]
         for sw_deg in (0.0, -15.0, -30.0, -45.0, -60.0, -75.0, -90.0):

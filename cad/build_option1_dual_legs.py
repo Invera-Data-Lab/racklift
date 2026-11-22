@@ -165,18 +165,17 @@ def build_sensors_and_magnets():
     # P08 monoblock slip-on pocket wrapping MT0134 (-X, +Y) corner edge + outer slot (-27.70, +19.85), clamped by M3 x 12 + hex nut at (-27.85, +21.60)
     sx_b, sy_b = -27.85, 21.60
     with bd.BuildPart() as pkt:
-        # Continuous pocket + wide cantilever shoulder wrapping MT0134 corner cleanly (Z = -4.2 .. 6.2)
+        # Continuous pocket + wide cantilever shoulder wrapping MT0134 corner cleanly (Z = -4.2 .. 6.2), square on X=-49.0 bed face
         with bd.Locations((-35.8, 15.0, -4.2)):
             bd.Box(14.3, 20.8, 10.4, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN))
-        with bd.Locations((-40.5, 34.5, -4.2)):
-            with bd.BuildSketch():
-                bd.RectangleRounded(17.0, 21.0, 2.5)
-            bd.extrude(amount=10.4)
-        # Full-width top clamping block rising cleanly above P01 deck (Z = 8.50) so M3 head seats flat
-        with bd.Locations((-29.75, 21.6, 5.5)):
-            with bd.BuildSketch():
-                bd.RectangleRounded(12.1, 10.2, 2.5)
-            bd.extrude(amount=4.2)
+        with bd.Locations((-49.0, 24.0, -4.2)):
+            bd.Box(17.0, 21.0, 10.4, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN))
+        # Fill the lower ramp-to-bed recess (X=-49.0..-35.8, Y=24.0..28.2, Z=5.5..9.7) flush with the 45-deg ramp face
+        with bd.Locations((-49.0, 24.0, 5.5)):
+            bd.Box(13.5, 4.2, 4.2, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN))
+        # Full-width top clamping block aligned flush with Y=15.0 & X=-35.8 (Z = 5.5 .. 9.7) so M3 head seats flat
+        with bd.Locations((-35.8, 15.0, 5.5)):
+            bd.Box(12.1, 13.2, 4.2, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN))
         # Continuous tapered gusset spine dropping smoothly from pocket shoulder to the 49E crossing tip (no stair notches)
         with bd.BuildSketch(bd.Plane(origin=(-49.0, 0.0, 0.0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))):
             with bd.BuildLine():
@@ -191,6 +190,10 @@ def build_sensors_and_magnets():
                 )
             bd.make_face()
         bd.extrude(amount=14.0)
+        # Single unified 45-deg self-supporting ramp from (-35.8, 15.0) flush down to (-49.0, 28.2) across full Z=-4.2..9.7
+        with bd.BuildSketch(bd.Plane.XY.offset(-4.2)):
+            bd.insert(bd.Polygon((-35.8, 15.0), (-35.8, 28.2), (-49.0, 28.2), align=None))
+        bd.extrude(amount=13.9)
         # Cut exact MT0134 corner + 0.13 mm slip clearance so plate drops snugly inside pocket
         with bd.Locations((0.0, 0.0, -0.12)):
             with bd.BuildSketch():
@@ -202,15 +205,15 @@ def build_sensors_and_magnets():
         # Cut Ø10 V-wheel spacer clearance on bottom jaw
         with bd.Locations((-20.0, 19.85, -5.0)):
             bd.Cylinder(radius=5.12, height=6.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-        # M3 thru-bolt bore + side-entry captive M3 hex nut slot (-X entry, flat facing +X spacer)
+        # M3 thru-bolt bore (clean circle) + open side-entry captive M3 hex nut slot
         with bd.Locations((sx_b, sy_b, -2.65)):
             bd.Cylinder(radius=1.65, height=13.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
         with bd.Locations((sx_b, sy_b, -2.60)):
             with bd.BuildSketch():
                 bd.RegularPolygon(radius=5.70 / math.sqrt(3.0), side_count=6, rotation=30.0)
             bd.extrude(amount=2.50, mode=bd.Mode.SUBTRACT)
-        with bd.Locations((-36.5, sy_b, -2.60)):
-            bd.Box(9.0, 5.70, 2.50, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+        with bd.Locations((-46.0, sy_b, -2.60)):
+            bd.Box(18.5, 5.70, 2.50, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
 
     wing = pkt.part
     # Magnet ear on P01 hub outer rim (-11.0, +11.0) + Ø3 x 1.8 mm swivel magnet (clears r=15 hub & -18.25 servo cage during 0..90 deg sweep)

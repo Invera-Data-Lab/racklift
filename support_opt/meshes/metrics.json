@@ -1,0 +1,1778 @@
+{
+  "R46A": {
+    "name": "Forklift Main Deck",
+    "group": "forklift",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 5142.8,
+    "after_ov_mm2": 5142.8,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 91830.2,
+        "total_g": 202.25,
+        "model_g": 199.97,
+        "support_g": 2.28,
+        "tris": 104250
+      },
+      "normal": {
+        "time_s": 91371.7,
+        "total_g": 202.23,
+        "model_g": 200.05,
+        "support_g": 2.18,
+        "tris": 30258
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 91332.5,
+        "total_g": 201.66,
+        "model_g": 200.11,
+        "support_g": 1.55,
+        "tris": 66060
+      },
+      "normal": {
+        "time_s": 91334.7,
+        "total_g": 202.16,
+        "model_g": 200.16,
+        "support_g": 1.99,
+        "tris": 24432
+      }
+    },
+    "tearoff": {
+      "tear_g": 0.14,
+      "orca_tree_g": 2.28,
+      "residual_uncovered_g": 1.55,
+      "hole_inserts": 1,
+      "zones": 0,
+      "saved": true
+    }
+  },
+  "R46B": {
+    "name": "Forklift Rear Motor & KP08 Cradle",
+    "group": "forklift",
+    "optimized": true,
+    "dfam": true,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 1405.1,
+    "after_ov_mm2": 1387.3,
+    "reduction_pct": 1.3,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 57037.2,
+        "total_g": 128.39,
+        "model_g": 125.54,
+        "support_g": 2.84,
+        "tris": 140304
+      },
+      "normal": {
+        "time_s": 55492.8,
+        "total_g": 126.65,
+        "model_g": 125.54,
+        "support_g": 1.11,
+        "tris": 6840
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 56998.2,
+        "total_g": 129.0,
+        "model_g": 128.11,
+        "support_g": 0.89,
+        "tris": 31110
+      },
+      "normal": {
+        "time_s": 56678.9,
+        "total_g": 128.72,
+        "model_g": 128.11,
+        "support_g": 0.61,
+        "tris": 2160
+      }
+    },
+    "tearoff": {
+      "tear_g": 2.57,
+      "orca_tree_g": 2.84,
+      "residual_uncovered_g": 0.89,
+      "hole_inserts": 4,
+      "zones": 0,
+      "saved": true
+    }
+  },
+  "R47": {
+    "name": "Fixed Guide Rail + Rack (L)",
+    "group": "forklift",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 165.1,
+    "after_ov_mm2": 165.1,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 6575.7,
+        "total_g": 13.47,
+        "model_g": 12.88,
+        "support_g": 0.59,
+        "tris": 24330
+      },
+      "normal": {
+        "time_s": 6406.1,
+        "total_g": 13.61,
+        "model_g": 12.88,
+        "support_g": 0.74,
+        "tris": 3714
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 6095.1,
+        "total_g": 12.84,
+        "model_g": 12.84,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 6095.1,
+        "total_g": 12.84,
+        "model_g": 12.84,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "R48": {
+    "name": "Fixed Guide Rail + Rack (R)",
+    "group": "forklift",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 165.5,
+    "after_ov_mm2": 165.5,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 6590.2,
+        "total_g": 13.51,
+        "model_g": 12.88,
+        "support_g": 0.64,
+        "tris": 25824
+      },
+      "normal": {
+        "time_s": 6395.4,
+        "total_g": 13.61,
+        "model_g": 12.88,
+        "support_g": 0.74,
+        "tris": 3720
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 6083.9,
+        "total_g": 12.85,
+        "model_g": 12.85,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 6083.9,
+        "total_g": 12.85,
+        "model_g": 12.85,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "R50": {
+    "name": "Stage-1 MGN H-Carriage",
+    "group": "forklift",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Flat (largest face down, 14 mm tall)",
+    "before_ov_mm2": 5108.2,
+    "after_ov_mm2": 365.8,
+    "reduction_pct": 92.8,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 18067.2,
+        "total_g": 33.25,
+        "model_g": 19.91,
+        "support_g": 13.34,
+        "tris": 289476
+      },
+      "normal": {
+        "time_s": 13405.9,
+        "total_g": 30.53,
+        "model_g": 19.91,
+        "support_g": 10.62,
+        "tris": 38118
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 13985.2,
+        "total_g": 27.92,
+        "model_g": 20.04,
+        "support_g": 7.88,
+        "tris": 327624
+      },
+      "normal": {
+        "time_s": 11185.5,
+        "total_g": 25.19,
+        "model_g": 20.04,
+        "support_g": 5.16,
+        "tris": 40404
+      }
+    },
+    "orca_stale": false,
+    "tearoff": {
+      "tear_g": 0.13,
+      "orca_tree_g": 13.34,
+      "residual_uncovered_g": 7.88,
+      "hole_inserts": 1,
+      "zones": 0,
+      "saved": true
+    }
+  },
+  "R51": {
+    "name": "Stage-2 Fork Tine (L)",
+    "group": "forklift",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 669.9,
+    "after_ov_mm2": 669.9,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 5666.6,
+        "total_g": 11.76,
+        "model_g": 10.82,
+        "support_g": 0.94,
+        "tris": 37134
+      },
+      "normal": {
+        "time_s": 5332.2,
+        "total_g": 11.66,
+        "model_g": 10.82,
+        "support_g": 0.84,
+        "tris": 10884
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 5666.6,
+        "total_g": 11.76,
+        "model_g": 10.82,
+        "support_g": 0.94,
+        "tris": 37134
+      },
+      "normal": {
+        "time_s": 5332.2,
+        "total_g": 11.66,
+        "model_g": 10.82,
+        "support_g": 0.84,
+        "tris": 10884
+      }
+    },
+    "tearoff": {
+      "tear_g": 1.02,
+      "orca_tree_g": 0.94,
+      "converged": true,
+      "missed_spots_left": 0,
+      "rounds": [
+        {
+          "round": 1,
+          "orca_tree_g": 0.65,
+          "missed_spots": 0
+        }
+      ],
+      "residual_uncovered_g": 0.0,
+      "zones": 0,
+      "hole_inserts": 0,
+      "pins": 77,
+      "overlap_mm3": 19.3
+    }
+  },
+  "R52": {
+    "name": "Stage-2 Fork Tine (R)",
+    "group": "forklift",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 669.9,
+    "after_ov_mm2": 669.9,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 5671.1,
+        "total_g": 11.76,
+        "model_g": 10.82,
+        "support_g": 0.94,
+        "tris": 37218
+      },
+      "normal": {
+        "time_s": 5329.7,
+        "total_g": 11.65,
+        "model_g": 10.82,
+        "support_g": 0.84,
+        "tris": 10914
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 5671.1,
+        "total_g": 11.76,
+        "model_g": 10.82,
+        "support_g": 0.94,
+        "tris": 37218
+      },
+      "normal": {
+        "time_s": 5329.7,
+        "total_g": 11.65,
+        "model_g": 10.82,
+        "support_g": 0.84,
+        "tris": 10914
+      }
+    },
+    "tearoff": {
+      "tear_g": 0.99,
+      "orca_tree_g": 0.94,
+      "converged": true,
+      "missed_spots_left": 0,
+      "rounds": [
+        {
+          "round": 1,
+          "orca_tree_g": 0.66,
+          "missed_spots": 0
+        }
+      ],
+      "residual_uncovered_g": 0.0,
+      "zones": 0,
+      "hole_inserts": 0,
+      "pins": 72,
+      "overlap_mm3": 17.0
+    }
+  },
+  "R53": {
+    "name": "Under-Tray Rear Tie Plate",
+    "group": "forklift",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 171.0,
+    "after_ov_mm2": 171.0,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 12352.5,
+        "total_g": 28.13,
+        "model_g": 27.81,
+        "support_g": 0.32,
+        "tris": 16668
+      },
+      "normal": {
+        "time_s": 12266.5,
+        "total_g": 28.18,
+        "model_g": 27.81,
+        "support_g": 0.37,
+        "tris": 9552
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 12205.7,
+        "total_g": 28.11,
+        "model_g": 28.11,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 12205.7,
+        "total_g": 28.11,
+        "model_g": 28.11,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "tearoff": {
+      "tear_g": 0.3,
+      "orca_tree_g": 0.32,
+      "residual_uncovered_g": 0.0,
+      "hole_inserts": 2,
+      "zones": 0,
+      "saved": true
+    }
+  },
+  "R54": {
+    "name": "16T Spur Pinion (L)",
+    "group": "forklift",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 0.0,
+    "after_ov_mm2": 0.0,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 272.9,
+        "total_g": 0.56,
+        "model_g": 0.56,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 272.9,
+        "total_g": 0.56,
+        "model_g": 0.56,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 272.9,
+        "total_g": 0.56,
+        "model_g": 0.56,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 272.9,
+        "total_g": 0.56,
+        "model_g": 0.56,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "tearoff": {
+      "rejected": "user decision: print with Orca tree support only (no custom tear-offs)",
+      "orca_tree_g": 0.0,
+      "tear_g": null,
+      "rounds": [],
+      "print_3mf": true,
+      "print_mode": "Orca tree support only",
+      "print_total_g": 0.57,
+      "orca_adds_when_printing_g": 0.0,
+      "archive": "support_opt/archive/R54/20261122-200257_tree_only"
+    }
+  },
+  "R55": {
+    "name": "16T Spur Pinion (R)",
+    "group": "forklift",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 0.0,
+    "after_ov_mm2": 0.0,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 272.1,
+        "total_g": 0.56,
+        "model_g": 0.56,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 272.1,
+        "total_g": 0.56,
+        "model_g": 0.56,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 272.1,
+        "total_g": 0.56,
+        "model_g": 0.56,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 272.1,
+        "total_g": 0.56,
+        "model_g": 0.56,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "tearoff": {
+      "rejected": "user decision: print with Orca tree support only (no custom tear-offs)",
+      "orca_tree_g": 0.0,
+      "tear_g": null,
+      "rounds": [],
+      "print_3mf": true,
+      "print_mode": "Orca tree support only",
+      "print_total_g": 0.57,
+      "orca_adds_when_printing_g": 0.0,
+      "archive": "support_opt/archive/R55/20261122-200257_tree_only"
+    }
+  },
+  "R56": {
+    "name": "Top Motor Enclosure Lid",
+    "group": "forklift",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Flipped 180\u00b0",
+    "before_ov_mm2": 10378.3,
+    "after_ov_mm2": 168.1,
+    "reduction_pct": 98.4,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 33035.9,
+        "total_g": 59.72,
+        "model_g": 33.82,
+        "support_g": 25.9,
+        "tris": 287496
+      },
+      "normal": {
+        "time_s": 22222.7,
+        "total_g": 52.85,
+        "model_g": 33.8,
+        "support_g": 19.05,
+        "tris": 19806
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 14408.2,
+        "total_g": 33.83,
+        "model_g": 33.78,
+        "support_g": 0.05,
+        "tris": 2664
+      },
+      "normal": {
+        "time_s": 14406.5,
+        "total_g": 33.86,
+        "model_g": 33.78,
+        "support_g": 0.08,
+        "tris": 2028
+      }
+    }
+  },
+  "R57": {
+    "name": "55\u00b0 MGN Hold-Down Rail",
+    "group": "forklift",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Flipped 180\u00b0",
+    "before_ov_mm2": 43.3,
+    "after_ov_mm2": 43.3,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 3097.2,
+        "total_g": 6.6,
+        "model_g": 6.56,
+        "support_g": 0.04,
+        "tris": 2148
+      },
+      "normal": {
+        "time_s": 3103.6,
+        "total_g": 6.65,
+        "model_g": 6.57,
+        "support_g": 0.08,
+        "tris": 1818
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 3032.5,
+        "total_g": 6.57,
+        "model_g": 6.57,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 3032.5,
+        "total_g": 6.57,
+        "model_g": 6.57,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "rounds": [
+      {
+        "confirmed": "20261121-174058",
+        "archive": "support_opt/archive/R57/20261121-174058",
+        "overhang_mm2": 43.3,
+        "tree_support_g": 0.04,
+        "original_overhang_mm2": 903.0,
+        "original_tree_support_g": 0.1
+      }
+    ],
+    "confirmed": "20261121-174058",
+    "round": 2,
+    "orca_stale": false
+  },
+  "R58": {
+    "name": "Center Overhead Shroud + L-Apron",
+    "group": "forklift",
+    "optimized": true,
+    "dfam": true,
+    "reoriented": true,
+    "orient": "Flipped 180\u00b0",
+    "before_ov_mm2": 13752.0,
+    "after_ov_mm2": 39.0,
+    "reduction_pct": 99.7,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 48442.5,
+        "total_g": 80.3,
+        "model_g": 34.83,
+        "support_g": 45.47,
+        "tris": 285150
+      },
+      "normal": {
+        "time_s": 36337.5,
+        "total_g": 87.43,
+        "model_g": 34.83,
+        "support_g": 52.6,
+        "tris": 64812
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 14068.9,
+        "total_g": 33.29,
+        "model_g": 33.29,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 14068.9,
+        "total_g": 33.29,
+        "model_g": 33.29,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "R44-FK": {
+    "name": "Printed Tray Base (Forklift)",
+    "group": "body",
+    "optimized": true,
+    "dfam": true,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 462.7,
+    "after_ov_mm2": 469.3,
+    "reduction_pct": -1.4,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 67453.9,
+        "total_g": 147.68,
+        "model_g": 146.98,
+        "support_g": 0.71,
+        "tris": 32994
+      },
+      "normal": {
+        "time_s": 67790.4,
+        "total_g": 148.55,
+        "model_g": 146.98,
+        "support_g": 1.57,
+        "tris": 29130
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 66878.1,
+        "total_g": 147.21,
+        "model_g": 146.98,
+        "support_g": 0.23,
+        "tris": 10620
+      },
+      "normal": {
+        "time_s": 67745.5,
+        "total_g": 148.56,
+        "model_g": 146.98,
+        "support_g": 1.57,
+        "tris": 29130
+      }
+    }
+  },
+  "R40": {
+    "name": "Body Column Collar",
+    "group": "body",
+    "optimized": true,
+    "dfam": true,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 319.3,
+    "after_ov_mm2": 317.2,
+    "reduction_pct": 0.7,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 44868.8,
+        "total_g": 98.54,
+        "model_g": 89.43,
+        "support_g": 9.11,
+        "tris": 454344
+      },
+      "normal": {
+        "time_s": 40380.4,
+        "total_g": 91.09,
+        "model_g": 89.43,
+        "support_g": 1.66,
+        "tris": 5820
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 40614.6,
+        "total_g": 90.89,
+        "model_g": 89.75,
+        "support_g": 1.14,
+        "tris": 63972
+      },
+      "normal": {
+        "time_s": 40610.1,
+        "total_g": 91.41,
+        "model_g": 89.75,
+        "support_g": 1.66,
+        "tris": 5820
+      }
+    },
+    "tearoff": {
+      "tear_g": 0.32,
+      "orca_tree_g": 9.11,
+      "residual_uncovered_g": 1.14,
+      "hole_inserts": 2,
+      "zones": 0,
+      "saved": true
+    }
+  },
+  "R41": {
+    "name": "Tray Boom (Load Cell Arm)",
+    "group": "body",
+    "optimized": true,
+    "dfam": true,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 127.8,
+    "after_ov_mm2": 127.1,
+    "reduction_pct": 0.5,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 55259.4,
+        "total_g": 126.16,
+        "model_g": 122.16,
+        "support_g": 4.01,
+        "tris": 202836
+      },
+      "normal": {
+        "time_s": 52826.9,
+        "total_g": 122.24,
+        "model_g": 122.24,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 52898.3,
+        "total_g": 122.24,
+        "model_g": 122.24,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 52898.3,
+        "total_g": 122.24,
+        "model_g": 122.24,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "R42": {
+    "name": "Battery / Electronics Pod",
+    "group": "body",
+    "optimized": true,
+    "dfam": true,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 212.6,
+    "after_ov_mm2": 212.6,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 60705.3,
+        "total_g": 139.09,
+        "model_g": 135.96,
+        "support_g": 3.13,
+        "tris": 156516
+      },
+      "normal": {
+        "time_s": 59333.5,
+        "total_g": 136.66,
+        "model_g": 135.94,
+        "support_g": 0.71,
+        "tris": 12150
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 59483.9,
+        "total_g": 136.66,
+        "model_g": 135.95,
+        "support_g": 0.71,
+        "tris": 38742
+      },
+      "normal": {
+        "time_s": 59321.1,
+        "total_g": 136.66,
+        "model_g": 135.94,
+        "support_g": 0.71,
+        "tris": 12150
+      }
+    }
+  },
+  "R43": {
+    "name": "Battery Pod Lid",
+    "group": "body",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Flipped 180\u00b0",
+    "before_ov_mm2": 3817.9,
+    "after_ov_mm2": 57.1,
+    "reduction_pct": 98.5,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 12139.6,
+        "total_g": 22.16,
+        "model_g": 12.6,
+        "support_g": 9.55,
+        "tris": 421392
+      },
+      "normal": {
+        "time_s": 8706.1,
+        "total_g": 20.61,
+        "model_g": 12.61,
+        "support_g": 8.0,
+        "tris": 15660
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 5417.6,
+        "total_g": 12.67,
+        "model_g": 12.67,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 5417.6,
+        "total_g": 12.67,
+        "model_g": 12.67,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "R45": {
+    "name": "Live Wishbone (TAL220 -> Tray)",
+    "group": "body",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Flipped 180\u00b0",
+    "before_ov_mm2": 67.1,
+    "after_ov_mm2": 67.1,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 4794.2,
+        "total_g": 10.45,
+        "model_g": 10.35,
+        "support_g": 0.1,
+        "tris": 5034
+      },
+      "normal": {
+        "time_s": 4766.1,
+        "total_g": 10.44,
+        "model_g": 10.35,
+        "support_g": 0.09,
+        "tris": 1896
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 4786.0,
+        "total_g": 10.45,
+        "model_g": 10.35,
+        "support_g": 0.1,
+        "tris": 5076
+      },
+      "normal": {
+        "time_s": 4757.3,
+        "total_g": 10.44,
+        "model_g": 10.35,
+        "support_g": 0.09,
+        "tris": 1908
+      }
+    },
+    "rounds": [
+      {
+        "confirmed": "20261121-174645",
+        "archive": "support_opt/archive/R45/20261121-174645",
+        "overhang_mm2": 67.1,
+        "tree_support_g": 0.1,
+        "original_overhang_mm2": 1700.1,
+        "original_tree_support_g": 3.21
+      }
+    ],
+    "confirmed": "20261121-174645",
+    "round": 2,
+    "orca_stale": false
+  },
+  "P07": {
+    "name": "Column Anti-Crush Plug (End)",
+    "group": "body",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Tilted +Y->Down (90\u00b0)",
+    "before_ov_mm2": 0.0,
+    "after_ov_mm2": 0.0,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 12878.5,
+        "total_g": 29.35,
+        "model_g": 29.35,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 12878.5,
+        "total_g": 29.35,
+        "model_g": 29.35,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 12878.5,
+        "total_g": 29.35,
+        "model_g": 29.35,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 12878.5,
+        "total_g": 29.35,
+        "model_g": 29.35,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "confirmed": "20261121-171002",
+    "rounds": [
+      {
+        "confirmed": "20261121-171002",
+        "archive": "support_opt/archive/P07/20261121-171002",
+        "overhang_mm2": 0.0,
+        "tree_support_g": 0.0,
+        "original_overhang_mm2": 279.5,
+        "original_tree_support_g": 3.72
+      }
+    ],
+    "round": 2,
+    "orca_stale": false
+  },
+  "P07B": {
+    "name": "Mid-Column Anti-Crush Plug",
+    "group": "body",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 285.1,
+    "after_ov_mm2": 285.1,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 20711.8,
+        "total_g": 44.42,
+        "model_g": 39.29,
+        "support_g": 5.13,
+        "tris": 246906
+      },
+      "normal": {
+        "time_s": 17839.0,
+        "total_g": 39.28,
+        "model_g": 39.28,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 17835.0,
+        "total_g": 39.28,
+        "model_g": 39.28,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 17835.0,
+        "total_g": 39.28,
+        "model_g": 39.28,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "P01": {
+    "name": "Swivel Carriage Pod + 40T Gear",
+    "group": "pod",
+    "optimized": true,
+    "dfam": true,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 5427.0,
+    "after_ov_mm2": 5427.2,
+    "reduction_pct": -0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 39269.5,
+        "total_g": 73.05,
+        "model_g": 48.8,
+        "support_g": 24.25,
+        "tris": 307572
+      },
+      "normal": {
+        "time_s": 29442.2,
+        "total_g": 63.17,
+        "model_g": 48.8,
+        "support_g": 14.37,
+        "tris": 96552
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 35055.2,
+        "total_g": 71.64,
+        "model_g": 65.14,
+        "support_g": 6.5,
+        "tris": 351900
+      },
+      "normal": {
+        "time_s": 32372.0,
+        "total_g": 68.01,
+        "model_g": 65.1,
+        "support_g": 2.91,
+        "tris": 38040
+      }
+    },
+    "tearoff": {
+      "tear_g": 16.34,
+      "orca_tree_g": 24.25,
+      "residual_uncovered_g": 6.5,
+      "hole_inserts": 9,
+      "zones": 0,
+      "saved": true
+    }
+  },
+  "P02": {
+    "name": "Motor Can Cap (+Y)",
+    "group": "pod",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 423.1,
+    "after_ov_mm2": 423.1,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 13014.6,
+        "total_g": 26.26,
+        "model_g": 19.35,
+        "support_g": 6.91,
+        "tris": 354006
+      },
+      "normal": {
+        "time_s": 10470.2,
+        "total_g": 22.37,
+        "model_g": 19.35,
+        "support_g": 3.03,
+        "tris": 34650
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 9436.2,
+        "total_g": 19.98,
+        "model_g": 19.46,
+        "support_g": 0.52,
+        "tris": 28038
+      },
+      "normal": {
+        "time_s": 9546.6,
+        "total_g": 20.55,
+        "model_g": 19.47,
+        "support_g": 1.09,
+        "tris": 10044
+      }
+    },
+    "tearoff": {
+      "tear_g": 0.11,
+      "orca_tree_g": 6.91,
+      "residual_uncovered_g": 0.52,
+      "hole_inserts": 3,
+      "zones": 0,
+      "saved": true
+    }
+  },
+  "P03": {
+    "name": "Pinion Cover (-Y)",
+    "group": "pod",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Tilted -Y->Down (90\u00b0)",
+    "before_ov_mm2": 1124.3,
+    "after_ov_mm2": 11.3,
+    "reduction_pct": 99.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 6270.2,
+        "total_g": 11.59,
+        "model_g": 8.3,
+        "support_g": 3.29,
+        "tris": 150180
+      },
+      "normal": {
+        "time_s": 5614.0,
+        "total_g": 12.14,
+        "model_g": 8.32,
+        "support_g": 3.82,
+        "tris": 18264
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 3981.7,
+        "total_g": 8.58,
+        "model_g": 8.58,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 3981.7,
+        "total_g": 8.58,
+        "model_g": 8.58,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "P04": {
+    "name": "Fixed Body Mount (Servo Cage)",
+    "group": "pod",
+    "optimized": true,
+    "dfam": true,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 3110.3,
+    "after_ov_mm2": 132.0,
+    "reduction_pct": 95.8,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 37506.3,
+        "total_g": 73.98,
+        "model_g": 54.95,
+        "support_g": 19.03,
+        "tris": 336282
+      },
+      "normal": {
+        "time_s": 31174.8,
+        "total_g": 69.27,
+        "model_g": 54.95,
+        "support_g": 14.32,
+        "tris": 83052
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 26000.8,
+        "total_g": 57.22,
+        "model_g": 57.09,
+        "support_g": 0.14,
+        "tris": 7110
+      },
+      "normal": {
+        "time_s": 25950.5,
+        "total_g": 57.18,
+        "model_g": 57.09,
+        "support_g": 0.09,
+        "tris": 2058
+      }
+    },
+    "tearoff": {
+      "tear_g": 2.14,
+      "orca_tree_g": 19.03,
+      "residual_uncovered_g": 0.14,
+      "hole_inserts": 3,
+      "zones": 0,
+      "saved": true
+    }
+  },
+  "P05": {
+    "name": "20T Swivel Servo Gear",
+    "group": "pod",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 1.6,
+    "after_ov_mm2": 1.6,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 1768.9,
+        "total_g": 3.43,
+        "model_g": 3.43,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 1768.9,
+        "total_g": 3.43,
+        "model_g": 3.43,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 1768.9,
+        "total_g": 3.43,
+        "model_g": 3.43,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 1768.9,
+        "total_g": 3.43,
+        "model_g": 3.43,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "tearoff": {
+      "rejected": "user decision: print with Orca tree support only (no custom tear-offs)",
+      "orca_tree_g": 0.0,
+      "tear_g": null,
+      "rounds": [],
+      "print_3mf": true,
+      "print_mode": "Orca tree support only",
+      "print_total_g": 4.28,
+      "orca_adds_when_printing_g": 0.0,
+      "archive": "support_opt/archive/P05/20261122-200258_tree_only"
+    }
+  },
+  "P06": {
+    "name": "14T Climb Pinion Gear",
+    "group": "pod",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Tilted -Y->Down (90\u00b0)",
+    "before_ov_mm2": 10.0,
+    "after_ov_mm2": 10.0,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 1094.2,
+        "total_g": 2.2,
+        "model_g": 2.11,
+        "support_g": 0.09,
+        "tris": 4566
+      },
+      "normal": {
+        "time_s": 1013.4,
+        "total_g": 2.11,
+        "model_g": 2.11,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 1017.6,
+        "total_g": 2.11,
+        "model_g": 2.11,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 1017.6,
+        "total_g": 2.11,
+        "model_g": 2.11,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "rounds": [
+      {
+        "confirmed": "20261122-195726",
+        "archive": "support_opt/archive/P06/20261122-195726",
+        "overhang_mm2": 10.0,
+        "tree_support_g": 0.09,
+        "original_overhang_mm2": 265.9,
+        "original_tree_support_g": 0.85
+      }
+    ],
+    "confirmed": "20261122-195726",
+    "round": 2,
+    "orca_stale": false
+  },
+  "RET": {
+    "name": "Pinion Shaft Retainer Collar",
+    "group": "pod",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 18.8,
+    "after_ov_mm2": 18.8,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 247.2,
+        "total_g": 0.22,
+        "model_g": 0.12,
+        "support_g": 0.1,
+        "tris": 4278
+      },
+      "normal": {
+        "time_s": 179.2,
+        "total_g": 0.16,
+        "model_g": 0.12,
+        "support_g": 0.04,
+        "tris": 732
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 146.4,
+        "total_g": 0.12,
+        "model_g": 0.12,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 146.4,
+        "total_g": 0.12,
+        "model_g": 0.12,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "P08": {
+    "name": "Crossing 49E Hall Sensor Bracket",
+    "group": "pod",
+    "optimized": true,
+    "dfam": false,
+    "reoriented": true,
+    "orient": "Tilted -X->Down (90\u00b0)",
+    "before_ov_mm2": 644.1,
+    "after_ov_mm2": 21.0,
+    "reduction_pct": 96.7,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 4819.4,
+        "total_g": 9.29,
+        "model_g": 7.0,
+        "support_g": 2.29,
+        "tris": 121422
+      },
+      "normal": {
+        "time_s": 4575.8,
+        "total_g": 10.1,
+        "model_g": 7.0,
+        "support_g": 3.1,
+        "tris": 15312
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 3318.6,
+        "total_g": 7.17,
+        "model_g": 7.17,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 3318.6,
+        "total_g": 7.17,
+        "model_g": 7.17,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "P09": {
+    "name": "Swivel End-Stop Sensor Bridge",
+    "group": "pod",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 55.7,
+    "after_ov_mm2": 55.7,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 209.0,
+        "total_g": 0.34,
+        "model_g": 0.25,
+        "support_g": 0.09,
+        "tris": 1764
+      },
+      "normal": {
+        "time_s": 225.1,
+        "total_g": 0.42,
+        "model_g": 0.25,
+        "support_g": 0.17,
+        "tris": 1008
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 150.8,
+        "total_g": 0.24,
+        "model_g": 0.24,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 150.8,
+        "total_g": 0.24,
+        "model_g": 0.24,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "P10-UP": {
+    "name": "Upper Leg Protective Hood",
+    "group": "hoods",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 15939.8,
+    "after_ov_mm2": 15939.8,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 120054.7,
+        "total_g": 239.21,
+        "model_g": 161.65,
+        "support_g": 77.56,
+        "tris": 271632
+      },
+      "normal": {
+        "time_s": 119630.9,
+        "total_g": 282.2,
+        "model_g": 161.56,
+        "support_g": 120.64,
+        "tris": 227778
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 120054.7,
+        "total_g": 239.21,
+        "model_g": 161.65,
+        "support_g": 77.56,
+        "tris": 271632
+      },
+      "normal": {
+        "time_s": 119630.9,
+        "total_g": 282.2,
+        "model_g": 161.56,
+        "support_g": 120.64,
+        "tris": 227778
+      }
+    },
+    "tearoff": {
+      "rejected": "user decision: print with Orca tree support (large hood - tree support is fine here)",
+      "orca_tree_g": 77.56,
+      "tear_g": null,
+      "rounds": []
+    }
+  },
+  "P10-LO": {
+    "name": "Lower Leg Protective Hood",
+    "group": "hoods",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 13303.8,
+    "after_ov_mm2": 13303.8,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 102725.3,
+        "total_g": 212.63,
+        "model_g": 161.16,
+        "support_g": 51.47,
+        "tris": 288840
+      },
+      "normal": {
+        "time_s": 82458.0,
+        "total_g": 189.01,
+        "model_g": 161.16,
+        "support_g": 27.85,
+        "tris": 313104
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 102725.3,
+        "total_g": 212.63,
+        "model_g": 161.16,
+        "support_g": 51.47,
+        "tris": 288840
+      },
+      "normal": {
+        "time_s": 82458.0,
+        "total_g": 189.01,
+        "model_g": 161.16,
+        "support_g": 27.85,
+        "tris": 313104
+      }
+    },
+    "tearoff": {
+      "rejected": "tear-offs would need 52.51 g vs Orca tree 51.47 g and still miss spots - keeping Orca tree support",
+      "tear_g": 52.51,
+      "orca_tree_g": 51.47,
+      "rounds": [
+        {
+          "round": 1,
+          "error": "OrcaSlicer failed for /tmp/tearbatch_m8mw1ai3/P10-LO_r1.stl (tree(auto)): "
+        }
+      ],
+      "saved": true
+    }
+  },
+  "XP-ROT": {
+    "name": "Crossing Turntable Rotor Disc",
+    "group": "hoods",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 109.5,
+    "after_ov_mm2": 109.5,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 2478.1,
+        "total_g": 5.33,
+        "model_g": 5.17,
+        "support_g": 0.16,
+        "tris": 7206
+      },
+      "normal": {
+        "time_s": 2434.0,
+        "total_g": 5.33,
+        "model_g": 5.17,
+        "support_g": 0.16,
+        "tris": 2676
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 2478.1,
+        "total_g": 5.33,
+        "model_g": 5.17,
+        "support_g": 0.16,
+        "tris": 7206
+      },
+      "normal": {
+        "time_s": 2434.0,
+        "total_g": 5.33,
+        "model_g": 5.17,
+        "support_g": 0.16,
+        "tris": 2676
+      }
+    },
+    "tearoff": {
+      "tear_g": 0.1,
+      "orca_tree_g": 0.16,
+      "converged": true,
+      "missed_spots_left": 0,
+      "rounds": [
+        {
+          "round": 1,
+          "orca_tree_g": 0.08,
+          "missed_spots": 0
+        }
+      ],
+      "residual_uncovered_g": 0.0,
+      "zones": 0,
+      "hole_inserts": 0,
+      "pins": 52,
+      "overlap_mm3": 1.4,
+      "print_3mf": true,
+      "print_total_g": 5.27,
+      "orca_adds_when_printing_g": 0.0
+    }
+  },
+  "XP-RCK": {
+    "name": "Crossing Movable Rack Segment",
+    "group": "hoods",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 0.0,
+    "after_ov_mm2": 0.0,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 3026.1,
+        "total_g": 5.81,
+        "model_g": 5.2,
+        "support_g": 0.61,
+        "tris": 9036
+      },
+      "normal": {
+        "time_s": 2564.5,
+        "total_g": 5.2,
+        "model_g": 5.2,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 2550.8,
+        "total_g": 5.19,
+        "model_g": 5.19,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 2550.8,
+        "total_g": 5.19,
+        "model_g": 5.19,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    }
+  },
+  "FX-BKT": {
+    "name": "Fixed Crossing Bracket",
+    "group": "hoods",
+    "optimized": false,
+    "dfam": false,
+    "reoriented": false,
+    "orient": "Optimal (0\u00b0)",
+    "before_ov_mm2": 0.0,
+    "after_ov_mm2": 0.0,
+    "reduction_pct": 0.0,
+    "solids": 1,
+    "before_orca": {
+      "tree": {
+        "time_s": 18298.4,
+        "total_g": 42.92,
+        "model_g": 42.92,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 18298.4,
+        "total_g": 42.92,
+        "model_g": 42.92,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "after_orca": {
+      "tree": {
+        "time_s": 18298.4,
+        "total_g": 42.92,
+        "model_g": 42.92,
+        "support_g": 0.0,
+        "tris": 0
+      },
+      "normal": {
+        "time_s": 18298.4,
+        "total_g": 42.92,
+        "model_g": 42.92,
+        "support_g": 0.0,
+        "tris": 0
+      }
+    },
+    "tearoff": {
+      "rejected": "user decision: print with Orca tree support only (no custom tear-offs)",
+      "orca_tree_g": 0.0,
+      "tear_g": null,
+      "rounds": [],
+      "print_3mf": true,
+      "print_mode": "Orca tree support only",
+      "print_total_g": 66.27,
+      "orca_adds_when_printing_g": 0.0,
+      "archive": "support_opt/archive/FX-BKT/20261122-200258_tree_only"
+    }
+  }
+}

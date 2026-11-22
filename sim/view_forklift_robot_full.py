@@ -53,6 +53,12 @@ HTML = r"""<!doctype html>
   button.ok.active { background: #16a34a; border-color: #22c55e; }
   input[type=range] { width: 100%; accent-color: #3b82f6; cursor: pointer; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  /* layers: label on the left, buttons in three fixed columns (Solid/Show | Ghost | Hide) so every row lines up */
+  .layers .row { display: grid; grid-template-columns: minmax(0, 1fr) 50px 50px 50px; column-gap: 5px; align-items: center; margin: 7px 0; }
+  .layers .row .btn-group { display: contents; }
+  .layers .row button { width: 100%; padding: 4px 0; text-align: center; }
+  .layers .row .btn-group button:last-child { grid-column: 4; }   /* Hide always in the last column; Show-only rows leave Ghost empty */
+  .layers .row > span { line-height: 1.3; padding-right: 4px; }
 </style>
 <script type="importmap">
 {
@@ -118,7 +124,7 @@ HTML = r"""<!doctype html>
     </div>
   </div>
 
-  <div class="sec">
+  <div class="sec layers">
     <div class="sec-title">3. Layers</div>
     <div class="row"><span><span class="dot" style="background:#f97316"></span>R46–R57 Forklift + MGN Rails + 1:2 Rack-Pinion</span>
       <div class="btn-group"><button id="v-fork-solid" class="active" onclick="setVis('fork','solid')">Show</button><button id="v-fork-off" onclick="setVis('fork','off')">Hide</button></div>

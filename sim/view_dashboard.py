@@ -1084,7 +1084,12 @@ def collect_stage_manifest() -> list:
         for mount_url, folder in s["mounts"].items():
             if os.path.isdir(folder):
                 for fname in sorted(os.listdir(folder)):
-                    if fname.lower().endswith(".stl"):
+                    low = fname.lower()
+                    # print-only supports (tear-off inserts, slicer support previews) never belong in the assembly
+                    if any(tag in low for tag in ("tearoff", "tear_off", "_support", "_after_tree", "_after_normal",
+                                                  "_before_tree", "_before_normal")):
+                        continue
+                    if low.endswith(".stl"):
                         stls.append(f"/stage/{s['id']}{mount_url}{fname}?v={_BOOT_TAG}")
         item = {k: v for k, v in s.items() if k not in ("mounts", "viewer_module")}
         item["stl_count"] = len(stls)
@@ -1228,6 +1233,26 @@ PRINT_PARTS_CATALOG = [
      "material": "PETG · 0.2mm · 4 walls · 40% gyroid",
      "notes": "Bolts to MT0134 gantry plate & column; houses TD-8125MG servo.",
      "rel_path": "models/components/t_slot_option1/opt1_body_mount.stl"},
+    {"id": "P04-AX1", "mark": "P04-AX1", "group": "pod", "process": "LATHE (STEEL)", "qty": "2", "color": "#94A3B8",
+     "name": "Common Swivel Axle Rod (Ø8 × 69 mm, 2× M4×10 Tapped Ends)",
+     "material": "Bright Mild / Silver Steel · Ø8.00 mm (h8) · Lathe-cut + both ends drilled & tapped M4 × 10 mm",
+     "notes": "Single coaxial shaft through P04 + both 608ZZ bearings; locked with 2× M4×10 SHCS + washers.",
+     "rel_path": "models/components/t_slot_option1/P04-AX1_axle_rod.stl"},
+    {"id": "P04-SP1", "mark": "P04-SP1", "group": "pod", "process": "LATHE / 3D PRINT", "qty": "2", "color": "#CBD5E1",
+     "name": "Swivel Axle Bottom Spacer (Ø12 OD × Ø8.10 ID × 12.0 mm)",
+     "material": "Alu / Brass (Lathe) or PETG 100% infill · Z = 16.0..28.0 mm",
+     "notes": "Slips onto P04-AX1 between bottom 608ZZ inner race and P04 lower cap.",
+     "rel_path": "models/components/t_slot_option1/P04-SP1_axle_spacer_bot.stl"},
+    {"id": "P04-SP2", "mark": "P04-SP2", "group": "pod", "process": "LATHE / 3D PRINT", "qty": "2", "color": "#CBD5E1",
+     "name": "Swivel Axle Middle Spacer (Ø12 OD × Ø8.10 ID × 4.5 mm)",
+     "material": "Alu / Brass (Lathe) or PETG 100% infill · Z = 59.5..64.0 mm",
+     "notes": "Slips onto P04-AX1 between P04 axle column top and upper 608ZZ inner race; trim for snug stack.",
+     "rel_path": "models/components/t_slot_option1/P04-SP2_axle_spacer_mid.stl"},
+    {"id": "P04-SP3", "mark": "P04-SP3", "group": "pod", "process": "LATHE / 3D PRINT", "qty": "2", "color": "#CBD5E1",
+     "name": "Swivel Axle Top Spacer (Ø12 OD × Ø8.10 ID × 1.5 mm)",
+     "material": "Alu / Brass (Lathe) or PETG 100% infill · Z = 71.0..72.5 mm",
+     "notes": "Slips onto P04-AX1 between upper 608ZZ inner race and P04 top boss.",
+     "rel_path": "models/components/t_slot_option1/P04-SP3_axle_spacer_top.stl"},
     {"id": "P05", "mark": "P05", "group": "pod", "process": "3D PRINT (FDM)", "qty": "2", "color": "#F59E0B",
      "name": "20T Swivel Servo Gear",
      "material": "PETG / Nylon · 0.15mm · 100% infill",
@@ -2346,10 +2371,103 @@ init();
 """
 
 
+WATCH_JS = """<script>
+/* auto-refresh (gentle): every 4 s ask the server if any model file changed. If it did, reload only the ACTIVE
+   stage frame (never the whole dashboard, never while a frame is still loading). Add ?norefresh=1 to turn it off. */
+(function () {
+  if (/[?&]norefresh=1/.test(location.search)) return;
+  let fp = null;
+  async function tick() {
+    try {
+      const r = await fetch('/api/fingerprint', { cache: 'no-store' });
+      const j = await r.json();
+      if (fp === null) fp = j.fp;
+      else if (j.fp !== fp) {
+        fp = j.fp;
+        const fr = document.querySelector('iframe.stage-frame.active');
+        if (fr && fr.contentDocument && fr.contentDocument.readyState === 'complete') fr.contentWindow.location.reload();
+      }
+    } catch (e) { /* server restarting */ }
+    setTimeout(tick, 4000);
+  }
+  setTimeout(tick, 4000);
+})();
+</script>
+"""
+
+
+def _with_watcher(html: str) -> str:
+    return html.replace("</body>", WATCH_JS + "</body>", 1) if "</body>" in html else html + WATCH_JS
+
+
+def _watch_dirs() -> list:
+    """Folders whose STL files the dashboard shows: every stage mount + all component models."""
+    dirs = {os.path.join(ROOT, "models", "components"), os.path.join(ROOT, "models")}
+    for s_ in STAGES:
+        for folder in s_["mounts"].values():
+            dirs.add(folder)
+    return sorted(d for d in dirs if os.path.isdir(d))
+
+
+_FP_CACHE = {"t": 0.0, "fp": ""}
+
+
+def model_fingerprint() -> str:
+    now = time.time()
+    if now - _FP_CACHE["t"] < 3.0 and _FP_CACHE["fp"]:
+        return _FP_CACHE["fp"]
+    _FP_CACHE["fp"] = _model_fingerprint(); _FP_CACHE["t"] = now
+    return _FP_CACHE["fp"]
+
+
+def _model_fingerprint() -> str:
+    """Hash of (path, modified time, size) of every .stl/.json under the watched folders. Pure os.stat polling -
+    works the same on macOS, Windows and Linux (no inotify / FSEvents / watchdog needed)."""
+    import hashlib
+    h = hashlib.md5()
+    seen = set()
+    for d in _watch_dirs():
+        for dp, _dn, fns in os.walk(d):
+            for fn in sorted(fns):
+                if not fn.lower().endswith((".stl", ".json")):
+                    continue
+                path = os.path.join(dp, fn)
+                if path in seen:
+                    continue
+                seen.add(path)
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    continue
+                h.update(f"{path}|{st.st_mtime_ns}|{st.st_size}".encode())
+    return h.hexdigest()
+
+
 def make_handler(manifest: list, print_parts: list, print_by_rel: dict, svg_by_name: dict, dxf_by_name: dict):
     manifest_bytes = json.dumps(manifest).encode("utf-8")
     print_bytes = json.dumps(print_parts).encode("utf-8")
-    print_html_bytes = PRINT_PARTS_HTML.encode("utf-8")
+    print_html_bytes = _with_watcher(PRINT_PARTS_HTML).encode("utf-8")
+    dash_html_bytes = _with_watcher(DASHBOARD_HTML).encode("utf-8")
+    state = {"fp": model_fingerprint()}
+    lock = threading.Lock()
+
+    def refresh_if_changed() -> str:
+        """Rebuild the file lists (stages, print parts, cached viewer pages) when a model file changed."""
+        nonlocal manifest_bytes, print_bytes
+        global _BOOT_TAG
+        fp = model_fingerprint()
+        with lock:
+            if fp != state["fp"]:
+                _BOOT_TAG = int(time.time())                       # new ?v= tag -> browsers refetch the STLs
+                _VIEWER_HTML_CACHE.clear()
+                new_manifest = collect_stage_manifest()
+                new_parts, new_by_rel, new_svg, new_dxf = collect_print_parts()
+                manifest_bytes = json.dumps(new_manifest).encode("utf-8")
+                print_bytes = json.dumps(new_parts).encode("utf-8")
+                for dst, src in ((print_by_rel, new_by_rel), (svg_by_name, new_svg), (dxf_by_name, new_dxf)):
+                    dst.clear(); dst.update(src)
+                state["fp"] = fp
+        return state["fp"]
 
     class DashboardHandler(http.server.BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
@@ -2376,7 +2494,11 @@ def make_handler(manifest: list, print_parts: list, print_by_rel: dict, svg_by_n
             path = urllib.parse.urlparse(self.path).path
 
             if path == "/" or path == "/index.html":
-                return self._send_bytes(DASHBOARD_HTML.encode("utf-8"), "text/html; charset=utf-8", "no-cache")
+                return self._send_bytes(dash_html_bytes, "text/html; charset=utf-8", "no-cache")
+
+            if path == "/api/fingerprint":
+                return self._send_bytes(json.dumps({"fp": refresh_if_changed()}).encode("utf-8"),
+                                        "application/json; charset=utf-8", "no-store")
 
             if path == "/api/stages":
                 return self._send_bytes(manifest_bytes, "application/json; charset=utf-8", "no-cache")

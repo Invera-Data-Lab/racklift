@@ -24,3 +24,11 @@ desktop.ini
 # pixi environments (pixi.lock IS committed)
 .pixi/
 sim/build/
+
+# support_opt regenerated binary meshes, slicer archives & .3mf caches (scripts & metrics.json ARE committed)
+support_opt/archive/
+support_opt/backup/
+support_opt/meshes/*
+!support_opt/meshes/metrics.json
+support_opt/print/
+support_opt/*.bak*
