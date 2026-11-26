@@ -60,7 +60,10 @@ The project uses **[pixi](https://pixi.sh)**: one lock file (`pixi.lock`) pins P
 
 Then once: `git lfs install`. Open a **new** terminal afterwards so the PATH is refreshed.
 
-**Linux, no sudo (e.g. Fedora):** `pixi global install git-lfs`, then `git lfs install && git lfs pull`. If the 3D models
+**Linux, no sudo (e.g. Fedora):** `pixi global install git-lfs`, then make sure `~/.pixi/bin` is on your PATH
+(add `export PATH="$HOME/.pixi/bin:$PATH"` to `~/.bashrc`, or `ln -s ~/.pixi/bin/git-lfs ~/.local/bin/git-lfs`);
+otherwise `git status` fails with `clean filter 'lfs' failed` and `git push` is blocked by the LFS pre-push hook.
+Then `git lfs install && git lfs pull`. If the 3D models
 do not show up in the dashboard, either git-lfs was missing at clone time (STL files are then ~130-byte text pointers),
 or the generated meshes in `sim/build/` (git-ignored) do not exist yet. Build them once:
 ```
