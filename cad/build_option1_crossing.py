@@ -48,6 +48,23 @@ PLATE_T = 10.0                    # bracket plate (same as v3's bearing plate)
 PLATE_Z1 = Z_RB - 8.0             # bracket top face (2 mm under the rotor disc)
 PLATE_Z0 = PLATE_Z1 - PLATE_T
 
+# --- Center-Presence Mechanical Deadbolt (v7.1 Heavy-Duty, 0 motors, 100% passive rack) ---
+CP_PIN_X, CP_PIN_Y = 36.0, 0.0    # +X/+Y quadrant (opposite xp_stop_pin at -36, 0)
+CP_TRIG_X, CP_TRIG_Y = 0.0, -36.5 # 4.6 mm clear of v_wheels (-31.9) & 3.7 mm clear of gantry_plate (-32.8)
+CP_PIV_FRAC = 0.43                # 1 : 1.33 lever ratio -> 4.2 mm trigger drop lifts steel pin 5.6 mm
+CP_PIV_X = CP_TRIG_X + CP_PIV_FRAC * (CP_PIN_X - CP_TRIG_X)   # +15.48 mm
+CP_PIV_Y = CP_TRIG_Y + CP_PIV_FRAC * (CP_PIN_Y - CP_TRIG_Y)   # -20.80 mm
+CP_PIV_Z = -25.8
+CP_ARM_PIN = math.hypot(CP_PIN_X - CP_PIV_X, CP_PIN_Y - CP_PIV_Y)
+CP_ARM_TRIG = math.hypot(CP_PIV_X - CP_TRIG_X, CP_PIV_Y - CP_TRIG_Y)
+CP_ARM_ANG_DEG = math.degrees(math.atan2(CP_PIN_Y - CP_PIV_Y, CP_PIN_X - CP_PIV_X))
+CP_UX = (CP_PIN_X - CP_PIV_X) / CP_ARM_PIN
+CP_UY = (CP_PIN_Y - CP_PIV_Y) / CP_ARM_PIN
+CP_NX, CP_NY = -CP_UY, CP_UX
+CP_PIN_R = 2.50                   # Ø5.0 mm hardened steel deadbolt pin
+CP_PIN_LIFT = 5.60                # +5.6 mm lift -> 0.57 mm clear above fx_bracket & inside xp_rail T-slot
+CP_ROCKER_TILT_DEG = math.degrees(math.asin(CP_PIN_LIFT / CP_ARM_PIN))
+
 ALIGN_MIN = (bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)
 
 
@@ -97,6 +114,126 @@ def tnut(x, z_face, up=1.0):
     return (plate + wedge) - cyl(2.5, min(z(0), z(d2)) - 1, max(z(0), z(d2)) + 1, x)
 
 
+def _cp_m5_shcs(x, y, z_head_top, z_shank_end):
+    head = cyl(4.25, z_head_top - 3.0, z_head_top, x, y)
+    hex_cut = bd.extrude(bd.RegularPolygon(2.1, 6, align=None).moved(bd.Location((x, y, z_head_top - 3.2))), amount=1.8)
+    shank = cyl(2.45, z_head_top, z_shank_end, x, y)
+    return (head - hex_cut) + shank
+
+
+def _cp_rotate_rocker(shape, tilt_deg):
+    axis = bd.Axis((CP_PIV_X, CP_PIV_Y, CP_PIV_Z), (-CP_NX, -CP_NY, 0.0))
+    return shape.rotate(axis, tilt_deg)
+
+
+def build_deadbolt_parts():
+    """v7.1 Heavy-Duty Center-Presence Mechanical Deadbolt parts in LOCKED (0 deg) reference pose."""
+    brk = box(19.0, 53.0, -7.5, 7.5, -29.6, Z_RB - 0.08)
+    with bd.BuildPart() as ebp:
+        with bd.BuildSketch(bd.Plane.XY.offset(-29.6)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (23.5, -6.5), (45.0, -6.5), (45.0, -10.5),
+                    (CP_PIV_X + 9.0, CP_PIV_Y - 8.5), (CP_PIV_X - 8.5, CP_PIV_Y - 8.5),
+                    (CP_PIV_X - 8.5, CP_PIV_Y + 8.0), (23.5, -6.5),
+                )
+            bd.make_face()
+        bd.extrude(amount=(Z_RB - 0.08) - (-29.6))
+    brk = brk + ebp.part
+
+    with bd.BuildPart() as gbp:
+        with bd.BuildSketch(bd.Plane.XY.offset(-29.6)):
+            bd.Rectangle(CP_ARM_TRIG + 6.0, 15.6)
+        bd.extrude(amount=6.8)
+    guide_base = gbp.part.moved(bd.Location((-CP_ARM_TRIG / 2.0 - 1.0, 0.0, 0.0)))
+    guide_walls = box(-CP_ARM_TRIG - 10.5, -CP_ARM_TRIG + 3.5, -7.8, 7.8, -23.0, -12.0)
+    guide_fork = (guide_base + guide_walls) - box(-CP_ARM_TRIG - 7.4, 10.0, -4.4, 4.4, -30.0, -8.0)
+    guide_fork = guide_fork.rotate(bd.Axis.Z, CP_ARM_ANG_DEG).moved(bd.Location((CP_PIV_X, CP_PIV_Y, 0.0)))
+    guide_fork = guide_fork - box(-60.0, 60.0, -33.2, 60.0, -22.8, 10.0)
+    brk = brk + guide_fork
+    brk = brk - cyl(22.2, -31.0, -21.0, 0.0, 0.0)
+    brk = brk - cyl(2.65, -31.0, -21.0, CP_PIN_X, CP_PIN_Y)
+    full_ch = box(-CP_ARM_TRIG - 7.4, CP_ARM_PIN + 2.0, -4.4, 4.4, -29.9, -7.9)
+    brk = brk - full_ch.rotate(bd.Axis.Z, CP_ARM_ANG_DEG).moved(bd.Location((CP_PIV_X, CP_PIV_Y, 0.0)))
+    piv_hole = bd.Cylinder(1.6, 22.0, align=bd.Align.CENTER).rotate(bd.Axis.X, 90).rotate(bd.Axis.Z, CP_ARM_ANG_DEG).moved(
+        bd.Location((CP_PIV_X, CP_PIV_Y, CP_PIV_Z))
+    )
+    brk = brk - piv_hole
+    m5_xs = (24.0, 48.0)
+    for mx in m5_xs:
+        brk = brk - cyl(2.65, -31.0, -21.0, mx, 0.0) - cyl(4.60, -30.5, -26.4, mx, 0.0)
+
+    cp_tnuts = bd.Compound(children=[tnut(mx, Z_RB) for mx in m5_xs])
+    cp_m5_bolts = bd.Compound(children=[_cp_m5_shcs(mx, 0.0, -26.5, Z_RB + 4.3) for mx in m5_xs])
+    cp_piv_pin = bd.Cylinder(1.5, 16.0, align=bd.Align.CENTER).rotate(bd.Axis.X, 90).rotate(bd.Axis.Z, CP_ARM_ANG_DEG).moved(
+        bd.Location((CP_PIV_X, CP_PIV_Y, CP_PIV_Z))
+    )
+    cp_pin = cyl(CP_PIN_R, -35.5, -23.0, CP_PIN_X, CP_PIN_Y) + cyl(3.8, -30.0, -28.4, CP_PIN_X, CP_PIN_Y)
+    cp_spring = bd.Compound(children=[
+        cyl(3.4, -28.0 + i * 1.05, -28.0 + i * 1.05 + 0.50, CP_PIN_X, CP_PIN_Y)
+        - cyl(2.7, -28.0 + i * 1.05 - 0.1, -28.0 + i * 1.05 + 0.60, CP_PIN_X, CP_PIN_Y)
+        for i in range(5)
+    ])
+
+    with bd.BuildPart() as rbp:
+        with bd.BuildSketch(bd.Plane.XZ):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (CP_ARM_PIN, -29.6), (CP_ARM_PIN, -27.0),
+                    (2.5, -27.0), (1.0, -23.3),
+                    (-CP_ARM_TRIG + 6.5, -23.3),
+                    (-CP_ARM_TRIG + 2.8, -19.5),
+                    (-CP_ARM_TRIG + 2.8, -0.5),
+                    (-CP_ARM_TRIG - 3.6, -0.5),
+                    (-CP_ARM_TRIG - 3.6, -24.8),
+                    (-3.5, -25.2), (-2.5, -28.3), (2.5, -28.3), (4.5, -29.6),
+                    (CP_ARM_PIN, -29.6),
+                )
+            bd.make_face()
+        bd.extrude(amount=4.0, both=True)
+    roller_z, roller_x = -2.1, -CP_ARM_TRIG - 0.4
+    rocker_loc = rbp.part - box(roller_x - 4.2, roller_x + 4.2, -1.8, 1.8, roller_z - 4.2, 2.0)
+    rocker_loc = rocker_loc - bd.Cylinder(1.55, 10.0, align=bd.Align.CENTER).rotate(bd.Axis.X, 90).moved(
+        bd.Location((roller_x, 0.0, roller_z))
+    )
+    cp_rocker = rocker_loc.rotate(bd.Axis.Z, CP_ARM_ANG_DEG).moved(bd.Location((CP_PIV_X, CP_PIV_Y, 0.0)))
+    cp_rocker = cp_rocker - piv_hole - cyl(2.85, -31.0, -22.0, CP_PIN_X, CP_PIN_Y)
+
+    cp_roller = (
+        bd.Cylinder(3.5, 3.0, align=bd.Align.CENTER)
+        - bd.Cylinder(1.5, 3.4, align=bd.Align.CENTER)
+        + bd.Cylinder(1.45, 8.2, align=bd.Align.CENTER)
+    ).rotate(bd.Axis.X, 90).moved(bd.Location((roller_x, 0.0, roller_z)))
+    cp_roller = cp_roller.rotate(bd.Axis.Z, CP_ARM_ANG_DEG).moved(bd.Location((CP_PIV_X, CP_PIV_Y, 0.0)))
+
+    with bd.BuildPart() as camp:
+        with bd.BuildSketch(bd.Plane.XZ.offset(32.85)):
+            with bd.BuildLine():
+                bd.Polyline(
+                    (-18.5, 5.5), (18.5, 5.5),
+                    ( 18.5, 1.2), ( 7.0, -2.9),
+                    ( -7.0, -2.9), (-18.5, 1.2),
+                    (-18.5, 5.5),
+                )
+            bd.make_face()
+        bd.extrude(amount=8.0)
+    cp_pod_cam = camp.part + box(-14.0, 14.0, -40.85, -26.5, 3.05, 5.5)
+    for cx in (-10.0, 10.0):
+        cp_pod_cam = cp_pod_cam - cyl(2.65, 2.5, 6.0, cx, -29.6)
+
+    return {
+        "cp_bracket": brk,
+        "cp_tnuts": cp_tnuts,
+        "cp_m5_bolts": cp_m5_bolts,
+        "cp_piv_pin": cp_piv_pin,
+        "cp_pin": cp_pin,
+        "cp_spring": cp_spring,
+        "cp_rocker": cp_rocker,
+        "cp_roller": cp_roller,
+        "cp_pod_cam": cp_pod_cam,
+    }
+
+
 def crossing_parts(seg):
     """seg = piece half length.  returns (turning, fixed) dicts of solids at 0 deg"""
     g = seg + GAP
@@ -135,6 +272,7 @@ def crossing_parts(seg):
     pin = (cyl(SLEEVE_R, Z_RB - 20, Z_RB, -PIN_R) - cyl(2.6, Z_RB - 21, Z_RB + 1, -PIN_R)) + cyl(6, Z_RB - 21, Z_RB - 20, -PIN_R) \
         + cyl(4.25, Z_RB - 24, Z_RB - 21, -PIN_R) + cyl(2.5, Z_RB - 21, Z_RB + 4.4, -PIN_R)
     tnuts = [tnut(x, Z_RB) for x in (-PIN_R, -SCREW_X, SCREW_X)]
+    dp = build_deadbolt_parts()
     turning = {
         "xp_rail": rail(-seg, seg),
         "xp_rack": comb(-seg, seg),
@@ -144,6 +282,7 @@ def crossing_parts(seg):
         "xp_pivot_m8_stack": pivot,
         "xp_stop_pin": pin,
         "xp_tnuts": bd.Compound(children=tnuts),
+        **dp,
     }
     # fixed: arms along +-X, and the same turned 90 deg for +-Y (the comb is symmetric, so the phase holds)
     arm_r = [rail(g, g + ARM_L), rail(-g - ARM_L, -g)]
@@ -155,6 +294,8 @@ def crossing_parts(seg):
     ring = (cyl(PIN_R + SLOT_W, PLATE_Z0 - 1, PLATE_Z1 + 1) - cyl(PIN_R - SLOT_W, PLATE_Z0 - 2, PLATE_Z1 + 2)) \
         & box(-PIN_R - SLOT_W - 1, 0, -PIN_R - SLOT_W - 1, 0, PLATE_Z0 - 1, PLATE_Z1 + 1)
     plate = plate - ring - cyl(SLOT_W, PLATE_Z0 - 1, PLATE_Z1 + 1, -PIN_R, 0) - cyl(SLOT_W, PLATE_Z0 - 1, PLATE_Z1 + 1, 0, -PIN_R)
+    # 2x Ø5.4 mm Center-Presence deadbolt lock holes at (+36, 0) [0 deg] and (0, +36) [90 deg]
+    plate = plate - cyl(2.70, PLATE_Z0 - 1, PLATE_Z1 + 1, CP_PIN_X, CP_PIN_Y) - cyl(2.70, PLATE_Z0 - 1, PLATE_Z1 + 1, 0.0, CP_PIN_X)
     fixed = {
         "fx_rails_x": bd.Compound(children=arm_r),
         "fx_racks_x": bd.Compound(children=arm_k),
@@ -183,10 +324,16 @@ def vol(a, b):
 
 
 def pose(pod, turning, fixed, deg):
-    """everything at carriage angle deg: (moving-with-carriage, servo, stationary pod, fixed crossing)"""
-    mv = {k: rot_z(pod[k], deg) for k in POD_TURN}
-    mv.update({k: rot_z(s, deg) for k, s in turning.items()})
-    sv = {k: rot_z(pod[k], -2 * deg, O.SERVO_PIVOT_X, 0) for k in POD_SERVO}
+    """everything at carriage angle deg (pod parked at (0,0) -> Center-Presence deadbolt UNLOCKED):
+    returns (moving-with-carriage, servo, stationary pod, fixed crossing)"""
+    mv = {k: rot_z(pod[k], deg) for k in POD_TURN if k in pod}
+    for k, s in turning.items():
+        if k == "cp_pin":
+            s = s.moved(bd.Location((0.0, 0.0, CP_PIN_LIFT)))
+        elif k in ("cp_rocker", "cp_roller"):
+            s = _cp_rotate_rocker(s, CP_ROCKER_TILT_DEG)
+        mv[k] = rot_z(s, deg)
+    sv = {k: rot_z(pod[k], -2 * deg, O.SERVO_PIVOT_X, 0) for k in POD_SERVO if k in pod}
     st = {k: s for k, s in pod.items() if k not in POD_TURN + POD_SERVO and k not in ("t_rail", "t_rack")}
     return mv, sv, st, fixed
 
@@ -223,6 +370,19 @@ def check(pitches, angles):
         ok = v > 0.01
         bad += 0 if ok else 1
         print(f"  stop at {deg:+.1f} deg: pin <-> slot end {v:.2f} mm^3 -> {'BLOCKED (ok)' if ok else 'NOT BLOCKED'}")
+    # Center-Presence deadbolt shear lock: when pod is away (LOCKED), 0.8 deg past 0 or 90 must hit fx_bracket!
+    for deg in (-0.8, 0.8, 89.2, 90.8):
+        cp_p = rot_z(turning["cp_pin"], deg)
+        v = vol(cp_p, fixed["fx_bracket"])
+        ok = v > 1.0
+        bad += 0 if ok else 1
+        print(f"  deadbolt at {deg:+.1f} deg: cp_pin <-> fx_bracket {v:.2f} mm^3 -> {'LOCKED (ok)' if ok else 'NOT LOCKED'}")
+    for deg in (0.0, 90.0):
+        cp_p = rot_z(turning["cp_pin"], deg)
+        v = vol(cp_p, fixed["fx_bracket"])
+        ok = v < 0.05
+        bad += 0 if ok else 1
+        print(f"  deadbolt seated at {deg:4.1f} deg: cp_pin <-> fx_bracket {v:.2f} mm^3 -> {'SEATED (ok)' if ok else 'COLLISION'}")
     print(f"RESULT ({pitches} pitches): " + ("OK - 0 collisions" if bad == 0 else f"{bad} problems"))
     return bad, pod, turning, fixed
 
@@ -233,7 +393,13 @@ def export(pod, turning, fixed):
     for k, s in {**turning, **fixed}.items():
         bd.export_step(s, os.path.join(OUT_DIR, f"{k}.step"))
         bd.export_stl(s, os.path.join(OUT_DIR, f"{k}.stl"), tolerance=0.01, angular_tolerance=0.1)
-        bd.export_stl(s, os.path.join(SIM_MESH_DIR, f"{k}.stl"), tolerance=0.01, angular_tolerance=0.1)
+        # Viewer (view_t_slot_option1.py) renders pod parked at (0,0) -> export unlocked pose to sim/meshes/
+        s_sim = s
+        if k == "cp_pin":
+            s_sim = s.moved(bd.Location((0.0, 0.0, CP_PIN_LIFT)))
+        elif k in ("cp_rocker", "cp_roller"):
+            s_sim = _cp_rotate_rocker(s, CP_ROCKER_TILT_DEG)
+        bd.export_stl(s_sim, os.path.join(SIM_MESH_DIR, f"{k}.stl"), tolerance=0.01, angular_tolerance=0.1)
     pod_parts = [s for k, s in pod.items() if k not in ("t_rail", "t_rack")]
     asm = bd.Compound(children=pod_parts + list(turning.values()) + list(fixed.values()), label="Option1_on_crossing")
     bd.export_step(asm, os.path.join(OUT_DIR, "opt1_on_crossing_assembly.step"))

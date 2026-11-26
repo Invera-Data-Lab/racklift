@@ -286,6 +286,16 @@ const mats = {
   fx_pivot_housing: new THREE.MeshStandardMaterial({ color: 0x8b98aa, metalness: 0.75, roughness: 0.3, transparent: true, opacity: 0.55 }),
   fx_housing_screws: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.3 }),
   fx_bracket:       new THREE.MeshStandardMaterial({ color: 0x7c8a9c, metalness: 0.6, roughness: 0.4 }),
+  // v7.1 Center-Presence Mechanical Deadbolt (0 motors, passive rack)
+  cp_bracket:       new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.35 }),
+  cp_tnuts:         new THREE.MeshStandardMaterial({ color: 0xf43f5e, metalness: 0.55, roughness: 0.3 }),
+  cp_m5_bolts:      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 }),
+  cp_piv_pin:       new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.92, roughness: 0.16 }),
+  cp_pin:           new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.92, roughness: 0.16 }),
+  cp_spring:        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.22 }),
+  cp_rocker:        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.3 }),
+  cp_roller:        new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.94, roughness: 0.14 }),
+  cp_pod_cam:       new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3 }),
 };
 
 function addStl(key, parent) {
@@ -317,7 +327,7 @@ addStl('motor_housing',  carriagePivot);
 addStl('gantry_plate',  carriagePivot);
 addStl('v_wheels',      carriagePivot);
 addStl('fasteners_turn', carriagePivot);
-['xp_rail', 'xp_rack', 'xp_rotor', 'xp_pivot_608zz', 'xp_pivot_m8_stack', 'xp_rotor_screws', 'xp_stop_pin', 'xp_tnuts'].forEach(k => addStl(k, carriagePivot));
+['xp_rail', 'xp_rack', 'xp_rotor', 'xp_pivot_608zz', 'xp_pivot_m8_stack', 'xp_rotor_screws', 'xp_stop_pin', 'xp_tnuts', 'cp_bracket', 'cp_tnuts', 'cp_m5_bolts', 'cp_piv_pin', 'cp_pin', 'cp_spring', 'cp_rocker', 'cp_roller', 'cp_pod_cam'].forEach(k => addStl(k, carriagePivot));
 addStl('motor_shaft',   climbPivot);
 addStl('pinion',        climbPivot);
 addStl('retainer',      climbPivot);
