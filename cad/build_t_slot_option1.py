@@ -252,14 +252,11 @@ def _build_carriage_pod_full() -> bd.Part:
                 bd.Polygon(*g40_pts, align=None)
             bd.extrude(amount=GEAR_W)
 
-        # Subtract internal Dual-608ZZ bearing bores + retaining lip + M8 nut cavity:
-        #   - Bottom M8 nut clearance cavity (Z = 2.8 .. 9.0, Ø18.0 mm)
+        # Subtract internal bottom 608ZZ bearing bore (open from bottom Z=3..16 so 608ZZ inserts cleanly!) + top stop shoulder:
+        #   - Bottom bearing entry & lower 608ZZ seat (Z = 2.8 .. 16.0, Ø22.2 mm; retained from below by P01-RET ring on MT0134!)
         with bd.Locations((0, 0, G.PLATE_T - 0.2)):
-            bd.Cylinder(radius=nut_pocket_r, height=B_BOT_Z0 - G.PLATE_T + 0.3, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-        #   - Lower 608ZZ seat (Z = 9.0 .. 16.0, Ø22.2 mm)
-        with bd.Locations((0, 0, B_BOT_Z0 - 0.1)):
-            bd.Cylinder(radius=B608_OD / 2.0 + 0.1, height=B608_W + 0.2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-        #   - Middle outer-race stop shoulder (Z = 16.0 .. 20.0, Ø17.0 mm bore so outer races lock against it!)
+            bd.Cylinder(radius=B608_OD / 2.0 + 0.1, height=(B_BOT_Z0 + B608_W) - G.PLATE_T + 0.3, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+        #   - Middle outer-race stop shoulder (Z = 16.0 .. 20.0, Ø17.0 mm bore so outer race locks solidly against Z=16!)
         with bd.Locations((0, 0, B_BOT_Z0 + B608_W - 0.1)):
             bd.Cylinder(radius=8.5, height=4.2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
         #   - Above the shoulder: clearance bore for the 12 mm spacer up to the tower top (the upper 608ZZ moved to the top arm)
@@ -1037,14 +1034,28 @@ def build_assembled_parts():
     }
 
 
+def build_bot_bearing_retainer_option1() -> bd.Part:
+    """Drop-in bottom 608ZZ retaining & sealing ring (P01-RET): Ø21.8 OD x Ø14.0 ID x 5.9 mm (Z = 3.05..8.95).
+    Clamped by MT0134 gantry plate against the bottom 608ZZ outer race; clears bottom M4 screw + Ø12 washer."""
+    z0, z1 = G.PLATE_T + 0.05, B_BOT_Z0 - 0.05
+    ring = (
+        bd.Cylinder(B608_OD / 2.0 - 0.1, z1 - z0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+        - bd.Cylinder(7.0, (z1 - z0) + 2.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((0, 0, -1.0)))
+    ).moved(bd.Location((0, 0, z0)))
+    ring.label = "P01-RET_Bottom_608ZZ_Retainer"
+    return ring
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     os.makedirs(SIM_MESH_DIR, exist_ok=True)
 
     parts = build_assembled_parts()
     axle_sub = build_axle_subparts()
+    bot_ret = build_bot_bearing_retainer_option1()
     printable = {
         "opt1_carriage_pod_40t": parts["carriage_pod"],
+        "opt1_bot_bearing_retainer": bot_ret,
         "opt1_motor_cap": parts["motor_cap"],
         "opt1_pinion_cover": parts["pinion_cover"],
         "opt1_body_mount": parts["body_mount"],

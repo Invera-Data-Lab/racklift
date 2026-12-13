@@ -1068,27 +1068,11 @@
     "dfam": true,
     "reoriented": false,
     "orient": "Optimal (0\u00b0)",
-    "before_ov_mm2": 5427.0,
-    "after_ov_mm2": 5427.2,
-    "reduction_pct": -0.0,
+    "before_ov_mm2": 5427.2,
+    "after_ov_mm2": 5290.5,
+    "reduction_pct": 2.5,
     "solids": 1,
     "before_orca": {
-      "tree": {
-        "time_s": 39269.5,
-        "total_g": 73.05,
-        "model_g": 48.8,
-        "support_g": 24.25,
-        "tris": 307572
-      },
-      "normal": {
-        "time_s": 29442.2,
-        "total_g": 63.17,
-        "model_g": 48.8,
-        "support_g": 14.37,
-        "tris": 96552
-      }
-    },
-    "after_orca": {
       "tree": {
         "time_s": 35055.2,
         "total_g": 71.64,
@@ -1104,13 +1088,42 @@
         "tris": 38040
       }
     },
+    "after_orca": {
+      "tree": {
+        "time_s": 38817.7,
+        "total_g": 72.4,
+        "model_g": 48.5,
+        "support_g": 23.9,
+        "tris": 303546
+      },
+      "normal": {
+        "time_s": 29408.8,
+        "total_g": 63.12,
+        "model_g": 48.49,
+        "support_g": 14.63,
+        "tris": 99720
+      }
+    },
+    "orca_stale": false,
+    "cad_refresh": "20261203-110403",
+    "rounds": [
+      {
+        "cad_refresh": "20261203-110403",
+        "archive": "support_opt/archive/P01/20261203-110403_cad_refresh",
+        "overhang_mm2": 5290.5,
+        "tree_support_g": 23.9
+      }
+    ],
     "tearoff": {
-      "tear_g": 16.34,
-      "orca_tree_g": 24.25,
-      "residual_uncovered_g": 6.5,
-      "hole_inserts": 9,
-      "zones": 0,
-      "saved": true
+      "rejected": "user decision: print with Orca tree support only (no custom tear-offs)",
+      "orca_tree_g": 23.9,
+      "tear_g": null,
+      "rounds": [],
+      "print_3mf": true,
+      "print_mode": "Orca tree support only",
+      "print_total_g": 72.39,
+      "orca_adds_when_printing_g": 23.89,
+      "archive": "support_opt/archive/P01/20261203-111721_tree_only"
     }
   },
   "P02": {
