@@ -37,3 +37,4 @@ support_opt/*.bak*
 sim3d/build/
 sim3d/.xmake/
 .xmake/
+/build/
