@@ -15,7 +15,7 @@ twice as many triangles and tries again, up to the full mesh. So a light part al
 that cannot lose triangles without breaking (screws, thin covers) simply stay full.
 
 raylib stores mesh indices as 16-bit, so every GLB is split into chunks of at most MAX_VERTS vertices (one glTF
-primitive each). Normals are split on edges sharper than SHARP_DEG: boxes stay crisp, cylinders stay smooth.
+primitive each). Shading is flat (one normal per face), the same as the web view, so small details stay sharp.
 Light models are for showing and simulating motion, never for printing or collision checks: use the full STEP/STL.
 """
 
@@ -36,7 +36,6 @@ FULL = os.path.join(BUILD, "full")
 FOLDERS = ("meshes_t_slot_option1", "meshes_forklift_robot_full")
 RATIO, MIN_TRIS = 0.15, 200
 MAX_ERROR, MAX_BOUNDS_MM = 0.02, 0.3
-SHARP_DEG = 30.0
 MAX_VERTS = 60000
 
 
@@ -64,8 +63,10 @@ def lighten(full: trimesh.Trimesh, ratio: float, max_error: float) -> trimesh.Tr
 
 
 def chunks(mesh: trimesh.Trimesh) -> trimesh.Scene:
-    """hard-edge normals, then split into pieces raylib can index with 16 bits"""
-    shaded = trimesh.graph.smooth_shade(mesh, angle=np.radians(SHARP_DEG))
+    """flat shading (every face its own normal, like the web view's STL loader: chamfers, holes and engraved IDs stay
+    visible), then split into pieces raylib can index with 16 bits"""
+    shaded = mesh.copy()
+    shaded.unmerge_vertices()
     scene = trimesh.Scene()
     if len(shaded.vertices) <= MAX_VERTS:
         scene.add_geometry(shaded)

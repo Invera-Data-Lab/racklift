@@ -4,6 +4,7 @@
 //   xmake run racklift_sim --headless             run the demo cycle, print the feasibility report (exit 1 = FAIL)
 //   options: --payload KG   --cycles N   --no-self-lock   --mirror-mouse   --light (light models)   --rig PATH   --config PATH
 //            --screenshot FILE.png --at SECONDS   (window: run to that sim time, save the frame, exit)
+//            --cam YAW,PITCH,DIST,TX,TY,TZ        (start camera: radians, metres; e.g. for documentation shots)
 //
 // Window controls (like the dashboard): left-drag orbit, right-drag or Shift+left-drag pan, wheel zoom, M mirror orbit.  A auto cycle (loop) · 1-4 go to shelf on this bay ·
 // B other bay · P pick here · L place here · H home · S stop · C clear fault · G ghost racks · +/- sim speed · Space pause
@@ -31,6 +32,8 @@ namespace {
 struct Args {
     bool headless = false, no_self_lock = false, mirror_mouse = false, light = false;
     double payload = -1, shot_at = 8.0;
+    float cam[6] = {0, 0, 0, 0, 0, 0};
+    bool has_cam = false;
     std::string shot;
     int cycles = 1;
     std::string rig = "sim/build/rig/robot_rig.json", config = "sim3d/config/robot.json", build = "sim/build";
@@ -50,6 +53,9 @@ Args parse(int argc, char** argv) {
         else if (is("--config") && i + 1 < argc) a.config = argv[++i];
         else if (is("--screenshot") && i + 1 < argc) a.shot = argv[++i];
         else if (is("--at") && i + 1 < argc) a.shot_at = std::atof(argv[++i]);
+        else if (is("--cam") && i + 1 < argc) {      // yaw,pitch (rad),distance (m),target x,y,z (m)
+            a.has_cam = std::sscanf(argv[++i], "%f,%f,%f,%f,%f,%f", &a.cam[0], &a.cam[1], &a.cam[2], &a.cam[3], &a.cam[4], &a.cam[5]) == 6;
+        }
         else { std::printf("unknown option %s (see the header of sim3d/src/main.cpp)\n", argv[i]); std::exit(2); }
     }
     return a;
@@ -167,7 +173,7 @@ void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal) 
 }
 
 int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, const std::string& build,
-               const std::string& shot, double shot_at, bool mirror_mouse, bool light) {
+               const std::string& shot, double shot_at, bool mirror_mouse, bool light, const float* cam0) {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
     InitWindow(1440, 900, "RackLift5 sim - controller + Jolt physics");
     g_font = {load_font("IBMPlexSans-Medium.ttf"), load_font("IBMPlexSans-SemiBold.ttf"), load_font("IBMPlexMono-Medium.ttf")};
@@ -179,6 +185,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
     ctl.run_demo_cycle(true);
     Orbit orbit;
     orbit.mirror = mirror_mouse;
+    if (cam0) { orbit.yaw = cam0[0]; orbit.pitch = cam0[1]; orbit.dist = cam0[2]; orbit.target = {cam0[3], cam0[4], cam0[5]}; }
     double speed = 1.0, acc = 0;
     bool paused = false, ghost = true, units_cm = false, show_ruler = true;
     const sim::Ruler ruler = sim::Ruler::for_rack(rig);
@@ -224,7 +231,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         const Camera3D cam = orbit.cam();
         renderer.prepare(sc);
         BeginMode3D(cam);
-        renderer.draw(sc, cam.position);
+        renderer.draw(sc, cam);
         if (show_ruler) { ruler.draw_grid(); ruler.draw_3d(); }
         EndMode3D();
         if (show_ruler) ruler.draw_labels(cam, g_font.mono, units_cm);
@@ -309,7 +316,7 @@ int main(int argc, char** argv) {
         control::Config cfg = sim::make_control_config(rig, p);
         if (a.headless) return run_headless(rig, p, cfg, a.cycles);
         SetTraceLogLevel(LOG_WARNING);
-        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light);
+        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light, a.has_cam ? a.cam : nullptr);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "racklift_sim: %s\n", e.what());
         return 2;

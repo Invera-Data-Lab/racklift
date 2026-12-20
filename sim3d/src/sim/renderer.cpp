@@ -27,8 +27,9 @@ void main() {
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 })";
 
-// Lighting: even on every part - soft ambient + a headlight that follows the camera (like CAD viewers), with each
-// part's colour / metalness / roughness from the web robot view. Lit in linear space, written as sRGB. No shadows.
+// Lighting: the web robot view's model (sky / ground hemisphere fill + one key light, Lambert + GGX with each part's
+// colour / metalness / roughness), but the key light rides with the camera (above-left of it) so every part is lit
+// evenly from any angle while faces of different orientation keep distinct shades. Linear space -> sRGB. No shadows.
 // Procedural surface textures from the part's own coordinates (no UVs needed), faded out once their features get
 // smaller than about a pixel so distant parts do not shimmer:
 //   matKind 0 PETG print: 0.2 mm layer lines + satin speckle     1 aluminium: brushed streaks along brushAxis
@@ -41,11 +42,13 @@ uniform int matKind;
 uniform int brushAxis;
 uniform vec4 colDiffuse;
 uniform vec3 viewPos;
+uniform vec3 keyDir;        // towards the key light, set from the camera each frame
 uniform float metalness;
 uniform float roughness;
 out vec4 finalColor;
 
-const float AMBIENT = 0.55, HEADLIGHT = 0.70;
+const float PI = 3.14159265, EXPOSURE = 2.1;
+const vec3 SKY = vec3(0.708, 0.823, 0.991), GROUND = vec3(0.0129, 0.0222, 0.0437);   // web view hemisphere, linear
 
 float hash(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
@@ -65,29 +68,35 @@ void main() {
     float rough = roughness;
     if (matKind == 0) {                                              // FDM PETG: layer lines + satin speckle
         float layer = 0.5 + 0.5 * cos(objPos.z * 6.2831853 / 0.2);
-        base *= 1.0 - 0.10 * layer * visible(0.2);
-        base *= 0.96 + 0.08 * vnoise(objPos * 3.0) * visible(0.35);
+        base *= 1.0 - 0.05 * layer * visible(0.2);                 // subtle: never hide engraved IDs or edges
+        base *= 0.98 + 0.04 * vnoise(objPos * 3.0) * visible(0.35);
     } else if (matKind == 1) {                                       // brushed aluminium: streaks along the part
         vec3 q = brushAxis == 0 ? objPos.xyz : brushAxis == 1 ? objPos.yzx : objPos.zxy;
         float streak = vnoise(vec3(q.x * 0.04, q.y * 7.0, q.z * 7.0)) * 0.65 + vnoise(vec3(q.x * 0.2, q.y * 25.0, q.z * 25.0)) * 0.35;
-        base *= 0.92 + 0.16 * streak * visible(0.15);
+        base *= 0.95 + 0.10 * streak * visible(0.15);
         rough = clamp(rough + 0.12 * (streak - 0.5), 0.05, 1.0);
     } else if (matKind == 2) {                                       // machined steel: fine grain
-        base *= 0.94 + 0.10 * vnoise(objPos * 12.0) * visible(0.08);
+        base *= 0.96 + 0.06 * vnoise(objPos * 12.0) * visible(0.08);
     }
 
     vec3 n = normalize(fragNormal);
     vec3 v = normalize(viewPos - fragPos);
     if (dot(n, v) < 0.0) n = -n;                                     // open / thin surfaces: light the side we see
-    // even lighting: soft ambient everywhere + a headlight that follows the camera, so every part is lit the same way
-    // from any angle (no dark side); a slight sky / ground tint keeps tops and undersides readable
-    float ndv = max(dot(n, v), 0.0);
+    // key light fixed relative to the camera (above-left of it): the whole scene is always lit the same way, and
+    // top / front / side faces still get different shades, so shapes and edges read like in the web view
+    vec3 l = normalize(keyDir), h = normalize(l + v);
+    float ndl = max(dot(n, l), 0.0), ndv = max(dot(n, v), 1e-4), ndh = max(dot(n, h), 0.0), vdh = max(dot(v, h), 0.0);
     vec3 diffuse = base * (1.0 - 0.55 * metalness);
-    vec3 tint = mix(vec3(0.92, 0.94, 1.00), vec3(1.04, 1.04, 1.02), 0.5 * n.z + 0.5);
-    vec3 c = diffuse * tint * (AMBIENT + HEADLIGHT * ndv);
-    float a = max(rough * rough, 0.02);
-    float spec = pow(ndv, 2.0 / (a * a)) * (0.04 + 0.5 * metalness) * 0.6;   // highlight straight back to the eye
-    c += vec3(spec);
+    vec3 hemi = mix(GROUND, SKY, 0.5 * n.z + 0.5) * 0.85;            // sky / ground fill (lower: more face contrast)
+    float side = 0.25 * max(dot(n, -l), 0.0);                       // faint back light so faces turned away keep shape
+    vec3 c = diffuse * EXPOSURE / PI * (hemi + vec3(1.9) * ndl + vec3(side));
+    float a = max(rough * rough, 0.002), a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    float D = a2 / (PI * d * d);
+    float Vis = 0.5 / (ndl * sqrt(ndv * ndv * (1.0 - a2) + a2) + ndv * sqrt(ndl * ndl * (1.0 - a2) + a2) + 1e-5);
+    vec3 F0 = mix(vec3(0.04), base, metalness);
+    vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+    c += D * Vis * F * 1.5 * ndl * EXPOSURE * 0.5;
     finalColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), colDiffuse.a);
 })";
 
@@ -109,6 +118,7 @@ Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : r
     shader_.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(shader_, "matNormal");
     shader_.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(shader_, "matModel");
     shader_.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(shader_, "viewPos");
+    key_loc_ = GetShaderLocation(shader_, "keyDir");
     metal_loc_ = GetShaderLocation(shader_, "metalness");
     rough_loc_ = GetShaderLocation(shader_, "roughness");
     kind_loc_ = GetShaderLocation(shader_, "matKind");
@@ -207,9 +217,16 @@ void Renderer::prepare(const SceneState& s) {
     collect(s, list_);
 }
 
-void Renderer::draw(const SceneState& s, Vector3 camera_m) {
+void Renderer::draw(const SceneState& s, const Camera3D& cam) {
     const std::vector<Draw>& list = list_;
+    const Vector3 camera_m = cam.position;
     SetShaderValue(shader_, shader_.locs[SHADER_LOC_VECTOR_VIEW], &camera_m, SHADER_UNIFORM_VEC3);
+    // key light: behind the camera, up and to the left of it (a camera-mounted light)
+    const Vector3 back = Vector3Normalize(Vector3Subtract(cam.position, cam.target));
+    const Vector3 right = Vector3Normalize(Vector3CrossProduct(cam.up, back));
+    const Vector3 up = Vector3CrossProduct(back, right);
+    const Vector3 key = Vector3Normalize(Vector3Add(Vector3Add(Vector3Scale(back, 0.30f), Vector3Scale(up, 0.80f)), Vector3Scale(right, -0.52f)));
+    SetShaderValue(shader_, key_loc_, &key, SHADER_UNIFORM_VEC3);
     std::vector<Draw> clear;
     for (const Draw& d : list) {
         const bool ghost = s.ghost_rack && d.part->key == "rack_bays";
