@@ -36,3 +36,4 @@ support_opt/*.bak*
 # C++ sim build output (xmake)
 sim3d/build/
 sim3d/.xmake/
+.xmake/
