@@ -23,6 +23,7 @@ A passive Center-Presence deadbolt locks every crossing turntable unless a pod i
 >   **H**ide and **◎** isolate, plus a search box. The crossing deadbolts show locked, and unlock where the robot parks.
 > * **Robot controls:** *Auto Full Loop*, *0 deg Home*, *90 deg Travel*, *Fork +240*, *Shelf 1-4* (0 / +173 / +346 / +519 mm);
 >   sliders for bay travel, climb, leg swivel, forklift tines and animation speed; exploded view.
+>   **Full detail / Light models** switches between the builders' STLs and the low-poly GLBs (`pixi run light-models`).
 > * **Detail views** with exploded assembly steps: the swivel pod on a crossing, and the forklift Objects Compartment.
 > * **`Print & Build Parts (2D/3D)`** (or `/print-parts/`): every printed, lathe and shop-cut part with its STL, fabrication
 >   badge and ISO A3 2D drawing (`.svg` / `.dxf`).
@@ -72,6 +73,7 @@ pixi run build-forklift      # full robot + forklift (the current design), colli
 pixi run build-all           # every assembly in dependency order (pod -> crossing -> legs -> body -> full -> forklift)
 pixi run check-pod           # exact pairwise pod collision check at 0 / 45 / 90 deg
 pixi run drawings            # ISO A3 2D drawings -> docs/drawings/
+pixi run light-models        # low-poly GLB of every viewer mesh -> sim/build/light/ (sim + dashboard Light mode)
 ```
 Workflow: edit a builder in `cad/` -> run its `pixi run build-*` task (it checks clearances and re-exports) -> the
 dashboard reloads -> follow the checklist in `CLAUDE.md` before committing.

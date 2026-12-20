@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 POD_MESH_DIR = os.path.join(HERE, "build", "meshes_t_slot_option1")
 FULL_MESH_DIR = os.path.join(HERE, "build", "meshes_forklift_robot_full")
 WEB_DIR = os.path.join(HERE, "web")
+LIGHT_DIR = os.path.join(HERE, "build", "light")
 
 HTML = r"""<!doctype html>
 <html lang="en">
@@ -139,6 +140,10 @@ HTML = r"""<!doctype html>
       <button style="flex:1" onclick="focusForklift()">Zoom Forklift</button>
       <button style="flex:1" onclick="focusLegs()">Zoom Legs</button>
     </div>
+    <div class="btn-group" style="width:100%; margin-top:5px">
+      <button id="q-full" style="flex:1" onclick="setDetail(false)">Full detail</button>
+      <button id="q-light" style="flex:1" onclick="setDetail(true)">Light models</button>
+    </div>
   </div>
 </div>
 
@@ -146,6 +151,8 @@ HTML = r"""<!doctype html>
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PartTree } from '/web/part_tree.js';
 
 const BAY_P = 76 * Math.PI * 1.5; // 358.14 mm
@@ -183,6 +190,23 @@ worldRoot.rotation.x = -Math.PI / 2;
 scene.add(worldRoot);
 
 const loader = new STLLoader();
+// Light mode (?light=1): the low-poly GLBs from `pixi run light-models` (sim/build/light/<folder>/<part>.glb)
+const LIGHT = new URLSearchParams(location.search).has('light');
+const gltfLoader = new GLTFLoader();
+const LIGHT_DIRS = { '/meshes_pod/': 'meshes_t_slot_option1', '/meshes_full/': 'meshes_forklift_robot_full' };
+function loadGeom(url, onLoad) {        // url = '/meshes_pod/<part>.stl' etc.; full STL or its light GLB
+  if (!LIGHT) { loader.load(url, onLoad); return; }
+  const pre = Object.keys(LIGHT_DIRS).find(p => url.startsWith(p));
+  const glb = '/light/' + LIGHT_DIRS[pre] + '/' + url.slice(pre.length).split('?')[0].replace(/[.]stl$/, '.glb');
+  gltfLoader.load(glb, (gl) => {
+    const geoms = [];
+    gl.scene.updateMatrixWorld(true);
+    gl.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.deleteAttribute('uv'); geoms.push(g); } });
+    const g = geoms.length > 1 ? mergeGeometries(geoms) : geoms[0];
+    if (!g.getAttribute('normal')) g.computeVertexNormals();   // export_light.py stores hard-edge normals
+    onLoad(g);
+  });
+}
 const mat = (hex, extra={}) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.42, ...extra });
 
 const mats = {
@@ -209,7 +233,7 @@ const mats = {
   crossing_magnets: mat(0xe11d48, { metalness: 0.70 }),
   body_collar: mat(0x1f7a4d), body_fasteners: mat(0x334155, { metalness: 0.80 }),
   tray_boom: mat(0x2563eb, { metalness: 0.25 }), live_wishbone: mat(0x1d4ed8), load_cell: mat(0xe2e8f0, { metalness: 0.80 }),
-  tray_deck: mat(0x0ea5e9), battery_pod: mat(0x66bb6a), battery_lid: mat(0x388e3c), battery_pack: mat(0x334155),
+  battery_pod: mat(0x66bb6a), battery_lid: mat(0x388e3c), battery_pack: mat(0x334155),
   compartment_deck: mat(0x26a69a), fork_rear_cradle: mat(0x0d9488), fork_under_tie: mat(0x2e7d32), fork_top_cover: mat(0x0e7490),
   fork_cover_fasteners: mat(0x334155, { metalness: 0.78 }),
   fork_bay_cover: mat(0x0284c7), fork_bay_cover_fasteners: mat(0x334155, { metalness: 0.78 }), fork_limit_switches: mat(0x16a34a),
@@ -235,7 +259,7 @@ function addMesh(url, parent, material) {
   const bUrl = url + CACHE_BUST;
   const put = (g) => { h.add(new THREE.Mesh(g, material)); PartTree.refresh(h); };
   if (geomCache[bUrl]) { put(geomCache[bUrl]); return h; }
-  loader.load(bUrl, (g) => { geomCache[bUrl] = g; put(g); });
+  loadGeom(bUrl, (g) => { geomCache[bUrl] = g; put(g); });
   return h;
 }
 
@@ -349,7 +373,6 @@ regBody('body_fasteners', collarGroup, mats.body_fasteners);
 regBody('tray_boom', trayGroup, mats.tray_boom);
 regBody('live_wishbone', trayGroup, mats.live_wishbone);
 regBody('load_cell', trayGroup, mats.load_cell);
-regBody('tray_deck', trayGroup, mats.tray_deck);
 regBody('compartment_deck', forkGroup, mats.compartment_deck);
 const fRearCradleMesh = regBody('fork_rear_cradle', forkGroup, mats.fork_rear_cradle);
 const fTieMesh = regBody('fork_under_tie', forkGroup, mats.fork_under_tie);
@@ -367,8 +390,8 @@ const fPinLMesh = new THREE.Group();
 const fPinRMesh = new THREE.Group();
 forkGroup.add(fPinLMesh, fPinRMesh);
 HOLDERS['fork_pinion_left'] = [fPinLMesh]; HOLDERS['fork_pinion_right'] = [fPinRMesh];
-loader.load('/meshes_full/fork_pinion_left.stl', (g) => { g.translate(-148.5, 202.0, 0); fPinLMesh.add(new THREE.Mesh(g, mats.fork_pinion_left)); PartTree.refresh(fPinLMesh); });
-loader.load('/meshes_full/fork_pinion_right.stl', (g) => { g.translate(-211.5, 202.0, 0); fPinRMesh.add(new THREE.Mesh(g, mats.fork_pinion_right)); PartTree.refresh(fPinRMesh); });
+loadGeom('/meshes_full/fork_pinion_left.stl', (g) => { g.translate(-148.5, 202.0, 0); fPinLMesh.add(new THREE.Mesh(g, mats.fork_pinion_left)); PartTree.refresh(fPinLMesh); });
+loadGeom('/meshes_full/fork_pinion_right.stl', (g) => { g.translate(-211.5, 202.0, 0); fPinRMesh.add(new THREE.Mesh(g, mats.fork_pinion_right)); PartTree.refresh(fPinRMesh); });
 const fNutMesh = regBody('fork_t8_nut', forkGroup, mats.fork_t8_nut);
 const fFastMesh = regBody('fork_mid_fasteners', forkGroup, mats.fork_mid_fasteners);
 const fTinesMesh = regBody('fork_tines', forkGroup, mats.fork_tines);
@@ -513,7 +536,6 @@ window.setExplode = (pct) => {
   bodyMeshes.tray_boom.position.set(60 * k, 0, -22 * k);
   bodyMeshes.load_cell.position.set(60 * k, 0, 18 * k);
   bodyMeshes.live_wishbone.position.set(60 * k, 0, 52 * k);
-  bodyMeshes.tray_deck.position.set(60 * k, 0, 88 * k);
   forkGroup.position.set(60 * k, 0, 125 * k);
   bodyMeshes.battery_pod.position.set(-60 * k, 0, 0);
   bodyMeshes.battery_pack.position.set(-60 * k, 0, 52 * k);
@@ -550,7 +572,7 @@ const TREE = { label: 'Everything', open: true, children: [
     { label: 'Body', color: '#1f7a4d', children: [
       { label: 'B01 body collar', color: '#1f7a4d', parts: ['body_collar', 'body_fasteners'] },
       { label: 'B03 battery pod + pack', color: '#66bb6a', parts: ['battery_pod', 'battery_lid', 'battery_pack'] },
-      { label: 'B04 tray, boom, wishbone, load cell', color: '#0ea5e9', parts: ['tray_boom', 'live_wishbone', 'load_cell', 'tray_deck'] },
+      { label: 'Load-cell boom + wishbone (TAL220)', color: '#2563eb', parts: ['tray_boom', 'live_wishbone', 'load_cell'] },
     ] },
     { label: 'Forklift (Objects Compartment)', color: '#f97316', children: [
       { label: 'R46A/B deck, R47 cradle, R48 tie', color: '#26a69a', parts: ['compartment_deck', 'fork_rear_cradle', 'fork_under_tie'] },
@@ -582,6 +604,8 @@ tree.build(TREE);
 const unlisted = Object.keys(HOLDERS).filter(k => !JSON.stringify(TREE).includes('"' + k + '"') && !/\/(cp_|deadbolt)/.test(k));
 if (unlisted.length) console.warn('parts not in the tree:', unlisted);
 
+window.setDetail = (light) => { if (light !== LIGHT) location.search = light ? '?light=1' : ''; };
+document.getElementById(LIGHT ? 'q-light' : 'q-full').classList.add('active');
 window.resetCam = () => { camera.position.set(520, 440, 680); controls.target.set(180, 250, -40); controls.update(); };
 window.focusForklift = () => { camera.position.set(poseX + 340, 280 + poseZ, 300); controls.target.set(poseX + 180, 185 + poseZ, 150); controls.update(); };
 window.focusLegs = () => { camera.position.set(poseX - 180, 210 + poseZ, 320); controls.target.set(poseX, 180 + poseZ, 80); controls.update(); };
@@ -704,6 +728,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     data = f.read()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+
+        if self.path.startswith("/light/"):                     # low-poly GLBs (cad/export_light.py)
+            rel = self.path.split("?", 1)[0][len("/light/"):]
+            fpath = os.path.realpath(os.path.join(LIGHT_DIR, rel))
+            if fpath.startswith(os.path.realpath(LIGHT_DIR) + os.sep) and os.path.isfile(fpath):
+                with open(fpath, "rb") as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "model/gltf-binary")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)

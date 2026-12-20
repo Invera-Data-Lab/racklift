@@ -19,6 +19,13 @@
   function (the robot view's `podSpec()` for H1 / H2 and `crossSpec()` for the 4 crossings).
 - Every reusable component starts with a header comment: what it is, how to use it, what it expects.
 
+## Light models
+- `pixi run light-models` (`cad/export_light.py`) writes a low-poly GLB of every viewer mesh to `sim/build/light/<folder>/`,
+  same millimetre frame as the STL. The raylib sim and the dashboard's Light mode use them. Re-run it after a builder
+  re-exports meshes. A new mesh folder used by a view goes in `FOLDERS` there.
+- Light models are for showing and simulating motion only: printing, drawings and collision checks always use the full
+  STEP / STL from the builders.
+
 ## Every 3D-printed part: ID + batch + colour
 
 These rules apply to every part that is 3D printed (anything named "printed ..." or exported for printing), in every

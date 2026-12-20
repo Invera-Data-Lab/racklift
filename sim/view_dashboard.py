@@ -50,6 +50,7 @@ STAGES = [
         "mounts": {
             "/meshes_pod/": os.path.join(BUILD_DIR, "meshes_t_slot_option1"),
             "/meshes_full/": os.path.join(BUILD_DIR, "meshes_forklift_robot_full"),
+            "/light/": os.path.join(BUILD_DIR, "light"),
         },
     },
     {
@@ -105,7 +106,7 @@ def load_stage_html(stage: dict) -> str:
     prefix = f"/stage/{sid}"
     # Rewrite root-relative STL routes (/meshes/, /meshes_pod/, /meshes_env/, /meshes_body/, /meshes_full/)
     rewritten = re.sub(
-        r"""(['"])/(meshes(?:_[a-z]+)?/|traj/|snaps/)""",
+        r"""(['"])/(meshes(?:_[a-z]+)?/|light/)""",
         rf"\1{prefix}/\2",
         raw_html,
     )

@@ -21,6 +21,7 @@ networkx = ">=3.6.1, <4"
 rtree = ">=1.4.1, <2"
 ocp-vscode = ">=4.3.0, <5"   # live build123d viewer while editing a builder
 ocp-viewer = ">=1.3.0, <2"
+fast-simplification = ">=0.1.7"   # quadric decimation for the light (low-poly) models
 
 [tasks]
 # official docs: every current part, 3D + 2D drawings (http://127.0.0.1:8860/)
@@ -39,3 +40,4 @@ check-pod = { cmd = "python cad/check_t_slot_option1_collisions.py", description
 drawings = { cmd = "python cad/export_drawings.py", description = "ISO A3 2D drawings (.svg + .dxf) -> docs/drawings/" }
 machining-drawings = { cmd = "python cad/export_machining_drawings.py", description = "Lathe / shop-cut part drawings -> docs/drawings/" }
 check-tools = { cmd = "python -c \"import build123d, trimesh, manifold3d; print('build123d', build123d.__version__)\"", description = "Smoke test of the toolchain" }
+light-models = { cmd = "python cad/export_light.py", description = "Low-poly GLB of every viewer mesh -> sim/build/light/ (raylib sim + dashboard Light mode)" }
