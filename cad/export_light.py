@@ -65,6 +65,9 @@ def main():
             name = fn[:-4]
             # split vertices on edges sharper than SHARP_DEG: boxes stay crisp, cylinders stay smooth (normals in the GLB)
             shaded = trimesh.graph.smooth_shade(light, angle=np.radians(SHARP_DEG))
+            if len(shaded.vertices) > 65535:     # raylib stores mesh indices as 16-bit
+                print(f"WARNING {folder}/{name}: {len(shaded.vertices)} vertices > 65535, raylib will draw it wrong: "
+                      "lower RATIO / MAX_TRIS or split the part", file=sys.stderr)
             shaded.export(os.path.join(dst, name + ".glb"))
             manifest[f"{folder}/{name}"] = {
                 "full_tris": int(len(mesh.faces)), "light_tris": int(len(light.faces)),

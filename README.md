@@ -38,6 +38,7 @@ A passive Center-Presence deadbolt locks every crossing turntable unless a pod i
 | `cad/` | Exact CAD (build123d / OpenCascade). One `build_*.py` per assembly; each runs its own clearance check and exports STEP + STL. Reusable component builders: `build_4632_370*.py` (climb motor), `build_td8125mg.py` (servo), `build_openbuilds_gantry.py` (MT0134 plate, V-wheels, 2020), `build_t_slot_swivel_carriage.py` (pod base), `build_rail_racks_option1.py` (rails + in-slot racks). Shared dimensions: `params.py`, `params_v3.py`. Drawings: `export_drawings.py`, `export_machining_drawings.py`. |
 | `models/components/<group>/` | The current STL / STEP of every part, one folder per group (`t_slot_option1`, `t_slot_option1_crossing`, `option1_body`, `option1_full`, `objects_compartment`, `metal_shop`, ...). The dashboard and the slicer files are built from these. |
 | `sim/` | The dashboard (`view_dashboard.py`) and the per-view 3D viewers it embeds (`view_*.py`). `sim/build/` holds the viewer meshes (git-ignored, written by the builders). |
+| `sim3d/` | The C++ sim (raylib + Jolt Physics, built with xmake): the real controller (`src/control/`) runs the robot in its rack and a feasibility report says whether it can do the cycle. See [`sim3d/README.md`](sim3d/README.md). |
 | `support_opt/` | Print optimization: before / after viewer, sculpt editor, tear-off support generator, OrcaSlicer checks, print 3MFs. See [Printing](#printing-with-orcaslicer-and-tear-off-supports). |
 | `docs/` | BOMs (`SHOPPING_LIST.md`, `OBJECTS_COMPARTMENT_FORKLIFT_BOM.md`), dimensioned 2D drawings (`docs/drawings/`), design notes (`docs/design/`), the README image. |
 
@@ -74,6 +75,8 @@ pixi run build-all           # every assembly in dependency order (pod -> crossi
 pixi run check-pod           # exact pairwise pod collision check at 0 / 45 / 90 deg
 pixi run drawings            # ISO A3 2D drawings -> docs/drawings/
 pixi run light-models        # low-poly GLB of every viewer mesh -> sim/build/light/ (sim + dashboard Light mode)
+pixi run sim-check           # C++ sim: run the demo cycle with the real controller + physics, print the feasibility report
+pixi run sim                 # C++ sim window (raylib): watch / drive the robot in its rack - see sim3d/README.md
 ```
 Workflow: edit a builder in `cad/` -> run its `pixi run build-*` task (it checks clearances and re-exports) -> the
 dashboard reloads -> follow the checklist in `CLAUDE.md` before committing.
@@ -279,7 +282,9 @@ PETG on the Ender 6, 0.2 mm layers. The full preset (walls, speeds, brim, tree s
 - [x] Center-Presence deadbolt on every crossing, shown in the full-robot views
 - [x] Print optimization + tear-off supports (27 of 35 parts, `support_opt/`)
 - [ ] One combined robot view in the dashboard with grouped show / ghost / hide (replaces the separate views)
-- [ ] raylib + Jolt Physics C++ sim that runs the real control code and shows where the robot is in the rack
-- [ ] Light (low-poly) models for the sim and the dashboard
+- [x] raylib + Jolt Physics C++ sim that runs the real control code and shows where the robot is in the rack
+- [x] Light (low-poly) models for the sim and the dashboard
+- [ ] Measure the ESTIMATE values in `sim3d/config/robot.json` (motor torque, encoder counts, masses)
+- [ ] Climb motors run above their rated force with a 0.5 kg payload (sim-check WARN): confirm with a stall-torque test
 - [ ] Close the open tear-off spots (P01 (17), P02 (7), P04 (5), P08 (35), R46A (10), R46B (13), R47 (3), R48 (1), R50 (19))
 - [ ] Decide which collision-free fill gussets become real material (P04, R44-FK have the most)

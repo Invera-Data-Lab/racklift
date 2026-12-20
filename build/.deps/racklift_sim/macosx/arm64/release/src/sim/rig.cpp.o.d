@@ -1,0 +1,55 @@
+{
+    depfiles_format = "gcc",
+    files = {
+        "src/sim/rig.cpp"
+    },
+    values = {
+        "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++",
+        {
+            "-Qunused-arguments",
+            "-target",
+            "arm64-apple-macos26.3",
+            "-isysroot",
+            "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+            "-fvisibility=hidden",
+            "-fvisibility-inlines-hidden",
+            "-O3",
+            "-std=c++20",
+            "-Isrc",
+            "-DGL_SILENCE_DEPRECATION",
+            "-DJPH_OBJECT_LAYER_BITS=16",
+            "-DJPH_PROFILE_ENABLED",
+            "-DJPH_DEBUG_RENDERER",
+            "-DJPH_NO_DEBUG",
+            "-DJPH_OBJECT_STREAM",
+            "-DJPH_USE_CPU_COMPUTE",
+            "-framework",
+            "Cocoa",
+            "-framework",
+            "CoreVideo",
+            "-framework",
+            "CoreGraphics",
+            "-framework",
+            "AppKit",
+            "-framework",
+            "IOKit",
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "Foundation",
+            "-framework",
+            "QuartzCore",
+            "-framework",
+            "OpenGL",
+            "-isystem",
+            "/Users/kenura/.xmake/packages/r/raylib/5.5/d7b400902f2b425cafe86ca2bb148341/include",
+            "-isystem",
+            "/Users/kenura/.xmake/packages/j/joltphysics/v5.7.0/7cd4e7fc2c4e4c018fe9ebcc32ac293d/include",
+            "-isystem",
+            "/opt/homebrew/Cellar/nlohmann-json/3.12.0/include",
+            "-DNDEBUG"
+        }
+    },
+    depfiles = "../build/.objs/racklift_sim/macosx/arm64/release/src/sim/__cpp_rig.cpp.cpp:   src/sim/rig.cpp src/sim/rig.hpp src/control/config.hpp\
+"
+}

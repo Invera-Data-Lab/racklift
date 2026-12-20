@@ -1,0 +1,63 @@
+# RackLift5 sim (raylib + Jolt Physics)
+
+The robot in its rack, driven by **the real controller**: a check that the system can really work, and a demo you can
+show people. Unlike a game, nothing here is scripted. The controller (`src/control/`) only talks to a hardware interface
+(`control::Hal`); the sim supplies that interface with physics, and the robot's firmware will supply it with real drivers.
+
+```
+pixi run sim-check     # headless: run the demo cycle, print the feasibility report (exit 1 = the robot cannot do it)
+pixi run sim           # window: watch the controller run the robot, start tasks yourself
+pixi run sim-test      # controller unit tests (no graphics, no physics)
+```
+Needs [xmake](https://xmake.io) (`brew install xmake` / `winget install xmake` / `curl -fsSL https://xmake.io/shget.text | bash`)
+and a C++20 compiler (Xcode, MSVC or gcc). The first build downloads raylib 5.5, Jolt Physics 5.7 and nlohmann_json.
+`pixi run sim` / `sim-check` first make sure the light models and the rig exist (`pixi run light-models`, `pixi run rig`),
+which need the builders' meshes (`pixi run build-crossing`, `pixi run build-forklift`).
+
+## How it fits together
+
+```
+cad/export_light.py ─► sim/build/light/*.glb ─┐
+cad/export_rig.py   ─► sim/build/rig/robot_rig.json (parts, groups, colours, masses, rack geometry)
+sim3d/config/robot.json (motor / servo / stepper specs, payload)            │
+                                                                            ▼
+   control::Controller  ──Hal──►  sim::SimHal ──► sim::Physics (Jolt)    sim::Renderer (raylib)
+   (src/control, plain C++)       (motor model, deadbolt, sensors)       (light GLBs, robot view's transforms)
+                                         └──► sim::Report (feasibility checks)
+```
+
+| Piece | File | What it does |
+|---|---|---|
+| Hardware interface | `src/control/hal.hpp` | Drive duty + encoder, swivel servo angle, fork stepper + end switches, crossing Hall, load cell |
+| Controller | `src/control/controller.*` | Tasks (home, go to, pick, place, demo cycle) -> motion steps; velocity-profile drive loop; Hall re-zeroing on crossings; interlocks and faults |
+| Config | `src/control/config.hpp` | Rack geometry and drive / swivel / fork settings (the sim fills them from the rig + robot.json) |
+| Rig loader | `src/sim/rig.*` | Reads `robot_rig.json` and `config/robot.json` |
+| Physics | `src/sim/physics.*` | Jolt: robot on a rail slider (rebuilt along z or x when the legs swivel), force-limited fork stage, payload fixed to a shelf or the tines |
+| Simulated hardware | `src/sim/sim_hal.*` | DC worm-gear motor line (stall / no-load), self-locking hold, servo slew, stepper with accel ramp and lost-step detection, deadbolt and rail-gap checks, sensors |
+| Renderer | `src/sim/renderer.*` | Light GLBs placed with the same transform chain as the dashboard's robot view; see-through parts drawn back to front |
+| Report | `src/sim/report.*` | Climb force (stall / rated), self-lock hold, fork force, load moment at full reach, swivel torque, cycle result |
+
+## What the report checks
+* **task cycle**: the controller finished every task without a fault
+* **rack mechanics**: no swivel off a crossing (deadbolt), no driving into a turned crossing (rail gap), no rail end hit
+* **climb force (stall / rated)**: both motors' force at the pinions vs robot + payload weight; above the *rated*
+  force the motors work but run hot and slow (WARN)
+* **hold position**: the worm gear self-locks, so the robot holds its height with the motors off
+* **fork drive**: stepper force at the tines vs what moving the stages needed; lost steps
+* **load at full reach**: the payload's moment on the legs and the wheel force pair it makes
+* **swivel servo**: torque at the pod vs drag
+
+Try it: `xmake run -P sim3d racklift_sim --headless --payload 2` (heavier load), `--no-self-lock` (spur gearbox),
+`--cycles 3`. Every number marked ESTIMATE in `config/robot.json` should be replaced with a measured one.
+
+## Window controls
+Left-drag orbit, right-drag pan, wheel zoom. Buttons or keys: **A** auto cycle, **1-4** shelf on this bay, **B** other
+bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear fault, **G** ghost racks, **+/-** speed,
+**Space** pause. `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
+
+## Model limits (read before trusting a number)
+* Masses are CAD volume x density (`cad/export_rig.py`); weigh the real parts.
+* Motor torques, encoder counts, drag and the deadbolt tolerance are datasheet-style estimates (`config/robot.json`).
+* The drive is a steady-state DC motor line plus Jolt dynamics; motor heating and battery sag are not modelled.
+* Parts do not collide in the physics: collisions are checked exactly in CAD by the builders (`pixi run build-all`).
+* Light models are for display only (`pixi run light-models`).

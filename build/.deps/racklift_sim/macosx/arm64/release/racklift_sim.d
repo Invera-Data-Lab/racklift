@@ -1,0 +1,48 @@
+{
+    files = {
+        "../build/.objs/racklift_sim/macosx/arm64/release/src/main.cpp.o",
+        "../build/.objs/racklift_sim/macosx/arm64/release/src/sim/physics.cpp.o",
+        "../build/.objs/racklift_sim/macosx/arm64/release/src/sim/renderer.cpp.o",
+        "../build/.objs/racklift_sim/macosx/arm64/release/src/sim/report.cpp.o",
+        "../build/.objs/racklift_sim/macosx/arm64/release/src/sim/rig.cpp.o",
+        "../build/.objs/racklift_sim/macosx/arm64/release/src/sim/sim_hal.cpp.o",
+        "../build/macosx/arm64/release/libracklift_control.a"
+    },
+    values = {
+        "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++",
+        {
+            "-target",
+            "arm64-apple-macos26.3",
+            "-isysroot",
+            "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+            "-lz",
+            "-L/Users/kenura/.xmake/packages/r/raylib/5.5/d7b400902f2b425cafe86ca2bb148341/lib",
+            "-L/Users/kenura/.xmake/packages/j/joltphysics/v5.7.0/7cd4e7fc2c4e4c018fe9ebcc32ac293d/lib",
+            "-L../build/macosx/arm64/release",
+            "-Wl,-x",
+            "-Wl,-dead_strip",
+            "-lraylib",
+            "-lJolt",
+            "-lracklift_control",
+            "-framework",
+            "Cocoa",
+            "-framework",
+            "CoreVideo",
+            "-framework",
+            "CoreGraphics",
+            "-framework",
+            "AppKit",
+            "-framework",
+            "IOKit",
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "Foundation",
+            "-framework",
+            "QuartzCore",
+            "-framework",
+            "OpenGL",
+            "-lpthread"
+        }
+    }
+}

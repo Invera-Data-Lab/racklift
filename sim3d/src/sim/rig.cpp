@@ -1,0 +1,121 @@
+#include "sim/rig.hpp"
+
+#include <cstdio>
+#include <fstream>
+#include <stdexcept>
+
+#include <nlohmann/json.hpp>
+
+namespace rl::sim {
+
+using nlohmann::json;
+
+namespace {
+json read_json(const std::string& path, const char* hint) {
+    std::ifstream f(path);
+    if (!f) throw std::runtime_error("cannot open " + path + " - " + hint);
+    return json::parse(f);
+}
+void hex_rgba(const std::string& hex, double opacity, unsigned char out[4]) {
+    unsigned r = 154, g = 165, b = 180;
+    if (hex.size() == 7) std::sscanf(hex.c_str() + 1, "%02x%02x%02x", &r, &g, &b);
+    out[0] = r; out[1] = g; out[2] = b; out[3] = static_cast<unsigned char>(opacity * 255.0 + 0.5);
+}
+}  // namespace
+
+Rig load_rig(const std::string& path) {
+    json j = read_json(path, "run: pixi run build-forklift && pixi run build-crossing && pixi run light-models && pixi run rig");
+    const json& c = j.at("constants");
+    Rig r;
+    r.bay_pitch = c.at("bay_pitch");
+    r.bays = c.at("bays");
+    r.rail_z_lower = c.at("rail_z_lower");
+    r.rail_z_upper = c.at("rail_z_upper");
+    r.shelves_z = c.at("shelves_z").get<std::vector<double>>();
+    r.climb_max = c.at("climb_max");
+    r.fork_reach = c.at("fork_reach");
+    r.pick_lift = c.at("pick_lift");
+    r.climb_pinion_r = c.at("climb_pinion_r");
+    r.swivel_ratio = c.at("swivel_gear_ratio");
+    r.fork_mid_ratio = c.at("fork_mid_ratio");
+    r.fork_pinion_r = c.at("fork_pinion_r");
+    r.lower_leg_mirrored = c.at("lower_leg_mirrored");
+    auto m = c.at("pod_to_hub");
+    for (int i = 0; i < 4; ++i)
+        for (int k = 0; k < 4; ++k) r.pod_to_hub[i * 4 + k] = m.at(i).at(k).get<float>();
+    for (int i = 0; i < 3; ++i) {
+        r.servo_pivot[i] = c.at("servo_pivot_mm").at(i);
+        r.climb_pivot[i] = c.at("climb_pivot_mm").at(i);
+    }
+    r.robot_kg = j.at("mass").at("robot_total_kg");
+    r.leg_kg = j.at("mass").at("leg_kg");
+    r.fork_moving_kg = j.at("mass").at("fork_moving_kg");
+    for (const json& p : j.at("parts")) {
+        Part part;
+        part.key = p.at("key");
+        part.group = p.at("group");
+        part.mesh = p.at("mesh");
+        part.mass_kg = p.at("mass_kg");
+        hex_rgba(p.value("color", "#9aa5b4"), p.value("opacity", 1.0), part.rgba);
+        if (p.contains("pivot_mm")) { part.pivot_x = p["pivot_mm"][0]; part.pivot_y = p["pivot_mm"][1]; }
+        r.parts.push_back(part);
+    }
+    return r;
+}
+
+RobotParams load_params(const std::string& path) {
+    json j = read_json(path, "the sim's parameter file (sim3d/config/robot.json)");
+    RobotParams p;
+    const json& d = j.at("drive_motor");
+    p.drive_count = d.value("count", p.drive_count);
+    p.drive_rpm = d.value("no_load_rpm", p.drive_rpm);
+    p.drive_rated_nm = d.value("rated_torque_nm", p.drive_rated_nm);
+    p.drive_stall_nm = d.value("stall_torque_nm", p.drive_stall_nm);
+    p.rack_eff = d.value("rack_efficiency", p.rack_eff);
+    p.self_locking = d.value("self_locking", p.self_locking);
+    p.rolling_drag_n = d.value("rolling_drag_n", p.rolling_drag_n);
+    const json& s = j.at("swivel_servo");
+    p.servo_nm = s.value("torque_nm", p.servo_nm);
+    p.servo_s_per_60 = s.value("s_per_60deg", p.servo_s_per_60);
+    p.swivel_ratio = s.value("gear_ratio", p.swivel_ratio);
+    p.pod_drag_nm = s.value("pod_drag_nm", p.pod_drag_nm);
+    const json& f = j.at("fork_stepper");
+    p.stepper_nm = f.value("holding_torque_nm", p.stepper_nm);
+    p.stepper_usable = f.value("usable_torque_fraction", p.stepper_usable);
+    p.lead_mm = f.value("lead_mm", p.lead_mm);
+    p.screw_eff = f.value("screw_efficiency", p.screw_eff);
+    p.steps_per_rev = f.value("steps_per_rev", p.steps_per_rev);
+    p.microsteps = f.value("microsteps", p.microsteps);
+    p.stage_ratio = f.value("stage_ratio", p.stage_ratio);
+    p.fork_speed = f.value("max_speed_mm_s", p.fork_speed);
+    p.fork_drag_n = f.value("drag_n", p.fork_drag_n);
+    p.fork_accel = f.value("accel_mm_s2", p.fork_accel);
+    p.payload_kg = j.value("payload_kg", p.payload_kg);
+    p.deadbolt_tol_mm = j.value("deadbolt_tolerance_mm", p.deadbolt_tol_mm);
+    p.hall_window_mm = j.value("hall_window_mm", p.hall_window_mm);
+    p.wheel_span_mm = j.value("leg_wheel_span_mm", p.wheel_span_mm);
+    p.physics_hz = j.value("physics_hz", p.physics_hz);
+    return p;
+}
+
+control::Config make_control_config(const Rig& rig, const RobotParams& p) {
+    control::Config c;
+    c.rack.bay_pitch = rig.bay_pitch;
+    c.rack.bays = rig.bays;
+    for (size_t i = 0; i < c.rack.shelves_z.size() && i < rig.shelves_z.size(); ++i) c.rack.shelves_z[i] = rig.shelves_z[i];
+    c.rack.climb_max = rig.climb_max;
+    c.rack.fork_reach = rig.fork_reach;
+    c.rack.pick_lift = rig.pick_lift;
+    c.drive.pinion_r = rig.climb_pinion_r;
+    c.drive.max_speed = std::min(c.drive.max_speed, 0.85 * p.drive_rpm / 60.0 * 2.0 * M_PI * rig.climb_pinion_r);
+    c.swivel.servo_s_per_60deg = p.servo_s_per_60;
+    c.swivel.gear_ratio = p.swivel_ratio;
+    c.fork.steps_per_rev = p.steps_per_rev * p.microsteps;
+    c.fork.lead_mm = p.lead_mm;
+    c.fork.stage_ratio = p.stage_ratio;
+    c.fork.max_speed = p.fork_speed;
+    c.load_present_g = std::max(20.0, 0.3 * p.payload_kg * 1000.0);
+    return c;
+}
+
+}  // namespace rl::sim

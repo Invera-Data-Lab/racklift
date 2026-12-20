@@ -1,0 +1,7 @@
+{
+    packages = {
+        "/Users/kenura/.xmake/packages/o/opengl/latest/a5b4e345986a4740863d88955955c4b5",
+        "/Users/kenura/.xmake/packages/r/raylib/5.5/d7b400902f2b425cafe86ca2bb148341",
+        "/Users/kenura/.xmake/packages/j/joltphysics/v5.7.0/7cd4e7fc2c4e4c018fe9ebcc32ac293d"
+    }
+}

@@ -1,0 +1,48 @@
+{
+  "_about": "Physical parameters of the RackLift5 drives for the sim (sim3d). Values marked ESTIMATE are from typical datasheets: replace them with measured values. Masses come from sim/build/rig/robot_rig.json (cad/export_rig.py).",
+
+  "drive_motor": {
+    "part": "370-size 12 V 100 rpm worm-gear motor (4632-370 / YRK370SH-15250 / DV12.0-4622), one per leg",
+    "count": 2,
+    "no_load_rpm": 100,
+    "rated_torque_nm": 0.25,
+    "stall_torque_nm": 0.80,
+    "_torque": "ESTIMATE: 2.5 / 8 kg.cm. Measure stall torque with a lever + scale at 12 V.",
+    "rack_efficiency": 0.85,
+    "self_locking": true,
+    "_self_locking": "worm gearbox: the load cannot back-drive it, so the robot holds its height with the motor off",
+    "rolling_drag_n": 3.0
+  },
+
+  "swivel_servo": {
+    "part": "TD-8125MG via 20T:40T",
+    "torque_nm": 2.45,
+    "s_per_60deg": 0.16,
+    "gear_ratio": 2.0,
+    "pod_drag_nm": 0.15,
+    "_drag": "ESTIMATE: dual 608ZZ + crossing 608ZZ duplex + deadbolt spring, at the pod"
+  },
+
+  "fork_stepper": {
+    "part": "17HS4401 NEMA 17 on the CNC4759-A T8 lead screw, 1:2 rack-pinion to the tines",
+    "holding_torque_nm": 0.40,
+    "usable_torque_fraction": 0.5,
+    "lead_mm": 8.0,
+    "screw_efficiency": 0.35,
+    "steps_per_rev": 200,
+    "microsteps": 8,
+    "stage_ratio": 2.0,
+    "max_speed_mm_s": 120,
+    "accel_mm_s2": 600,
+    "drag_n": 5.0,
+    "_drag": "ESTIMATE: MGN rails + skids"
+  },
+
+  "payload_kg": 0.5,
+  "deadbolt_tolerance_mm": 1.0,
+  "_deadbolt": "the pod's cam lifts the deadbolt pin only within this distance of the crossing centre",
+  "hall_window_mm": 1.5,
+  "leg_wheel_span_mm": 240.33,
+  "_span": "distance between the H1 and H2 hubs: the fork's moment at full reach becomes a wheel force pair over it",
+  "physics_hz": 500
+}

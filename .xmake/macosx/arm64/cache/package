@@ -1,0 +1,64 @@
+{
+    raylib = {
+        license = "zlib",
+        version = "5.5",
+        frameworks = {
+            "CoreVideo",
+            "CoreGraphics",
+            "AppKit",
+            "IOKit",
+            "CoreFoundation",
+            "Foundation",
+            "QuartzCore",
+            "OpenGL"
+        },
+        links = "raylib",
+        defines = "GL_SILENCE_DEPRECATION",
+        sysincludedirs = "/Users/kenura/.xmake/packages/r/raylib/5.5/d7b400902f2b425cafe86ca2bb148341/include",
+        static = true,
+        __requirestr = "raylib 5.5",
+        libfiles = "/Users/kenura/.xmake/packages/r/raylib/5.5/d7b400902f2b425cafe86ca2bb148341/lib/libraylib.a",
+        envs = {
+            PATH = {
+                "/Users/kenura/.xmake/packages/n/ninja/v1.13.2/e4c07175a7f24d369e946af97b47dc8e/bin",
+                "/Users/kenura/.xmake/packages/c/cmake/4.3.4/1213fa578227478d8e59a3a8b352b454/bin"
+            }
+        },
+        linkdirs = "/Users/kenura/.xmake/packages/r/raylib/5.5/d7b400902f2b425cafe86ca2bb148341/lib",
+        installdir = "/Users/kenura/.xmake/packages/r/raylib/5.5/d7b400902f2b425cafe86ca2bb148341",
+        __enabled = true
+    },
+    joltphysics = {
+        license = "MIT",
+        syslinks = "pthread",
+        version = "v5.7.0",
+        links = "Jolt",
+        defines = {
+            "JPH_OBJECT_LAYER_BITS=16",
+            "JPH_PROFILE_ENABLED",
+            "JPH_DEBUG_RENDERER",
+            "JPH_NO_DEBUG",
+            "JPH_OBJECT_STREAM",
+            "JPH_USE_CPU_COMPUTE"
+        },
+        sysincludedirs = "/Users/kenura/.xmake/packages/j/joltphysics/v5.7.0/7cd4e7fc2c4e4c018fe9ebcc32ac293d/include",
+        libfiles = "/Users/kenura/.xmake/packages/j/joltphysics/v5.7.0/7cd4e7fc2c4e4c018fe9ebcc32ac293d/lib/libJolt.a",
+        __requirestr = "joltphysics",
+        static = true,
+        envs = {
+            PATH = {
+                "/Users/kenura/.xmake/packages/n/ninja/v1.13.2/e4c07175a7f24d369e946af97b47dc8e/bin",
+                "/Users/kenura/.xmake/packages/c/cmake/4.3.4/1213fa578227478d8e59a3a8b352b454/bin"
+            }
+        },
+        linkdirs = "/Users/kenura/.xmake/packages/j/joltphysics/v5.7.0/7cd4e7fc2c4e4c018fe9ebcc32ac293d/lib",
+        installdir = "/Users/kenura/.xmake/packages/j/joltphysics/v5.7.0/7cd4e7fc2c4e4c018fe9ebcc32ac293d",
+        __enabled = true
+    },
+    nlohmann_json = {
+        __enabled = true,
+        __requirestr = "nlohmann_json",
+        version = "3.12.0",
+        sysincludedirs = "/opt/homebrew/Cellar/nlohmann-json/3.12.0/include"
+    }
+}

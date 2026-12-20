@@ -1,0 +1,265 @@
+// racklift_sim - the RackLift5 robot in its rack: real controller + Jolt physics + raylib.
+//
+//   xmake run racklift_sim                        window: watch the controller run the robot, start tasks
+//   xmake run racklift_sim --headless             run the demo cycle, print the feasibility report (exit 1 = FAIL)
+//   options: --payload KG   --cycles N   --no-self-lock   --rig PATH   --config PATH
+//            --screenshot FILE.png --at SECONDS   (window: run to that sim time, save the frame, exit)
+//
+// Window controls: left-drag orbit, right-drag pan, wheel zoom.  A auto cycle (loop) · 1-4 go to shelf on this bay ·
+// B other bay · P pick here · L place here · H home · S stop · C clear fault · G ghost racks · +/- sim speed · Space pause
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include <raylib.h>
+#include <raymath.h>
+#include <rlgl.h>
+
+#include "control/controller.hpp"
+#include "sim/renderer.hpp"
+#include "sim/report.hpp"
+#include "sim/rig.hpp"
+#include "sim/sim_hal.hpp"
+
+using namespace rl;
+
+namespace {
+
+struct Args {
+    bool headless = false, no_self_lock = false;
+    double payload = -1, shot_at = 8.0;
+    std::string shot;
+    int cycles = 1;
+    std::string rig = "sim/build/rig/robot_rig.json", config = "sim3d/config/robot.json", build = "sim/build";
+};
+
+Args parse(int argc, char** argv) {
+    Args a;
+    for (int i = 1; i < argc; ++i) {
+        auto is = [&](const char* s) { return std::strcmp(argv[i], s) == 0; };
+        if (is("--headless")) a.headless = true;
+        else if (is("--no-self-lock")) a.no_self_lock = true;
+        else if (is("--payload") && i + 1 < argc) a.payload = std::atof(argv[++i]);
+        else if (is("--cycles") && i + 1 < argc) a.cycles = std::atoi(argv[++i]);
+        else if (is("--rig") && i + 1 < argc) a.rig = argv[++i];
+        else if (is("--config") && i + 1 < argc) a.config = argv[++i];
+        else if (is("--screenshot") && i + 1 < argc) a.shot = argv[++i];
+        else if (is("--at") && i + 1 < argc) a.shot_at = std::atof(argv[++i]);
+        else { std::printf("unknown option %s (see the header of sim3d/src/main.cpp)\n", argv[i]); std::exit(2); }
+    }
+    return a;
+}
+
+// ------------------------------------------------------------------ headless feasibility run
+int run_headless(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, int cycles) {
+    sim::SimHal hal(rig, p, cfg);
+    control::Controller ctl(hal, cfg);
+    ctl.home();
+    for (int i = 0; i < cycles; ++i) ctl.run_demo_cycle(false);
+    const int expected = 1 + 4 * cycles;
+    const double dt = 1.0 / p.physics_hz;
+    double t = 0;
+    while (t < 120.0 * cycles + 30.0) {
+        hal.tick(dt);
+        ctl.step();
+        t += dt;
+        if (ctl.idle() || ctl.status().mode == "fault") break;
+    }
+    const auto st = ctl.status();
+    std::printf("RackLift5 feasibility run: demo cycle x%d (pick bay 0 shelf 1 -> place bay 1 shelf 2 -> back)\n", cycles);
+    std::printf("  robot %.2f kg (CAD estimate) + payload %.2f kg; drives: 2x %.2f N.m stall, %.0f rpm; self-locking: %s\n\n",
+                rig.robot_kg, p.payload_kg, p.drive_stall_nm, p.drive_rpm, p.self_locking ? "yes" : "no");
+    const sim::Report r = sim::make_report(rig, p, hal, st, t, expected);
+    std::printf("%s", r.text().c_str());
+    return r.level >= 2 ? 1 : 0;
+}
+
+// ------------------------------------------------------------------ window
+struct Orbit {
+    Vector3 target{0.18f, -0.05f, 0.30f};
+    float yaw = -0.95f, pitch = 0.38f, dist = 1.55f;
+    Camera3D cam() const {
+        Camera3D c{};
+        c.target = target;
+        c.position = Vector3Add(target, {dist * std::cos(pitch) * std::cos(yaw), dist * std::cos(pitch) * std::sin(yaw), dist * std::sin(pitch)});
+        c.up = {0, 0, 1};
+        c.fovy = 40;
+        c.projection = CAMERA_PERSPECTIVE;
+        return c;
+    }
+    void update(bool mouse_free) {
+        if (!mouse_free) return;
+        Vector2 d = GetMouseDelta();
+        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) { yaw -= d.x * 0.006f; pitch = Clamp(pitch + d.y * 0.006f, -1.4f, 1.4f); }
+        if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+            Vector3 right{-std::sin(yaw), std::cos(yaw), 0};
+            target = Vector3Add(target, Vector3Scale(right, d.x * 0.0012f * dist));
+            target.z += d.y * 0.0012f * dist;
+        }
+        dist = Clamp(dist * (1.0f - GetMouseWheelMove() * 0.08f), 0.15f, 6.0f);
+    }
+};
+
+bool button(Rectangle r, const char* label, bool active = false) {
+    const bool hover = CheckCollisionPointRec(GetMousePosition(), r);
+    DrawRectangleRec(r, active ? Color{37, 99, 235, 255} : hover ? Color{51, 65, 85, 255} : Color{30, 41, 59, 255});
+    DrawRectangleLinesEx(r, 1, Color{71, 85, 105, 255});
+    DrawText(label, int(r.x + 8), int(r.y + (r.height - 14) / 2), 14, RAYWHITE);
+    return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+
+// the rack seen from the front: bays across, shelves up; robot, load and crossing locks
+void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal) {
+    DrawRectangleRec(area, Color{15, 23, 42, 230});
+    DrawRectangleLinesEx(area, 1, Color{51, 65, 85, 255});
+    DrawText("RACK (front view)", int(area.x + 8), int(area.y + 6), 12, Color{148, 163, 184, 255});
+    const float x0 = area.x + 40, x1 = area.x + area.width - 40, z0 = area.y + area.height - 22, z1 = area.y + 34;
+    const double xr = rig.bay_pitch * (rig.bays - 1), zr = rig.climb_max;
+    auto X = [&](double x) { return float(x0 + (x1 - x0) * x / xr); };
+    auto Z = [&](double z) { return float(z0 - (z0 - z1) * z / zr); };
+    for (int b = 0; b < rig.bays; ++b) {
+        DrawLineEx({X(rig.bay_pitch * b), Z(0)}, {X(rig.bay_pitch * b), Z(zr)}, 3, Color{100, 116, 139, 255});
+        DrawText(TextFormat("bay %d", b), int(X(rig.bay_pitch * b) - 16), int(z0 + 6), 12, Color{148, 163, 184, 255});
+        for (size_t s = 0; s < rig.shelves_z.size(); ++s) {
+            DrawLineEx({X(rig.bay_pitch * b) + 6, Z(rig.shelves_z[s])}, {X(rig.bay_pitch * b) + 34, Z(rig.shelves_z[s])}, 2, Color{71, 85, 105, 255});
+            DrawText(TextFormat("S%d", int(s) + 1), int(X(rig.bay_pitch * b) + 38), int(Z(rig.shelves_z[s]) - 6), 10, Color{100, 116, 139, 255});
+        }
+        const bool locked = hal.crossing_locked(b);
+        DrawCircleV({X(rig.bay_pitch * b), Z(0)}, 7, locked ? Color{220, 38, 38, 255} : Color{34, 197, 94, 255});
+    }
+    DrawLineEx({X(0), Z(0)}, {X(xr), Z(0)}, 3, Color{100, 116, 139, 255});
+    double lx, ly, lz;
+    hal.load_pose(lx, ly, lz);
+    DrawRectangleV({X(lx) + 8, Z(lz + 3.6) - 12}, {22, 10}, Color{234, 179, 8, 255});
+    DrawRectangleV({X(hal.x()) - 7, Z(hal.z()) - 30}, {14, 30}, Color{46, 142, 230, 255});
+    DrawText("deadbolt: red locked / green unlocked", int(area.x + 8), int(area.y + 20), 10, Color{100, 116, 139, 255});
+}
+
+int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, const std::string& build,
+               const std::string& shot, double shot_at) {
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
+    InitWindow(1440, 900, "RackLift5 sim - controller + Jolt physics");
+    SetTargetFPS(60);
+    sim::Renderer renderer(rig, build);
+    sim::SimHal hal(rig, p, cfg);
+    control::Controller ctl(hal, cfg);
+    ctl.home();
+    ctl.run_demo_cycle(true);
+    Orbit orbit;
+    double speed = 1.0, acc = 0;
+    bool paused = false, ghost = true;
+    const double dt = 1.0 / p.physics_hz;
+    const Rectangle panel{12, 12, 430, 636};
+
+    while (!WindowShouldClose()) {
+        const auto st = ctl.status();
+        const int bay = st.bay, other = (bay + 1) % rig.bays;
+        // keys
+        if (IsKeyPressed(KEY_A)) { ctl.stop(); ctl.run_demo_cycle(true); }
+        for (int s = 0; s < 4; ++s) if (IsKeyPressed(KEY_ONE + s)) ctl.go_to(bay, s);
+        if (IsKeyPressed(KEY_B)) ctl.go_to(other, std::max(0, st.shelf));
+        if (IsKeyPressed(KEY_P)) ctl.pick(bay, std::max(0, st.shelf));
+        if (IsKeyPressed(KEY_L)) ctl.place(bay, std::max(0, st.shelf));
+        if (IsKeyPressed(KEY_H)) ctl.home();
+        if (IsKeyPressed(KEY_S)) ctl.stop();
+        if (IsKeyPressed(KEY_C)) ctl.clear_fault();
+        if (IsKeyPressed(KEY_G)) ghost = !ghost;
+        if (IsKeyPressed(KEY_SPACE)) paused = !paused;
+        if (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD)) speed = std::min(8.0, speed * 2);
+        if (IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT)) speed = std::max(0.125, speed / 2);
+
+        // simulate: fixed physics step, the controller ticks with it
+        if (!shot.empty()) acc = std::max(0.0, shot_at - hal.now_s());           // screenshot mode: jump to the time
+        if (!paused) {
+            acc += shot.empty() ? GetFrameTime() * speed : 0.0;
+            for (int n = 0; acc >= dt && n < (shot.empty() ? 4000 : 1000000); ++n) { hal.tick(dt); ctl.step(); acc -= dt; }
+        }
+        orbit.update(!CheckCollisionPointRec(GetMousePosition(), panel));
+        const auto now = ctl.status();                  // after this frame's simulation (the HUD shows the present)
+
+        sim::SceneState sc;
+        sc.x = hal.x(); sc.z = hal.z(); sc.swivel = hal.swivel(); sc.fork = hal.fork(); sc.ghost_rack = ghost;
+        for (int b = 0; b < rig.bays; ++b) { sc.crossing_deg.push_back(hal.crossing_deg(b)); sc.crossing_locked.push_back(hal.crossing_locked(b)); }
+        hal.load_pose(sc.load_x, sc.load_y, sc.load_z);
+
+        BeginDrawing();
+        ClearBackground(Color{16, 21, 31, 255});
+        const Camera3D cam = orbit.cam();
+        BeginMode3D(cam);
+        renderer.draw(sc, cam.position);
+        EndMode3D();
+
+        // HUD
+        DrawRectangleRec(panel, Color{18, 24, 34, 235});
+        DrawRectangleLinesEx(panel, 1, Color{51, 65, 85, 255});
+        int y = 22;
+        auto line = [&](const char* txt, Color c = RAYWHITE, int size = 15) { DrawText(txt, 26, y, size, c); y += size + 6; };
+        line("RackLift5 sim", Color{226, 232, 240, 255}, 22);
+        line("real controller (src/control) + Jolt physics", Color{148, 163, 184, 255}, 12);
+        y += 6;
+        Color mode_c = now.mode == "fault" ? Color{248, 113, 113, 255} : now.mode == "idle" ? Color{148, 163, 184, 255} : Color{74, 222, 128, 255};
+        line(TextFormat("mode: %s   tasks done: %d", now.mode.c_str(), now.tasks_done), mode_c);
+        line(TextFormat("task: %s", now.task.empty() ? "-" : now.task.c_str()));
+        line(TextFormat("step: %s", now.step.empty() ? "-" : now.step.c_str()), Color{56, 189, 248, 255});
+        if (!now.fault.empty()) line(TextFormat("FAULT: %.60s", now.fault.c_str()), Color{248, 113, 113, 255}, 13);
+        y += 6;
+        line(TextFormat("where: bay %d, %s   x %.1f  z %.1f mm", now.bay, now.shelf >= 0 ? TextFormat("shelf %d", now.shelf + 1) : "between shelves", hal.x(), hal.z()));
+        line(TextFormat("legs %.0f deg   fork %.0f mm   %s", hal.swivel(), hal.fork(), hal.carrying() ? "CARRYING LOAD" : "empty"));
+        line(TextFormat("drive duty %+.2f   force %.0f N (motors can give %.0f N)", hal.duty(), hal.drive_force(), hal.drive_available()));
+        line(TextFormat("weight %.0f N   stall %.0f N   rated %.0f N", hal.weight_n(), hal.stall_force_total(), hal.rated_force_total()));
+        line(TextFormat("load cell %.0f g   sim %.0f s at %.2fx%s", hal.load_cell_g(), hal.now_s(), speed, paused ? " PAUSED" : ""));
+        if (!hal.faults().empty()) line(TextFormat("RACK: %.62s", hal.faults().back().c_str()), Color{251, 146, 60, 255}, 12);
+        y += 8;
+        float bx = 26, bw = 128;
+        if (button({bx, float(y), bw, 28}, "Auto cycle")) { ctl.stop(); ctl.run_demo_cycle(true); }
+        if (button({bx + bw + 6, float(y), bw, 28}, "Home")) ctl.home();
+        if (button({bx + 2 * (bw + 6), float(y), bw, 28}, "Stop")) ctl.stop();
+        y += 34;
+        for (int s = 0; s < 4; ++s) if (button({bx + s * 98.f, float(y), 92, 28}, TextFormat("Shelf %d", s + 1), now.shelf == s)) ctl.go_to(bay, s);
+        y += 34;
+        if (button({bx, float(y), bw, 28}, TextFormat("Go to bay %d", (now.bay + 1) % rig.bays))) ctl.go_to(other, std::max(0, now.shelf));
+        if (button({bx + bw + 6, float(y), bw, 28}, "Pick here")) ctl.pick(bay, std::max(0, now.shelf));
+        if (button({bx + 2 * (bw + 6), float(y), bw, 28}, "Place here")) ctl.place(bay, std::max(0, now.shelf));
+        y += 34;
+        if (button({bx, float(y), bw, 28}, paused ? "Resume" : "Pause")) paused = !paused;
+        if (button({bx + bw + 6, float(y), bw, 28}, "Clear fault")) ctl.clear_fault();
+        if (button({bx + 2 * (bw + 6), float(y), bw, 28}, ghost ? "Racks: ghost" : "Racks: solid")) ghost = !ghost;
+        y += 40;
+        line("drag: orbit / pan (right) / wheel: zoom   +/- speed", Color{100, 116, 139, 255}, 12);
+
+        const int W = GetScreenWidth(), H = GetScreenHeight();
+        draw_rack_map({float(W - 330), float(H - 300), 318, 288}, rig, hal);
+        DrawFPS(W - 90, 10);
+        const bool take = !shot.empty() && hal.now_s() >= shot_at - dt;
+        if (take) {                                     // read the frame before the buffer swap (macOS clears it)
+            rlDrawRenderBatchActive();                  // flush the batched 2D HUD first
+            Image img = LoadImageFromScreen();
+            ExportImage(img, shot.c_str());
+            UnloadImage(img);
+        }
+        EndDrawing();
+        if (take) break;
+    }
+    CloseWindow();
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    Args a = parse(argc, argv);
+    try {
+        sim::Rig rig = sim::load_rig(a.rig);
+        sim::RobotParams p = sim::load_params(a.config);
+        if (a.payload >= 0) p.payload_kg = a.payload;
+        if (a.no_self_lock) p.self_locking = false;
+        control::Config cfg = sim::make_control_config(rig, p);
+        if (a.headless) return run_headless(rig, p, cfg, a.cycles);
+        SetTraceLogLevel(LOG_WARNING);
+        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "racklift_sim: %s\n", e.what());
+        return 2;
+    }
+}

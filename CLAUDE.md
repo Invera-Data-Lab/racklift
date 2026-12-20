@@ -26,6 +26,16 @@
 - Light models are for showing and simulating motion only: printing, drawings and collision checks always use the full
   STEP / STL from the builders.
 
+## C++ sim (sim3d/)
+- The controller lives in `sim3d/src/control/` and only talks to `control::Hal`: no raylib, Jolt or other sim code in
+  there, so the firmware can build the same library. Sim-only code goes in `sim3d/src/sim/`.
+- Robot data comes from `sim/build/rig/robot_rig.json` (`pixi run rig`, `cad/export_rig.py`) and the specs from
+  `sim3d/config/robot.json`: never hard-code part lists, colours, masses or rack geometry in the C++.
+- A new moving part: add it to a group in `cad/export_rig.py` (`GROUPS`), give it a colour in `sim/view_robot.py`, and
+  place its group in `sim/renderer.cpp` the same way the robot view does.
+- After a change to the controller, the drive model or the robot's mass: `pixi run sim-test` passes and `pixi run sim-check`
+  does not FAIL. Mention any WARN in the commit message.
+
 ## Every 3D-printed part: ID + batch + colour
 
 These rules apply to every part that is 3D printed (anything named "printed ..." or exported for printing), in every

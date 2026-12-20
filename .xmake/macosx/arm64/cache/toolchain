@@ -1,0 +1,149 @@
+{
+    rust_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = true
+    },
+    clang_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true
+    },
+    zig_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = false
+    },
+    go_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = true
+    },
+    gfortran_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = true
+    },
+    nasm_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = true
+    },
+    tool_target_racklift_control_macosx_arm64_cxx = {
+        toolchain_info = {
+            cachekey = "xcode_arch_arm64_plat_macosx",
+            arch = "arm64",
+            plat = "macosx",
+            name = "xcode"
+        },
+        toolname = "clangxx",
+        program = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++"
+    },
+    nim_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = false
+    },
+    yasm_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = true
+    },
+    tool_target_racklift_control_macosx_arm64_ar = {
+        toolchain_info = {
+            cachekey = "xcode_arch_arm64_plat_macosx",
+            arch = "arm64",
+            plat = "macosx",
+            name = "xcode"
+        },
+        toolname = "ar",
+        program = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar"
+    },
+    xcode_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        xcode_sysroot = "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+        target_minver = "26.3",
+        xcode_sdkver = "26.5",
+        xcode = "/Applications/Xcode.app",
+        bindir = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+        __global = true,
+        __checked = true
+    },
+    cuda_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = true
+    },
+    tool_target_control_tests_macosx_arm64_cxx = {
+        toolchain_info = {
+            cachekey = "xcode_arch_arm64_plat_macosx",
+            arch = "arm64",
+            plat = "macosx",
+            name = "xcode"
+        },
+        toolname = "clangxx",
+        program = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++"
+    },
+    gcc_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true
+    },
+    tool_target_control_tests_macosx_arm64_ld = {
+        toolchain_info = {
+            cachekey = "xcode_arch_arm64_plat_macosx",
+            arch = "arm64",
+            plat = "macosx",
+            name = "xcode"
+        },
+        toolname = "clangxx",
+        program = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++"
+    },
+    tool_target_racklift_sim_macosx_arm64_cxx = {
+        toolchain_info = {
+            cachekey = "xcode_arch_arm64_plat_macosx",
+            arch = "arm64",
+            plat = "macosx",
+            name = "xcode"
+        },
+        toolname = "clangxx",
+        program = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++"
+    },
+    fpc_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = true
+    },
+    dotnet_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = false
+    },
+    envs_arch_arm64_plat_macosx = {
+        plat = "macosx",
+        arch = "arm64",
+        __global = true,
+        __checked = true
+    },
+    tool_target_racklift_sim_macosx_arm64_ld = {
+        toolchain_info = {
+            cachekey = "xcode_arch_arm64_plat_macosx",
+            arch = "arm64",
+            plat = "macosx",
+            name = "xcode"
+        },
+        toolname = "clangxx",
+        program = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++"
+    }
+}

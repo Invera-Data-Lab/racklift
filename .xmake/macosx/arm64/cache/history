@@ -1,0 +1,9 @@
+{
+    cmdlines = {
+        "xmake build -P sim3d",
+        "xmake run -P sim3d control_tests",
+        "xmake f -P sim3d -m release -y",
+        "xmake build -P sim3d",
+        "xmake run -P sim3d racklift_sim --headless"
+    }
+}
