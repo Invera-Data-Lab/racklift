@@ -48,21 +48,22 @@ bool in(const std::string& g, const char* name) { return g == name; }
 
 }  // namespace
 
-Renderer::Renderer(const Rig& rig, const std::string& build_dir) : rig_(rig) {
+Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : rig_(rig), light_(light) {
     shader_ = LoadShaderFromMemory(VS, FS);
     shader_.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(shader_, "matNormal");
     light_loc_ = GetShaderLocation(shader_, "lightDir");
-    const Vector3 light = Vector3Normalize({-0.35f, 0.55f, -0.75f});
-    SetShaderValue(shader_, light_loc_, &light, SHADER_UNIFORM_VEC3);
+    const Vector3 light_dir = Vector3Normalize({-0.35f, 0.55f, -0.75f});
+    SetShaderValue(shader_, light_loc_, &light_dir, SHADER_UNIFORM_VEC3);
     for (const Part& p : rig.parts) {
-        if (models_.count(p.mesh)) continue;
-        const std::string path = build_dir + "/" + p.mesh;
+        const std::string& mesh = mesh_of(p);
+        if (models_.count(mesh)) continue;
+        const std::string path = build_dir + "/" + mesh;
         Model m = LoadModel(path.c_str());
         if (m.meshCount == 0) { std::fprintf(stderr, "renderer: could not load %s\n", path.c_str()); continue; }
         for (int i = 0; i < m.materialCount; ++i) m.materials[i].shader = shader_;
         const BoundingBox bb = GetModelBoundingBox(m);
-        centres_[p.mesh] = Vector3Scale(Vector3Add(bb.min, bb.max), 0.5f);
-        models_[p.mesh] = m;
+        centres_[mesh] = Vector3Scale(Vector3Add(bb.min, bb.max), 0.5f);
+        models_[mesh] = m;
     }
 }
 
@@ -121,7 +122,7 @@ void Renderer::collect(const SceneState& s, std::vector<Draw>& out) const {
 }
 
 void Renderer::draw_part(const Part& p, const Matrix& m, bool ghost) {
-    auto it = models_.find(p.mesh);
+    auto it = models_.find(mesh_of(p));
     if (it == models_.end()) return;
     Model& model = it->second;
     Color c{p.rgba[0], p.rgba[1], p.rgba[2], ghost ? static_cast<unsigned char>(std::min<int>(p.rgba[3], 60)) : p.rgba[3]};
@@ -146,7 +147,7 @@ void Renderer::draw(const SceneState& s, Vector3 camera_m) {
     // see-through parts last, farthest first: blending only looks right when each one is laid over what is behind it
     const Vector3 cam_mm = Vector3Scale(camera_m, 1000.0f);
     auto dist = [&](const Draw& d) {
-        auto c = centres_.find(d.part->mesh);
+        auto c = centres_.find(mesh_of(*d.part));
         const Vector3 local = c == centres_.end() ? Vector3{0, 0, 0} : c->second;
         return Vector3DistanceSqr(Vector3Transform(local, d.m), cam_mm);
     };

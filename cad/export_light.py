@@ -1,14 +1,21 @@
-"""Light (low-poly) models of every viewer mesh, for the raylib sim and the dashboard's Light mode.
+"""GLB copies of every viewer mesh for the raylib sim and the dashboard: 100 % full detail + a faithful light version.
 
     pixi run light-models                 # all viewer mesh folders
-    pixi run python cad/export_light.py --ratio 0.05
+    pixi run python cad/export_light.py --max-error 0.01
 
-Reads the full-detail STLs the builders write to sim/build/<folder>/ and writes, for each part,
-sim/build/light/<folder>/<part>.glb (binary glTF, same millimetre frame as the STL, so it drops into the same
-place in any scene) plus sim/build/light/manifest.json (per part: full / light triangle counts and bounds).
+Reads the full-detail STLs the builders write to sim/build/<folder>/ and writes, for each part (same millimetre frame
+as the STL, so it drops into the same place in any scene):
+  sim/build/full/<folder>/<part>.glb    every triangle of the CAD export (the sim's default)
+  sim/build/light/<folder>/<part>.glb   simplified only as far as the shape survives (dashboard Light mode, sim --light)
+  sim/build/light/manifest.json         per part: full / light triangle counts, volume error, bounds
 
-Each part aims for RATIO of its triangles (at least MIN_TRIS, at most MAX_TRIS) by quadric decimation
-(fast-simplification); detailed parts stop near 25-35 % where more cutting would visibly distort them.
+Light: quadric decimation (fast-simplification) towards RATIO of the triangles, then a check against the full part:
+if the volume changed by more than MAX_ERROR (default 2 %) or the bounds moved by more than MAX_BOUNDS_MM, it keeps
+twice as many triangles and tries again, up to the full mesh. So a light part always looks like the real one; parts
+that cannot lose triangles without breaking (screws, thin covers) simply stay full.
+
+raylib stores mesh indices as 16-bit, so every GLB is split into chunks of at most MAX_VERTS vertices (one glTF
+primitive each). Normals are split on edges sharper than SHARP_DEG: boxes stay crisp, cylinders stay smooth.
 Light models are for showing and simulating motion, never for printing or collision checks: use the full STEP/STL.
 """
 
@@ -24,61 +31,85 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 BUILD = os.path.join(ROOT, "sim", "build")
 LIGHT = os.path.join(BUILD, "light")
+FULL = os.path.join(BUILD, "full")
 # the folders the robot view (sim/view_robot.py) loads; add a folder here when a view starts using it
 FOLDERS = ("meshes_t_slot_option1", "meshes_forklift_robot_full")
-RATIO, MIN_TRIS, MAX_TRIS, PASSES = 0.08, 200, 4000, 4
-SHARP_DEG = 30.0      # edges sharper than this get split normals (hard edge)
+RATIO, MIN_TRIS = 0.15, 200
+MAX_ERROR, MAX_BOUNDS_MM = 0.02, 0.3
+SHARP_DEG = 30.0
+MAX_VERTS = 60000
 
 
-def lighten(mesh: trimesh.Trimesh, ratio: float) -> trimesh.Trimesh:
-    """Quadric decimation in passes: one pass stalls once its error limit is reached (detailed parts stop near
-    a third of their triangles), so repeat until the target is met or a pass gains under 2 %."""
-    target = int(min(MAX_TRIS, max(MIN_TRIS, len(mesh.faces) * ratio)))
-    light = mesh
-    for _ in range(PASSES):
-        if len(light.faces) <= target:
-            break
-        nxt = light.simplify_quadric_decimation(face_count=target)
-        if not len(nxt.faces) or len(nxt.faces) >= 0.98 * len(light.faces):
-            break
-        light = nxt
-    return light
+def volume(m: trimesh.Trimesh) -> float:
+    return abs(m.volume) if m.is_volume else m.convex_hull.volume
+
+
+def faithful(light: trimesh.Trimesh, full: trimesh.Trimesh, max_error: float) -> bool:
+    if len(light.faces) == 0:
+        return False
+    vol_ok = abs(volume(light) - volume(full)) <= max_error * max(volume(full), 1e-9)
+    bounds_ok = np.abs(light.bounds - full.bounds).max() <= MAX_BOUNDS_MM
+    return bool(vol_ok and bounds_ok)
+
+
+def lighten(full: trimesh.Trimesh, ratio: float, max_error: float) -> trimesh.Trimesh:
+    n = len(full.faces)
+    target = max(MIN_TRIS, int(n * ratio))
+    while target < n:
+        light = full.simplify_quadric_decimation(face_count=target)
+        if faithful(light, full, max_error):
+            return light
+        target *= 2
+    return full
+
+
+def chunks(mesh: trimesh.Trimesh) -> trimesh.Scene:
+    """hard-edge normals, then split into pieces raylib can index with 16 bits"""
+    shaded = trimesh.graph.smooth_shade(mesh, angle=np.radians(SHARP_DEG))
+    scene = trimesh.Scene()
+    if len(shaded.vertices) <= MAX_VERTS:
+        scene.add_geometry(shaded)
+        return scene
+    per = MAX_VERTS // 3                                  # worst case: 3 unique vertices per face
+    for i in range(0, len(shaded.faces), per):
+        scene.add_geometry(shaded.submesh([np.arange(i, min(i + per, len(shaded.faces)))], append=True))
+    return scene
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--ratio", type=float, default=RATIO, help=f"fraction of triangles kept (default {RATIO})")
+    ap.add_argument("--ratio", type=float, default=RATIO, help=f"first try at the fraction of triangles kept (default {RATIO})")
+    ap.add_argument("--max-error", type=float, default=MAX_ERROR, help=f"allowed volume change of a light part (default {MAX_ERROR})")
     a = ap.parse_args()
-    manifest, total_full, total_light = {}, 0, 0
+    manifest, total_full, total_light, kept_full = {}, 0, 0, 0
     for folder in FOLDERS:
         src = os.path.join(BUILD, folder)
         if not os.path.isdir(src):
             print(f"skip {folder}: run its builder first (see pixi task list)", file=sys.stderr)
             continue
-        dst = os.path.join(LIGHT, folder)
-        os.makedirs(dst, exist_ok=True)
+        for out in (LIGHT, FULL):
+            os.makedirs(os.path.join(out, folder), exist_ok=True)
         for fn in sorted(os.listdir(src)):
             if not fn.lower().endswith(".stl"):
                 continue
-            mesh = trimesh.load(os.path.join(src, fn), force="mesh")
-            light = lighten(mesh, a.ratio)
             name = fn[:-4]
-            # split vertices on edges sharper than SHARP_DEG: boxes stay crisp, cylinders stay smooth (normals in the GLB)
-            shaded = trimesh.graph.smooth_shade(light, angle=np.radians(SHARP_DEG))
-            if len(shaded.vertices) > 65535:     # raylib stores mesh indices as 16-bit
-                print(f"WARNING {folder}/{name}: {len(shaded.vertices)} vertices > 65535, raylib will draw it wrong: "
-                      "lower RATIO / MAX_TRIS or split the part", file=sys.stderr)
-            shaded.export(os.path.join(dst, name + ".glb"))
+            full = trimesh.load(os.path.join(src, fn), force="mesh")
+            light = lighten(full, a.ratio, a.max_error)
+            chunks(full).export(os.path.join(FULL, folder, name + ".glb"))
+            chunks(light).export(os.path.join(LIGHT, folder, name + ".glb"))
             manifest[f"{folder}/{name}"] = {
-                "full_tris": int(len(mesh.faces)), "light_tris": int(len(light.faces)),
-                "bounds_mm": np.round(mesh.bounds, 2).tolist(),
+                "full_tris": int(len(full.faces)), "light_tris": int(len(light.faces)),
+                "volume_error": round(abs(volume(light) - volume(full)) / max(volume(full), 1e-9), 4),
+                "bounds_mm": np.round(full.bounds, 2).tolist(),
             }
-            total_full += len(mesh.faces)
+            total_full += len(full.faces)
             total_light += len(light.faces)
+            kept_full += light is full
     with open(os.path.join(LIGHT, "manifest.json"), "w") as f:
-        json.dump({"ratio": a.ratio, "min_tris": MIN_TRIS, "max_tris": MAX_TRIS, "parts": manifest}, f, indent=1)
+        json.dump({"ratio": a.ratio, "max_error": a.max_error, "parts": manifest}, f, indent=1)
     pct = 100.0 * total_light / max(total_full, 1)
-    print(f"{len(manifest)} parts: {total_full:,} -> {total_light:,} triangles ({pct:.1f} %) -> {LIGHT}")
+    print(f"{len(manifest)} parts: full {total_full:,} triangles -> {FULL}")
+    print(f"light {total_light:,} triangles ({pct:.1f} %), {kept_full} parts kept whole (would break) -> {LIGHT}")
 
 
 if __name__ == "__main__":

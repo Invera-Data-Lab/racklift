@@ -40,7 +40,7 @@ check-pod = { cmd = "python cad/check_t_slot_option1_collisions.py", description
 drawings = { cmd = "python cad/export_drawings.py", description = "ISO A3 2D drawings (.svg + .dxf) -> docs/drawings/" }
 machining-drawings = { cmd = "python cad/export_machining_drawings.py", description = "Lathe / shop-cut part drawings -> docs/drawings/" }
 check-tools = { cmd = "python -c \"import build123d, trimesh, manifold3d; print('build123d', build123d.__version__)\"", description = "Smoke test of the toolchain" }
-light-models = { cmd = "python cad/export_light.py", inputs = ["sim/build/meshes_t_slot_option1/*.stl", "sim/build/meshes_forklift_robot_full/*.stl", "cad/export_light.py"], outputs = ["sim/build/light/manifest.json"], description = "Low-poly GLB of every viewer mesh -> sim/build/light/ (raylib sim + dashboard Light mode)" }
+light-models = { cmd = "python cad/export_light.py", inputs = ["sim/build/meshes_t_slot_option1/*.stl", "sim/build/meshes_forklift_robot_full/*.stl", "cad/export_light.py"], outputs = ["sim/build/light/manifest.json"], description = "GLB of every viewer mesh: full detail (sim/build/full, the sim) + faithful light (sim/build/light, dashboard Light mode)" }
 rig = { cmd = "python cad/export_rig.py", depends-on = ["light-models"], inputs = ["sim/build/light/manifest.json", "cad/export_rig.py", "sim/view_robot.py"], outputs = ["sim/build/rig/robot_rig.json"], description = "Robot rig JSON (parts, groups, colours, mass estimates, rack geometry) -> sim/build/rig/ for the raylib sim" }
 
 # C++ sim (sim3d/): raylib + Jolt Physics running the real controller. First build fetches raylib / Jolt / nlohmann_json.

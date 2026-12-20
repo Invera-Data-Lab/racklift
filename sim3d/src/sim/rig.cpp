@@ -55,6 +55,7 @@ Rig load_rig(const std::string& path) {
         part.key = p.at("key");
         part.group = p.at("group");
         part.mesh = p.at("mesh");
+        part.mesh_light = p.value("mesh_light", part.mesh);
         part.mass_kg = p.at("mass_kg");
         hex_rgba(p.value("color", "#9aa5b4"), p.value("opacity", 1.0), part.rgba);
         if (p.contains("pivot_mm")) { part.pivot_x = p["pivot_mm"][0]; part.pivot_y = p["pivot_mm"][1]; }

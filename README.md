@@ -76,7 +76,7 @@ pixi run build-forklift      # full robot + forklift (the current design), colli
 pixi run build-all           # every assembly in dependency order (pod -> crossing -> legs -> body -> full -> forklift)
 pixi run check-pod           # exact pairwise pod collision check at 0 / 45 / 90 deg
 pixi run drawings            # ISO A3 2D drawings -> docs/drawings/
-pixi run light-models        # low-poly GLB of every viewer mesh -> sim/build/light/ (sim + dashboard Light mode)
+pixi run light-models        # GLB of every viewer mesh: full detail (sim) + faithful light version (dashboard Light mode)
 pixi run sim-check           # C++ sim: run the demo cycle with the real controller + physics, print the feasibility report
 pixi run sim                 # C++ sim window (raylib): watch / drive the robot in its rack - see sim3d/README.md
 ```

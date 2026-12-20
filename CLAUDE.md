@@ -20,9 +20,11 @@
 - Every reusable component starts with a header comment: what it is, how to use it, what it expects.
 
 ## Light models
-- `pixi run light-models` (`cad/export_light.py`) writes a low-poly GLB of every viewer mesh to `sim/build/light/<folder>/`,
-  same millimetre frame as the STL. The raylib sim and the dashboard's Light mode use them. Re-run it after a builder
+- `pixi run light-models` (`cad/export_light.py`) writes two GLBs of every viewer mesh, same millimetre frame as the STL:
+  `sim/build/full/` (100 % of the CAD triangles: the sim's default) and `sim/build/light/` (simplified only while each
+  part keeps its volume within 2 %: the dashboard's Light mode and `racklift_sim --light`). Re-run it after a builder
   re-exports meshes. A new mesh folder used by a view goes in `FOLDERS` there.
+- Never show a simplified part that changed shape: keep the volume / bounds check in `export_light.py`.
 - Light models are for showing and simulating motion only: printing, drawings and collision checks always use the full
   STEP / STL from the builders.
 

@@ -5,7 +5,8 @@
 Writes sim/build/rig/robot_rig.json:
   constants  rack geometry (bay pitch, rail heights, shelf heights, rack module, pinion radius, fork reach) and the
              fixed frames the viewers use (pod frame -> hub frame matrix, servo / climb pivots)
-  parts      every viewer mesh: key, light GLB path, moving group, colour / opacity, estimated mass
+  parts      every viewer mesh: key, full-detail GLB ("mesh") and light GLB ("mesh_light") paths, moving group,
+             colour / opacity, estimated mass
   mass       totals: one leg, the robot without legs, the whole robot (2 legs), the forklift's moving stages
 
 Groups (what moves together; the sim and the robot view place each group the same way):
@@ -117,14 +118,16 @@ def main():
     for group, items in GROUPS.items():
         for folder, key in items:
             stl = os.path.join(BUILD, folder, key + ".stl")
-            glb = os.path.join(BUILD, "light", folder, key + ".glb")
-            if not os.path.isfile(stl) or not os.path.isfile(glb):
+            glb = os.path.join(BUILD, "full", folder, key + ".glb")
+            glb_light = os.path.join(BUILD, "light", folder, key + ".glb")
+            if not all(os.path.isfile(f) for f in (stl, glb, glb_light)):
                 missing.append(f"{folder}/{key}")
                 continue
             mat = material_of(key)
             mass = MASS_OVERRIDES_KG.get(key, volume_cm3(stl) * DENSITY[mat] / 1000.0)
             hexc, opacity = colours.get(key, ("#9aa5b4", 1.0))
-            p = {"key": key, "group": group, "mesh": f"light/{folder}/{key}.glb", "color": hexc, "opacity": opacity,
+            p = {"key": key, "group": group, "mesh": f"full/{folder}/{key}.glb", "mesh_light": f"light/{folder}/{key}.glb",
+                 "color": hexc, "opacity": opacity,
                  "material": mat if key not in MASS_OVERRIDES_KG else "bought", "mass_kg": round(mass, 4)}
             if key in PINION_CENTRES:
                 p["pivot_mm"] = PINION_CENTRES[key]

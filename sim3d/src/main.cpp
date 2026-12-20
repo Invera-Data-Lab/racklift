@@ -2,7 +2,7 @@
 //
 //   xmake run racklift_sim                        window: watch the controller run the robot, start tasks
 //   xmake run racklift_sim --headless             run the demo cycle, print the feasibility report (exit 1 = FAIL)
-//   options: --payload KG   --cycles N   --no-self-lock   --mirror-mouse   --rig PATH   --config PATH
+//   options: --payload KG   --cycles N   --no-self-lock   --mirror-mouse   --light (light models)   --rig PATH   --config PATH
 //            --screenshot FILE.png --at SECONDS   (window: run to that sim time, save the frame, exit)
 //
 // Window controls (like the dashboard): left-drag orbit, right-drag or Shift+left-drag pan, wheel zoom, M mirror orbit.  A auto cycle (loop) · 1-4 go to shelf on this bay ·
@@ -27,7 +27,7 @@ using namespace rl;
 namespace {
 
 struct Args {
-    bool headless = false, no_self_lock = false, mirror_mouse = false;
+    bool headless = false, no_self_lock = false, mirror_mouse = false, light = false;
     double payload = -1, shot_at = 8.0;
     std::string shot;
     int cycles = 1;
@@ -41,6 +41,7 @@ Args parse(int argc, char** argv) {
         if (is("--headless")) a.headless = true;
         else if (is("--no-self-lock")) a.no_self_lock = true;
         else if (is("--mirror-mouse")) a.mirror_mouse = true;
+        else if (is("--light")) a.light = true;
         else if (is("--payload") && i + 1 < argc) a.payload = std::atof(argv[++i]);
         else if (is("--cycles") && i + 1 < argc) a.cycles = std::atoi(argv[++i]);
         else if (is("--rig") && i + 1 < argc) a.rig = argv[++i];
@@ -146,11 +147,11 @@ void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal) 
 }
 
 int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, const std::string& build,
-               const std::string& shot, double shot_at, bool mirror_mouse) {
+               const std::string& shot, double shot_at, bool mirror_mouse, bool light) {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(1440, 900, "RackLift5 sim - controller + Jolt physics");
     SetTargetFPS(60);
-    sim::Renderer renderer(rig, build);
+    sim::Renderer renderer(rig, build, light);
     sim::SimHal hal(rig, p, cfg);
     control::Controller ctl(hal, cfg);
     ctl.home();
@@ -271,7 +272,7 @@ int main(int argc, char** argv) {
         control::Config cfg = sim::make_control_config(rig, p);
         if (a.headless) return run_headless(rig, p, cfg, a.cycles);
         SetTraceLogLevel(LOG_WARNING);
-        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse);
+        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "racklift_sim: %s\n", e.what());
         return 2;

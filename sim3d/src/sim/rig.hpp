@@ -14,7 +14,7 @@
 namespace rl::sim {
 
 struct Part {
-    std::string key, group, mesh;
+    std::string key, group, mesh, mesh_light;   // full-detail GLB (default) / light GLB (--light)
     unsigned char rgba[4]{154, 165, 180, 255};
     double mass_kg = 0;
     double pivot_x = 0, pivot_y = 0;   // fork pinions: own rotation centre (robot frame, mm)

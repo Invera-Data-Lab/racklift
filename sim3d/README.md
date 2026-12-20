@@ -17,7 +17,7 @@ which need the builders' meshes (`pixi run build-crossing`, `pixi run build-fork
 ## How it fits together
 
 ```
-cad/export_light.py ─► sim/build/light/*.glb ─┐
+cad/export_light.py ─► sim/build/full|light/*.glb ─┐
 cad/export_rig.py   ─► sim/build/rig/robot_rig.json (parts, groups, colours, masses, rack geometry)
 sim3d/config/robot.json (motor / servo / stepper specs, payload)            │
                                                                             ▼
@@ -62,4 +62,5 @@ bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear faul
 * Motor torques, encoder counts, drag and the deadbolt tolerance are datasheet-style estimates (`config/robot.json`).
 * The drive is a steady-state DC motor line plus Jolt dynamics; motor heating and battery sag are not modelled.
 * Parts do not collide in the physics: collisions are checked exactly in CAD by the builders (`pixi run build-all`).
-* Light models are for display only (`pixi run light-models`).
+* The window draws the full-detail GLBs (100 % of the CAD triangles); `--light` draws the light set (each part within
+  2 % of its real volume) for slow machines. Both come from `pixi run light-models`.

@@ -30,7 +30,8 @@ struct SceneState {
 
 class Renderer {
 public:
-    explicit Renderer(const Rig& rig, const std::string& build_dir);   // needs an open raylib window
+    // needs an open raylib window; light = draw the light GLBs instead of the full-detail ones
+    Renderer(const Rig& rig, const std::string& build_dir, bool light = false);
     ~Renderer();
     void draw(const SceneState& s, Vector3 camera_m);   // camera position (metres): see-through parts are sorted by it
     int part_count() const { return static_cast<int>(rig_.parts.size()); }
@@ -41,6 +42,8 @@ private:
     void draw_part(const Part& p, const Matrix& m, bool ghost);
 
     const Rig& rig_;
+    bool light_ = false;
+    const std::string& mesh_of(const Part& p) const { return light_ ? p.mesh_light : p.mesh; }
     std::unordered_map<std::string, Model> models_;
     std::unordered_map<std::string, Vector3> centres_;   // mesh bounding-box centre, mm (part frame)
     Shader shader_{};
