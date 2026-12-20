@@ -51,7 +51,9 @@ Try it: `xmake run -P sim3d racklift_sim --headless --payload 2` (heavier load),
 `--cycles 3`. Every number marked ESTIMATE in `config/robot.json` should be replaced with a measured one.
 
 ## Window controls
-Left-drag orbit, right-drag pan, wheel zoom. Buttons or keys: **A** auto cycle, **1-4** shelf on this bay, **B** other
+Same as the dashboard's 3D views: left-drag orbit (the scene follows the mouse), right-drag or **Shift + left-drag** pan
+(trackpad), wheel / two fingers zoom. **M** (or the *Mouse* button, or `--mirror-mouse`) mirrors the orbit direction.
+Buttons or keys: **A** auto cycle, **1-4** shelf on this bay, **B** other
 bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear fault, **G** ghost racks, **+/-** speed,
 **Space** pause. `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
 

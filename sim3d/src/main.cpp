@@ -2,10 +2,10 @@
 //
 //   xmake run racklift_sim                        window: watch the controller run the robot, start tasks
 //   xmake run racklift_sim --headless             run the demo cycle, print the feasibility report (exit 1 = FAIL)
-//   options: --payload KG   --cycles N   --no-self-lock   --rig PATH   --config PATH
+//   options: --payload KG   --cycles N   --no-self-lock   --mirror-mouse   --rig PATH   --config PATH
 //            --screenshot FILE.png --at SECONDS   (window: run to that sim time, save the frame, exit)
 //
-// Window controls: left-drag orbit, right-drag pan, wheel zoom.  A auto cycle (loop) · 1-4 go to shelf on this bay ·
+// Window controls (like the dashboard): left-drag orbit, right-drag or Shift+left-drag pan, wheel zoom, M mirror orbit.  A auto cycle (loop) · 1-4 go to shelf on this bay ·
 // B other bay · P pick here · L place here · H home · S stop · C clear fault · G ghost racks · +/- sim speed · Space pause
 #include <cmath>
 #include <cstdio>
@@ -27,7 +27,7 @@ using namespace rl;
 namespace {
 
 struct Args {
-    bool headless = false, no_self_lock = false;
+    bool headless = false, no_self_lock = false, mirror_mouse = false;
     double payload = -1, shot_at = 8.0;
     std::string shot;
     int cycles = 1;
@@ -40,6 +40,7 @@ Args parse(int argc, char** argv) {
         auto is = [&](const char* s) { return std::strcmp(argv[i], s) == 0; };
         if (is("--headless")) a.headless = true;
         else if (is("--no-self-lock")) a.no_self_lock = true;
+        else if (is("--mirror-mouse")) a.mirror_mouse = true;
         else if (is("--payload") && i + 1 < argc) a.payload = std::atof(argv[++i]);
         else if (is("--cycles") && i + 1 < argc) a.cycles = std::atoi(argv[++i]);
         else if (is("--rig") && i + 1 < argc) a.rig = argv[++i];
@@ -88,14 +89,22 @@ struct Orbit {
         c.projection = CAMERA_PERSPECTIVE;
         return c;
     }
+    bool mirror = false;   // flip the orbit drag direction (key M / HUD button / --mirror-mouse)
+    // Same feel as the dashboard (THREE.js OrbitControls): left-drag orbits and the scene follows the mouse;
+    // right-drag, or Shift / Ctrl + left-drag (trackpad), pans the scene with the mouse; wheel / two fingers zoom.
     void update(bool mouse_free) {
         if (!mouse_free) return;
         Vector2 d = GetMouseDelta();
-        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) { yaw -= d.x * 0.006f; pitch = Clamp(pitch + d.y * 0.006f, -1.4f, 1.4f); }
-        if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
-            Vector3 right{-std::sin(yaw), std::cos(yaw), 0};
-            target = Vector3Add(target, Vector3Scale(right, d.x * 0.0012f * dist));
+        const bool mod = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) || IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
+        const bool pan = IsMouseButtonDown(MOUSE_BUTTON_RIGHT) || (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && mod);
+        if (pan) {
+            Vector3 right{-std::sin(yaw), std::cos(yaw), 0};                     // camera's right on screen
+            target = Vector3Subtract(target, Vector3Scale(right, d.x * 0.0012f * dist));
             target.z += d.y * 0.0012f * dist;
+        } else if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+            const float k = mirror ? -0.006f : 0.006f;
+            yaw -= d.x * k;
+            pitch = Clamp(pitch + d.y * k, -1.4f, 1.4f);
         }
         dist = Clamp(dist * (1.0f - GetMouseWheelMove() * 0.08f), 0.15f, 6.0f);
     }
@@ -137,7 +146,7 @@ void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal) 
 }
 
 int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, const std::string& build,
-               const std::string& shot, double shot_at) {
+               const std::string& shot, double shot_at, bool mirror_mouse) {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(1440, 900, "RackLift5 sim - controller + Jolt physics");
     SetTargetFPS(60);
@@ -147,10 +156,11 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
     ctl.home();
     ctl.run_demo_cycle(true);
     Orbit orbit;
+    orbit.mirror = mirror_mouse;
     double speed = 1.0, acc = 0;
     bool paused = false, ghost = true;
     const double dt = 1.0 / p.physics_hz;
-    const Rectangle panel{12, 12, 430, 636};
+    const Rectangle panel{12, 12, 430, 700};
 
     while (!WindowShouldClose()) {
         const auto st = ctl.status();
@@ -165,6 +175,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         if (IsKeyPressed(KEY_S)) ctl.stop();
         if (IsKeyPressed(KEY_C)) ctl.clear_fault();
         if (IsKeyPressed(KEY_G)) ghost = !ghost;
+        if (IsKeyPressed(KEY_M)) orbit.mirror = !orbit.mirror;
         if (IsKeyPressed(KEY_SPACE)) paused = !paused;
         if (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD)) speed = std::min(8.0, speed * 2);
         if (IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT)) speed = std::max(0.125, speed / 2);
@@ -225,8 +236,11 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         if (button({bx, float(y), bw, 28}, paused ? "Resume" : "Pause")) paused = !paused;
         if (button({bx + bw + 6, float(y), bw, 28}, "Clear fault")) ctl.clear_fault();
         if (button({bx + 2 * (bw + 6), float(y), bw, 28}, ghost ? "Racks: ghost" : "Racks: solid")) ghost = !ghost;
-        y += 40;
-        line("drag: orbit / pan (right) / wheel: zoom   +/- speed", Color{100, 116, 139, 255}, 12);
+        y += 34;
+        if (button({bx, float(y), 2 * bw + 6, 28}, orbit.mirror ? "Mouse: mirrored (M)" : "Mouse: like dashboard (M)", orbit.mirror)) orbit.mirror = !orbit.mirror;
+        y += 38;
+        line("left-drag orbit  |  right-drag or Shift+drag pan", Color{100, 116, 139, 255}, 12);
+        line("wheel / two fingers zoom  |  +/- sim speed", Color{100, 116, 139, 255}, 12);
 
         const int W = GetScreenWidth(), H = GetScreenHeight();
         draw_rack_map({float(W - 330), float(H - 300), 318, 288}, rig, hal);
@@ -257,7 +271,7 @@ int main(int argc, char** argv) {
         control::Config cfg = sim::make_control_config(rig, p);
         if (a.headless) return run_headless(rig, p, cfg, a.cycles);
         SetTraceLogLevel(LOG_WARNING);
-        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at);
+        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "racklift_sim: %s\n", e.what());
         return 2;
