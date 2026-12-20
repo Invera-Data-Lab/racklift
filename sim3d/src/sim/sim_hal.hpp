@@ -58,6 +58,11 @@ public:
     double x() const { return phys_->robot_x_mm(); }
     double z() const { return phys_->robot_z_mm(); }
     double swivel() const { return swivel_; }
+    double swivel_cmd() const { return swivel_cmd_; }   // servo command (pod angle)
+    double speed() const { return phys_->robot_speed_mm_s(); }   // along the current rail, mm/s
+    double fork_force() const { return phys_->fork_force_n(); }
+    double fork_cmd_mm() const { return (fork_cmd_steps_ + fork_zero_) / cfg_.fork.steps_per_mm(); }
+    bool horizontal() const { return phys_->horizontal(); }
     double fork() const { return phys_->fork_mm(); }
     double drive_force() const { return drive_force_; }
     double drive_available() const;    // force the motors can give at the current duty and speed

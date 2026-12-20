@@ -53,11 +53,14 @@ Try it: `xmake run -P sim3d racklift_sim --headless --payload 2` (heavier load),
 `--cycles 3`. Every number marked ESTIMATE in `config/robot.json` should be replaced with a measured one.
 
 ## Operator panel
-Header with the machine state lamp (RUNNING / IDLE / PAUSED / FAULT) and an alarm banner with **RESET** when the controller
-faults. **POSITION** tiles (bay, shelf, legs, X, Z, fork), **DRIVE** force bar against the rated and stall force,
-deadbolt lamps per crossing, and **COMMAND**: AUTO, PAUSE, HOME, STOP, then pick a target BAY and SHELF and press GO TO,
-PICK or PLACE. **DISPLAY · PERFORMANCE**: toggles, 3D resolution (100 / 75 / 50 %), detail (FULL / LIGHT), FPS cap and
-sim speed.
+Left panel: header with the machine state lamp (RUNNING / IDLE / PAUSED / FAULT), an alarm banner with **RESET** when the
+controller faults, three tabs, and the 2D rack view (bays, shelves, robot, load, deadbolt lamps) docked at the bottom.
+* **OPERATE**: task / step, POSITION tiles (bay, shelf, legs, X, Z, fork) and COMMAND: AUTO, PAUSE, HOME, STOP, then pick a
+  target BAY and SHELF and press GO TO, PICK or PLACE.
+* **DEVICES**: every motor and sensor: drive motors (force bar vs rated / stall, duty, speed, encoder), swivel servos
+  (command / actual), fork stepper (steps, tines, force, home / reach switches), crossing Hall, load cell, deadbolts.
+* **SETTINGS**: display toggles (ghost racks, grid + rulers, cm, outlines, textures, mirror mouse) and performance
+  (3D resolution, detail, FPS cap, sim speed).
 
 ## Performance
 Measured with `--bench 300` on a Retina MacBook (2880 x 1800): physics + controller take about 0.15 ms per frame, so
@@ -73,7 +76,7 @@ bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear faul
 **M** mirror the orbit direction.
 The floor grid is 50 mm squares; the X (red), Y (green) and Z (blue) rulers start at the rack origin (bay 0, rail floor),
 with ticks every 10 mm and numbers every 100 mm (10 cm). `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
-`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--outlines`, `--light`, `--scale 0.5`, `--bench N` (time N frames).
+`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--outlines`, `--light`, `--scale 0.5`, `--bench N` (time N frames), `--tab 0|1|2` (start tab).
 To compare with the web view: open `/stage/robot/?still=1` (holds the robot at home) and run the sim with `--at 0.3 --no-rulers`.
 
 ## Model limits (read before trusting a number)

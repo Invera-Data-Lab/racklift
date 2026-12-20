@@ -41,6 +41,7 @@ struct Ui {
     int segmented(Rectangle r, std::initializer_list<const char*> items, int selected) const;
     bool toggle(Rectangle r, const char* text, bool on) const;
     bool alarm(Rectangle r, const std::string& message) const;
+    int tabs(Rectangle r, std::initializer_list<const char*> items, int selected) const;   // returns the clicked tab or -1
     float text_width(const Font& font, const char* s, float size) const;
 };
 

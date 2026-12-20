@@ -14,6 +14,25 @@ Color shade(Color c, float k) {
 }
 }  // namespace
 
+int Ui::tabs(Rectangle r, std::initializer_list<const char*> items, int selected) const {
+    const float w = r.width / float(items.size());
+    int i = 0, hit = -1;
+    DrawLineEx({r.x, r.y + r.height}, {r.x + r.width, r.y + r.height}, 1, EDGE);
+    for (const char* it : items) {
+        const Rectangle c{r.x + i * w, r.y, w - 2, r.height};
+        const bool sel = i == selected, hov = hovered(c);
+        DrawRectangleRec(c, sel ? SECTION : hov ? Color{36, 41, 48, 255} : TILE);
+        if (sel) DrawRectangleRec({c.x, c.y, c.width, 3}, SELECT_C);                  // active tab marker
+        DrawRectangleLinesEx(c, 1, EDGE);
+        if (sel) DrawLineEx({c.x + 1, c.y + c.height}, {c.x + c.width - 1, c.y + c.height}, 2, SECTION);   // open into the body
+        const float ts = 12, tw = text_width(f.bold, it, ts) + 1.2f * float(TextLength(it));
+        DrawTextEx(f.bold, it, {c.x + (c.width - tw) / 2, c.y + (c.height - ts) / 2 + 1}, ts, 1.2f, sel ? TEXT : MUTED);
+        if (clicked(c)) hit = i;
+        ++i;
+    }
+    return hit;
+}
+
 float Ui::text_width(const Font& font, const char* s, float size) const { return MeasureTextEx(font, s, size, 0.0f).x; }
 
 void Ui::label(const char* s, float x, float y, float size, Color c) const { DrawTextEx(f.sans, s, {x, y}, size, 0.6f, c); }
