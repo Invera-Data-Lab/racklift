@@ -2,13 +2,22 @@
 
 ## Official docs: the dashboard
 - The dashboard (`sim/view_dashboard.py`, `pixi run dashboard` -> http://127.0.0.1:8860/) is the official
-  documentation. Its full robot + embedded forklift view (`15_forklift_full`) is the current design, and its
+  documentation. Its robot view (`robot`, `sim/view_robot.py`) is the current design, and its
   **Print & Build Parts** page (`PRINT_PARTS_CATALOG`) is the official parts list.
 - When the README or another file disagrees with the dashboard, the dashboard is right; fix the other file.
 - Older designs (v1/v2/v3, the MuJoCo sims, FEM, the v2/v3 generator) were removed from `main`; they are on the `legacy`
   branch. Never bring them back as a reference for the current robot.
 - A part is not documented until the dashboard shows it: its STL in the stage's `models/components/<group>/` folder and
   its row in `PRINT_PARTS_CATALOG` (ID, mark, group, process, quantity, colour), matching the builder.
+
+## Reusable components
+- Build every part once and reuse it: a bought or repeated part gets its own builder (`build_4632_370.py`,
+  `build_td8125mg.py`, `build_openbuilds_gantry.py`, ...) that assemblies import; never copy geometry between builders.
+- Shared dimensions live in `cad/params.py` / `cad/params_v3.py`, never as repeated literals.
+- Viewer code that more than one view needs goes in `sim/web/*.js` as an ES module (served at `/web/`), e.g.
+  `part_tree.js` (Solid / Ghost / Hide / Isolate parts tree). Describe repeated sub-assemblies as data built by one
+  function (the robot view's `podSpec()` for H1 / H2 and `crossSpec()` for the 4 crossings).
+- Every reusable component starts with a header comment: what it is, how to use it, what it expects.
 
 ## Every 3D-printed part: ID + batch + colour
 
@@ -62,7 +71,9 @@ come apart from each other (base vs. removable cap or cover) must never share a 
 ### 5. Register every printed part in
 - The builder's `PART_IDS` and its printable export list.
 - The README "Printed part IDs" table: ID, part, where the mark is, colour hex, print notes (orientation, supports).
-- The viewer: a layer row whose label starts with the ID, plus its group, material and exploded-view offset.
+- The robot view (`sim/view_robot.py`): its mesh in a builder export, a material, and a row in `TREE` whose label starts
+  with the ID (the browser console warns about any loaded mesh that is not in the tree). Detail views
+  (`view_t_slot_option1.py`, `view_objects_compartment.py`) also need its exploded-view offset.
 - The dashboard's `PRINT_PARTS_CATALOG` (`sim/view_dashboard.py`): same ID, mark, colour and quantity as the builder.
 
 ## Bought and workshop parts: `docs/SHOPPING_LIST.md`

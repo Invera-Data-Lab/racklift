@@ -33,103 +33,56 @@ MODELS_DIR = os.path.join(ROOT, "models", "components")
 
 STAGES = [
     {
-        "id": "10_option1_hub",
-        "step": "10",
-        "title": "Geared Dual-Bearing Swivel Leg + Crossing",
+        "id": "robot",
+        "step": "01",
+        "title": "RackLift5 Robot (current design)",
         "category": "option1",
-        "badge": "Core Mechanism",
-        "viewer_module": "view_t_slot_option1",
-        "cad_files": ["cad/build_t_slot_option1.py", "cad/build_option1_crossing.py"],
-        "sim_file": "sim/view_t_slot_option1.py",
-        "summary": "Production swivel leg with M8 spindle, dual 608ZZ bearings, 20T:40T (2x torque) gear reduction, Hall stops, and 17.5-pitch crossing turntable.",
-        "notes": "Carriage pod, motor cap, pinion cover, stationary servo frame, Hall mounts, and turntable rotor/bracket.",
+        "badge": "Current design",
+        "viewer_module": "view_robot",
+        "cad_files": ["cad/build_forklift_robot_full.py", "cad/build_option1_full.py", "cad/build_option1_crossing.py"],
+        "sim_file": "sim/view_robot.py",
+        "summary": "The whole robot in its rack: H1/H2 swivel legs with deadbolt cams, column + leg hoods, body, load-cell tray, "
+                   "the embedded CNC4759-A two-stage forklift, 2020 rails, 4 crossings with the Center-Presence deadbolt and the 2-bay racks.",
+        "notes": "Parts tree: every group and part can be solid, ghosted, hidden or isolated. 0 collisions verified across Home, "
+                 "+240 mm fork reach, -45/-90 deg swivels and the Bay 0 -> Bay 1 traverse.",
         "uses": [],
-        "used_by": ["11_dual_legs", "13_option1_full"],
-        "mounts": {"/meshes/": os.path.join(BUILD_DIR, "meshes_t_slot_option1")},
-    },
-    {
-        "id": "11_dual_legs",
-        "step": "11",
-        "title": "Dual-Leg Climber on 2-Bay 2020 Rails",
-        "category": "option1",
-        "badge": "Architecture",
-        "viewer_module": "view_option1_dual_legs",
-        "cad_files": ["cad/build_option1_dual_legs.py"],
-        "sim_file": "sim/view_option1_dual_legs.py",
-        "summary": "Mirrored upper and lower swivel legs (240.33 mm hub spacing, 105 mm pinion stagger) across 4 turntables on the 40x25x2 column bar.",
-        "notes": "Verified full rail climbing, 90-deg turntable crossing transitions, and horizontal bay travel before body payload integration.",
-        "uses": ["10_option1_hub"],
-        "used_by": ["13_option1_full"],
-        "mounts": {
-            "/meshes_pod/": os.path.join(BUILD_DIR, "meshes_t_slot_option1"),
-            "/meshes_env/": os.path.join(BUILD_DIR, "meshes_option1_dual_legs"),
-        },
-    },
-    {
-        "id": "12_option1_body",
-        "step": "12",
-        "title": "Payload Chassis, Load Cell & Picker",
-        "category": "option1",
-        "badge": "Subassembly",
-        "viewer_module": "view_option1_body",
-        "cad_files": ["cad/build_option1_body.py"],
-        "sim_file": "sim/view_option1_body.py",
-        "summary": "Non-swiveling payload chassis: column collar, 5 kg load-cell truss boom, belt-doubled telescopic picker, and battery enclosure.",
-        "notes": "Includes interactive 0..100% Exploded Assembly View, live shelf-pick animation, flush battery lid, and knee gusset.",
-        "uses": [],
-        "used_by": ["13_option1_full"],
-        "mounts": {"/meshes_body/": os.path.join(BUILD_DIR, "meshes_option1_body")},
-    },
-    {
-        "id": "13_option1_full",
-        "step": "13",
-        "title": "Complete Full Robot + Racks & Leg Hoods",
-        "category": "option1",
-        "badge": "Full Build",
-        "viewer_module": "view_option1_full",
-        "cad_files": ["cad/build_option1_full.py", "cad/build_t_slot_option1.py"],
-        "sim_file": "sim/view_option1_full.py",
-        "summary": "Complete dual-leg robot, compact 2-bay racks, bolted M5/M6 rail standoffs, and twin stationary protective leg hoods with outside M3 nuts.",
-        "notes": "0 collisions verified across all static hardware, -15..-75 deg intermediate swivel sweeps, and all 5 operational poses.",
-        "uses": ["10_option1_hub", "11_dual_legs", "12_option1_body"],
-        "used_by": ["14_objects_base"],
-        "mounts": {
-            "/meshes_pod/": os.path.join(BUILD_DIR, "meshes_t_slot_option1"),
-            "/meshes_full/": os.path.join(BUILD_DIR, "meshes_option1_full"),
-        },
-    },
-    {
-        "id": "14_objects_base",
-        "step": "14",
-        "title": "Objects Compartment · 2-Stage Forklift",
-        "category": "option1",
-        "badge": "Active Focus",
-        "viewer_module": "view_objects_compartment",
-        "cad_files": ["cad/build_objects_compartment.py", "cad/build_option1_body.py"],
-        "sim_file": "sim/view_objects_compartment.py",
-        "summary": "Dedicated 2-stage 1:2 differential reach forklift (F01-F04) mounted on C01 sloped skid-wing deck over B02 + TAL220 + B05 + B04, modeled directly around the Duino.lk CNC4759-A T8 Lead Screw kit + Tronic.lk MT0382 17HS4401 NEMA 17 stepper (42.3x42.3x40 mm, 0.4 Nm) and F683ZZ pulley loops.",
-        "notes": "0 collisions verified at Home (0 mm) and Full Shelf Reach (+240 mm, +10 mm Z-lift) with 44 mm stage overlap and unloaded transit on C01 outer sloped wings.",
-        "uses": ["12_option1_body"],
-        "used_by": ["15_forklift_full"],
-        "mounts": {"/meshes/": os.path.join(BUILD_DIR, "meshes_objects_compartment")},
-    },
-    {
-        "id": "15_forklift_full",
-        "step": "15",
-        "title": "Full Robot + Embedded Forklift",
-        "category": "option1",
-        "badge": "Integrated Build",
-        "viewer_module": "view_forklift_robot_full",
-        "cad_files": ["cad/build_forklift_robot_full.py", "cad/build_objects_compartment.py", "cad/build_option1_full.py"],
-        "sim_file": "sim/view_forklift_robot_full.py",
-        "summary": "Complete Option 1 dual-leg robot (H1/H2 pods, P10 hoods, 40x25 column, B01/B03, 2-bay 2020 railings & racks) integrated with the CNC4759-A 2-Stage Forklift Objects Compartment.",
-        "notes": "0 collisions verified across Home, +240 mm Fork Reach (+10 mm leg Z-lift), -45/-90 deg swivels, and Bay 0 -> Bay 1 rail traverse.",
-        "uses": ["13_option1_full", "14_objects_base"],
-        "used_by": [],
+        "used_by": ["pod_detail", "forklift_detail"],
         "mounts": {
             "/meshes_pod/": os.path.join(BUILD_DIR, "meshes_t_slot_option1"),
             "/meshes_full/": os.path.join(BUILD_DIR, "meshes_forklift_robot_full"),
         },
+    },
+    {
+        "id": "pod_detail",
+        "step": "02",
+        "title": "Detail: Swivel Pod on a Crossing",
+        "category": "option1",
+        "badge": "Detail · exploded",
+        "viewer_module": "view_t_slot_option1",
+        "cad_files": ["cad/build_t_slot_option1.py", "cad/build_option1_crossing.py"],
+        "sim_file": "sim/view_t_slot_option1.py",
+        "summary": "One Option 1 swivel pod (M8 spindle, dual 608ZZ, 20T:40T gear, Hall stops) parked on a 17.5-pitch crossing turntable "
+                   "with the Center-Presence deadbolt unlocked.",
+        "notes": "Exploded view with removal directions for P01..P04, the motor cap and the pinion cover: the assembly reference for the pod.",
+        "uses": ["robot"],
+        "used_by": [],
+        "mounts": {"/meshes/": os.path.join(BUILD_DIR, "meshes_t_slot_option1")},
+    },
+    {
+        "id": "forklift_detail",
+        "step": "03",
+        "title": "Detail: Objects Compartment Forklift",
+        "category": "option1",
+        "badge": "Detail · exploded",
+        "viewer_module": "view_objects_compartment",
+        "cad_files": ["cad/build_objects_compartment.py", "cad/build_option1_body.py"],
+        "sim_file": "sim/view_objects_compartment.py",
+        "summary": "The 2-stage 1:2 differential reach forklift (R46..R58) on its deck, around the CNC4759-A T8 lead screw kit and the "
+                   "17HS4401 NEMA 17 stepper.",
+        "notes": "Exploded view and reach animation: the assembly reference for the forklift.",
+        "uses": ["robot"],
+        "used_by": [],
+        "mounts": {"/meshes/": os.path.join(BUILD_DIR, "meshes_objects_compartment")},
     },
 ]
 
@@ -1194,7 +1147,7 @@ DASHBOARD_HTML = r"""<!doctype html>
       </div>
 
       <div class="filters">
-        <button class="fbtn active" data-filter="all">All (6)</button>
+        <button class="fbtn active" data-filter="all">All (3)</button>
       </div>
 
       <div class="tool-row">
@@ -1379,7 +1332,7 @@ async function init() {
 
     card.innerHTML = `
       <div class="card-top">
-        <span class="card-step">STAGE ${st.step}</span>
+        <span class="card-step">VIEW ${st.step}</span>
         <span class="tag ${tagClass(st.category)}">${st.badge}</span>
       </div>
       <h3>${st.title}</h3>
@@ -1416,7 +1369,7 @@ async function init() {
   if (hashId === 'print-parts') {
     openPrintParts();
   } else {
-    const initialId = STAGES.some((s) => s.id === hashId) ? hashId : '14_objects_base';
+    const initialId = STAGES.some((s) => s.id === hashId) ? hashId : 'robot';
     selectStage(initialId);
   }
 }
@@ -1649,6 +1602,15 @@ def make_handler(manifest: list, print_parts: list, print_by_rel: dict, svg_by_n
                     data = f.read()
                 return self._send_bytes(data, "application/dxf", "no-cache")
 
+            if path.startswith("/web/"):                 # shared JS components for the viewers (sim/web/*.js)
+                fname = os.path.basename(urllib.parse.unquote(path))
+                fpath = os.path.join(HERE, "web", fname)
+                if not fname.endswith(".js") or not os.path.isfile(fpath):
+                    self.send_error(404, "Component not found")
+                    return
+                with open(fpath, "rb") as f:
+                    data = f.read()
+                return self._send_bytes(data, "text/javascript; charset=utf-8", "no-cache")
             if path.startswith("/stage/"):
                 rest = path[len("/stage/"):]
                 parts = rest.split("/", 1)

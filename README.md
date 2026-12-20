@@ -10,7 +10,7 @@ A passive Center-Presence deadbolt locks every crossing turntable unless a pod i
 
 > ## Start here: the dashboard
 >
-> **The dashboard is the official documentation.** The full robot + forklift view is the current design and its
+> **The dashboard is the official documentation.** The robot view is the current design and its
 > *Print & Build Parts* page is the official parts list. If this README or any other file disagrees with it, the
 > dashboard is right.
 >
@@ -18,12 +18,12 @@ A passive Center-Presence deadbolt locks every crossing turntable unless a pod i
 > pixi run dashboard                                   # -> http://127.0.0.1:8860/   (Windows / macOS / Linux)
 > ```
 >
-> * **Views of the current robot**, each built from the one before: Option 1 swivel pod + crossing (with the deadbolt),
->   dual legs on the 2-bay rails, body + picker, full robot, forklift Objects Compartment, and **full robot + embedded
->   forklift**. Each view lists the views it reuses.
-> * **Full robot + forklift controls:** *Auto Full Loop*, *0 deg Home*, *90 deg Travel*, *Fork +240*, *Shelf 1-4*
->   (0 / +173 / +346 / +519 mm); sliders for bay travel, climb, leg swivel, forklift tines and animation speed; exploded
->   view; per-layer *Show / Solid / Ghost / Hide*. The crossing deadbolts show locked, and unlock where the robot parks.
+> * **Robot view** (`sim/view_robot.py`): the whole robot in its rack in one scene. The **parts tree** groups everything as
+>   Robot > Swivel legs > H1 / H2 > ..., Body, Forklift and Rack > Crossings > ...; every row has **S**olid, **G**host,
+>   **H**ide and **◎** isolate, plus a search box. The crossing deadbolts show locked, and unlock where the robot parks.
+> * **Robot controls:** *Auto Full Loop*, *0 deg Home*, *90 deg Travel*, *Fork +240*, *Shelf 1-4* (0 / +173 / +346 / +519 mm);
+>   sliders for bay travel, climb, leg swivel, forklift tines and animation speed; exploded view.
+> * **Detail views** with exploded assembly steps: the swivel pod on a crossing, and the forklift Objects Compartment.
 > * **`Print & Build Parts (2D/3D)`** (or `/print-parts/`): every printed, lathe and shop-cut part with its STL, fabrication
 >   badge and ISO A3 2D drawing (`.svg` / `.dxf`).
 > * **It refreshes itself:** when a builder re-exports a mesh, the open view reloads within a few seconds.
@@ -185,7 +185,7 @@ Every printed pod part has its ID and print batch engraved 0.6 mm deep (3 layers
 | P09 | Top swivel `A3144` dual-sensor bridge (`P04` underside) + `P01` hub magnet lug | - | cyan `#06B6D4` |
 
 ### Alignment Sensors (Non-Contact Hall + NdFeB Magnets)
-Modelled in [`cad/build_option1_dual_legs.py`](cad/build_option1_dual_legs.py) and inspectable in `python3 sim/view_option1_dual_legs.py` (toggle **Ghost Legs** + **Hall Sensors + Magnets**):
+Modelled in [`cad/build_option1_dual_legs.py`](cad/build_option1_dual_legs.py) and inspectable in the dashboard robot view (parts tree: ghost **Robot > Swivel legs**, isolate a leg's **Sensors**):
 
 1. **Crossing turntable center alignment (`2 × 49E` differential pair per hub + `Ø5 × 1.2 mm` crossing magnets):**
    * The **two "fangs"** (`ic_a`, `ic_b`) at the tip of **`P08`** (`(-46.0, +42.0)` and `(-38.0, +42.0)`, **`Z_pod = -28.3..-26.8`**, spaced **`8.0 mm` center-to-center**) are two `49E` analog ratiometric linear Hall ICs hovering **`~1.0 mm`** in front of `Ø5 × 1.2 mm` NdFeB magnets (`H40`, Red) glued (same pole out) onto every `M12` fixed crossing bracket at **`(-42.0, +42.0)`** (vertical arrival) and **`(-42.0, -42.0)`** (horizontal arrival).
@@ -214,7 +214,7 @@ on the shelf at y 2..132 and picked with the tip finger 1 mm behind it; `build_o
 
 ## Printed part IDs (Forklift Objects Compartment: `cad/build_objects_compartment.py`, batch `B01`)
 
-All 10 printed STLs in `models/components/objects_compartment/` carry 0.6 mm engraved ID + batch (`BATCH = "B01"`, `R49`/`R54`/`R55` are `id_only`) and distinct non-adjacent colours matching Stage 14 (`sim/view_objects_compartment.py`) and Stage 15 (`sim/view_forklift_robot_full.py`). Dimensioned ISO A3 2D blueprints (`.svg` + `.dxf`) for `R44-FK`, `R46..R55`, `R40..R45`, `P01..P10`, crossings, and lathe/shop-cut metal stock (`M01..M04`, `M-T8`, `M-ROD`, `M-COL`) live in `docs/drawings/` and inside the dashboard's **`🖨️ Print & Build Parts (2D/3D)`** view:
+All 10 printed STLs in `models/components/objects_compartment/` carry 0.6 mm engraved ID + batch (`BATCH = "B01"`, `R49`/`R54`/`R55` are `id_only`) and distinct non-adjacent colours matching the forklift detail view (`sim/view_objects_compartment.py`) and the robot view (`sim/view_robot.py`). Dimensioned ISO A3 2D blueprints (`.svg` + `.dxf`) for `R44-FK`, `R46..R55`, `R40..R45`, `P01..P10`, crossings, and lathe/shop-cut metal stock (`M01..M04`, `M-T8`, `M-ROD`, `M-COL`) live in `docs/drawings/` and inside the dashboard's **`🖨️ Print & Build Parts (2D/3D)`** view:
 
 | ID | Mark | Part | Colour |
 |---|---|---|---|

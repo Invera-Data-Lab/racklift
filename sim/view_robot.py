@@ -1,15 +1,18 @@
-"""Interactive Three.js 3D Studio for Full Integrated Option 1 Robot + Embedded Forklift.
+"""RackLift5 robot view - the whole current robot in one scene (official docs, dashboard view "robot").
 
-Combines:
-  - Dual Option 1 swivel legs (H1 @ Z=330.33, H2 mirrored @ Z=90.0) + P08/P09 Hall sensors + magnets
-  - 40 x 25 x 2.0 mm hollow aluminium column + 3-zone internal anti-crush plugs (H2, BODY, H1)
-  - Complete 2-bay v3 2020 railing set, 4x 17.5P crossing turntables, and 5-shelf slotted-angle racks
-  - R40 closed-box body collar + R42/R43 battery pod + R41 boom + TAL220 + R45 wishbone + R44 tray
-  - Embedded CNC4759-A 2-Stage Forklift Compartment (C01 + F01-F04 + NEMA 17 + Skidded Load)
-  - Live Auto Cycle: Bay 0 Pick (+240 mm reach, +10 mm leg Z-lift) -> 90 deg Swivel -> Bay 1 Place!
+Dual Option 1 swivel legs (H1 upper, H2 lower, mirrored) with the deadbolt trigger cams, column + leg hoods, body
+collar + battery pod, load-cell tray, the embedded CNC4759-A two-stage forklift, and the rack: 2020 rails + in-slot
+racks, 4 crossing turntables with the Center-Presence deadbolt, mounts and the 2-bay shelf racks.
 
-Usage:
-  .pixi/envs/default/bin/python sim/view_forklift_robot_full.py
+Every part is listed in a parts tree (sim/web/part_tree.js) grouped as Robot > Legs > H1 > ... and Rack > Crossings
+> ...; each group can be shown solid, ghosted, hidden or isolated. The auto cycle (pick at bay 0, swivel, place at
+bay 1) and the sliders drive the same kinematics as the builders' collision checks.
+
+Meshes: sim/build/meshes_t_slot_option1 (pod + crossing, cad/build_option1_crossing.py) and
+sim/build/meshes_forklift_robot_full (cad/build_forklift_robot_full.py).
+
+Usage (normally embedded by the dashboard):
+  pixi run python sim/view_robot.py
 """
 
 import http.server
@@ -21,13 +24,14 @@ import webbrowser
 HERE = os.path.dirname(os.path.abspath(__file__))
 POD_MESH_DIR = os.path.join(HERE, "build", "meshes_t_slot_option1")
 FULL_MESH_DIR = os.path.join(HERE, "build", "meshes_forklift_robot_full")
+WEB_DIR = os.path.join(HERE, "web")
 
 HTML = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>RackLift5 — Full Robot + Embedded CNC4759-A Forklift</title>
+<title>RackLift5 — Robot</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #10151f; color: #e6ebf2; }
@@ -73,8 +77,8 @@ HTML = r"""<!doctype html>
 <div id="canvas-wrap"></div>
 
 <div id="panel">
-  <h1>RackLift5 · Full Robot + Forklift</h1>
-  <div class="sub">Dual Swivel Legs + Embedded CNC4759-A 2-Stage Forklift + 2-Bay Racks</div>
+  <h1>RackLift5 · Robot</h1>
+  <div class="sub">The whole current robot in its rack. Use the parts tree to focus on any assembly.</div>
 
   <div class="sec">
     <div class="sec-title">1. Robot &amp; Forklift Cycle</div>
@@ -124,38 +128,9 @@ HTML = r"""<!doctype html>
     </div>
   </div>
 
-  <div class="sec layers">
-    <div class="sec-title">3. Layers</div>
-    <div class="row"><span><span class="dot" style="background:#f97316"></span>R46–R57 Forklift + MGN Rails + 1:2 Rack-Pinion</span>
-      <div class="btn-group"><button id="v-fork-solid" class="active" onclick="setVis('fork','solid')">Show</button><button id="v-fork-off" onclick="setVis('fork','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#0e7490"></span>R56 Screwed Top Motor &amp; Tail Cover</span>
-      <div class="btn-group"><button id="v-cover-solid" class="active" onclick="setVis('cover','solid')">Solid</button><button id="v-cover-xray" onclick="setVis('cover','xray')">Ghost</button><button id="v-cover-off" onclick="setVis('cover','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#0284c7"></span>R58 Shroud + Front L-Shield (688ZZ)</span>
-      <div class="btn-group"><button id="v-baycov-solid" class="active" onclick="setVis('baycov','solid')">Solid</button><button id="v-baycov-xray" onclick="setVis('baycov','xray')">Ghost</button><button id="v-baycov-off" onclick="setVis('baycov','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#6366f1"></span>R57 Screwed MGN/T-Slot Hold-Down Rails</span>
-      <div class="btn-group"><button id="v-hold-solid" class="active" onclick="setVis('hold','solid')">Solid</button><button id="v-hold-xray" onclick="setVis('hold','xray')">Ghost</button><button id="v-hold-off" onclick="setVis('hold','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#16a34a"></span>2x KW4-3Z-3 Limit Switches</span>
-      <div class="btn-group"><button id="v-sw-solid" class="active" onclick="setVis('sw','solid')">Show</button><button id="v-sw-off" onclick="setVis('sw','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#4caf50"></span>B04 Tray + Boom + Wishbone + Load Cell</span>
-      <div class="btn-group"><button id="v-tray-solid" class="active" onclick="setVis('tray','solid')">Solid</button><button id="v-tray-xray" onclick="setVis('tray','xray')">Ghost</button><button id="v-tray-off" onclick="setVis('tray','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#2e8ee6"></span>Dual Swivel Legs (H1, H2)</span>
-      <div class="btn-group"><button id="v-legs-solid" class="active" onclick="setVis('legs','solid')">Solid</button><button id="v-legs-xray" onclick="setVis('legs','xray')">Ghost</button><button id="v-legs-off" onclick="setVis('legs','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#a855f7"></span>Leg Hoods + Column + B01/B03</span>
-      <div class="btn-group"><button id="v-body-solid" class="active" onclick="setVis('body','solid')">Show</button><button id="v-body-off" onclick="setVis('body','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#94a3b8"></span>2020 Rails + Crossings</span>
-      <div class="btn-group"><button id="v-rails-solid" class="active" onclick="setVis('rails','solid')">Show</button><button id="v-rails-off" onclick="setVis('rails','off')">Hide</button></div>
-    </div>
-    <div class="row"><span><span class="dot" style="background:#64748b"></span>Ref 2-Bay Racks + Skidded Load</span>
-      <div class="btn-group"><button id="v-racks-solid" onclick="setVis('racks','solid')">Solid</button><button id="v-racks-xray" class="active" onclick="setVis('racks','xray')">Ghost</button><button id="v-racks-off" onclick="setVis('racks','off')">Hide</button></div>
-    </div>
+  <div class="sec">
+    <div class="sec-title">3. Parts</div>
+    <div id="part-tree"></div>
   </div>
 
   <div class="sec">
@@ -171,6 +146,7 @@ HTML = r"""<!doctype html>
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { PartTree } from '/web/part_tree.js';
 
 const BAY_P = 76 * Math.PI * 1.5; // 358.14 mm
 const JZ_LO = 90.0;
@@ -248,12 +224,18 @@ const mats = {
 
 const geomCache = {};
 const CACHE_BUST = '?v=' + Date.now();
+// every holder is registered as HOLDERS["<scope>/<part>"] (scope = H1 / H2 / X_b0_lo ... / "" for single parts)
+const HOLDERS = {};
+let scope = '';
 function addMesh(url, parent, material) {
   const h = new THREE.Group();
   parent.add(h);
+  const name = url.split('/').pop().replace('.stl', '');
+  (HOLDERS[(scope ? scope + '/' : '') + name] ??= []).push(h);
   const bUrl = url + CACHE_BUST;
-  if (geomCache[bUrl]) { h.add(new THREE.Mesh(geomCache[bUrl], material)); return h; }
-  loader.load(bUrl, (g) => { geomCache[bUrl] = g; h.add(new THREE.Mesh(g, material)); });
+  const put = (g) => { h.add(new THREE.Mesh(g, material)); PartTree.refresh(h); };
+  if (geomCache[bUrl]) { put(geomCache[bUrl]); return h; }
+  loader.load(bUrl, (g) => { geomCache[bUrl] = g; put(g); });
   return h;
 }
 
@@ -302,20 +284,24 @@ for (const [bIdx, bx] of [[0, 0], [1, BAY_P]]) {
     const outer = new THREE.Group(); outer.position.set(bx, 0, zc); crossTurnGroup.add(outer);
     const podMap = new THREE.Group(); applyPodToHub(podMap); outer.add(podMap);
     const rot = new THREE.Group(); podMap.add(rot);
+    scope = `X_b${bIdx}_${tag}`;
+    const db = new THREE.Group(); rot.add(db);
+    (HOLDERS[scope + '/deadbolt'] ??= []).push(db);
     for (const k of ['xp_rail', 'xp_rack', 'xp_rotor', 'xp_pivot_608zz', 'xp_pivot_m8_stack', 'xp_rotor_screws', 'xp_stop_pin', 'xp_tnuts']) {
       addMesh('/meshes_pod/' + k + '.stl', rot, mats[k]);
     }
     // deadbolt on the turning piece: pin DOWN (locked) unless a pod is parked on this crossing (its cam lifts the pin)
-    for (const k of ['cp_bracket', 'cp_tnuts', 'cp_m5_bolts', 'cp_piv_pin', 'cp_spring']) addMesh('/meshes_pod/' + k + '.stl', rot, cpMats[k]);
+    for (const k of ['cp_bracket', 'cp_tnuts', 'cp_m5_bolts', 'cp_piv_pin', 'cp_spring']) addMesh('/meshes_pod/' + k + '.stl', db, cpMats[k]);
     const lk = { locked: [], unlocked: [] };
     for (const k of ['cp_pin', 'cp_rocker', 'cp_roller']) {
-      lk.locked.push(addMesh('/meshes_pod/' + k + '_locked.stl', rot, cpMats[k]));
-      lk.unlocked.push(addMesh('/meshes_pod/' + k + '.stl', rot, cpMats[k]));
+      lk.locked.push(addMesh('/meshes_pod/' + k + '_locked.stl', db, cpMats[k]));
+      lk.unlocked.push(addMesh('/meshes_pod/' + k + '.stl', db, cpMats[k]));
     }
     crossLocks[`b${bIdx}_${tag}`] = lk;
     crossingTurns[`b${bIdx}_${tag}`] = rot;
   }
 }
+scope = '';
 
 const robotGroup = new THREE.Group();
 worldRoot.add(robotGroup);
@@ -348,8 +334,9 @@ function createHubLeg(zc, mirror) {
   return { hubPos, carriagePivot, servoPivot, climbPivot, zc };
 }
 
-const lowerHub = createHubLeg(JZ_LO, true);
-const upperHub = createHubLeg(JZ_UP, false);
+scope = 'H2'; const lowerHub = createHubLeg(JZ_LO, true);
+scope = 'H1'; const upperHub = createHubLeg(JZ_UP, false);
+scope = '';
 
 const collarGroup = new THREE.Group(), trayGroup = new THREE.Group(), forkGroup = new THREE.Group(), batGroup = new THREE.Group();
 robotGroup.add(collarGroup, trayGroup, forkGroup, batGroup);
@@ -379,8 +366,9 @@ const fMidMesh = regBody('fork_mid_stage', forkGroup, mats.fork_mid_stage);
 const fPinLMesh = new THREE.Group();
 const fPinRMesh = new THREE.Group();
 forkGroup.add(fPinLMesh, fPinRMesh);
-loader.load('/meshes_full/fork_pinion_left.stl', (g) => { g.translate(-148.5, 202.0, 0); fPinLMesh.add(new THREE.Mesh(g, mats.fork_pinion_left)); });
-loader.load('/meshes_full/fork_pinion_right.stl', (g) => { g.translate(-211.5, 202.0, 0); fPinRMesh.add(new THREE.Mesh(g, mats.fork_pinion_right)); });
+HOLDERS['fork_pinion_left'] = [fPinLMesh]; HOLDERS['fork_pinion_right'] = [fPinRMesh];
+loader.load('/meshes_full/fork_pinion_left.stl', (g) => { g.translate(-148.5, 202.0, 0); fPinLMesh.add(new THREE.Mesh(g, mats.fork_pinion_left)); PartTree.refresh(fPinLMesh); });
+loader.load('/meshes_full/fork_pinion_right.stl', (g) => { g.translate(-211.5, 202.0, 0); fPinRMesh.add(new THREE.Mesh(g, mats.fork_pinion_right)); PartTree.refresh(fPinRMesh); });
 const fNutMesh = regBody('fork_t8_nut', forkGroup, mats.fork_t8_nut);
 const fFastMesh = regBody('fork_mid_fasteners', forkGroup, mats.fork_mid_fasteners);
 const fTinesMesh = regBody('fork_tines', forkGroup, mats.fork_tines);
@@ -532,53 +520,67 @@ window.setExplode = (pct) => {
   bodyMeshes.battery_lid.position.set(-60 * k, 0, 102 * k);
 };
 
-window.setVis = (name, state) => {
-  if (name === 'fork') forkGroup.visible = (state !== 'off');
-  else if (name === 'sw') { fSwMesh.visible = (state !== 'off'); }
-  else if (name === 'hold') {
-    fHoldMesh.visible = (state !== 'off'); fHoldHwMesh.visible = (state !== 'off');
-    mats.fork_hold_rails.transparent = (state === 'xray');
-    mats.fork_hold_rails.opacity = (state === 'xray') ? 0.28 : 1.0;
-    mats.fork_hold_rails.depthWrite = (state !== 'xray');
-  }
-  else if (name === 'cover') {
-    fCoverMesh.visible = (state !== 'off');
-    fCoverHwMesh.visible = (state !== 'off');
-    mats.fork_top_cover.transparent = (state === 'xray');
-    mats.fork_top_cover.opacity = (state === 'xray') ? 0.28 : 1.0;
-    mats.fork_top_cover.depthWrite = (state !== 'xray');
-  }
-  else if (name === 'baycov') {
-    fBayCovMesh.visible = (state !== 'off');
-    fBayCovHwMesh.visible = (state !== 'off');
-    mats.fork_bay_cover.transparent = (state === 'xray');
-    mats.fork_bay_cover.opacity = (state === 'xray') ? 0.28 : 1.0;
-    mats.fork_bay_cover.depthWrite = (state !== 'xray');
-  }
-  else if (name === 'tray') {
-    trayGroup.visible = (state !== 'off');
-    mats.tray_deck.transparent = (state === 'xray');
-    mats.tray_deck.opacity = (state === 'xray') ? 0.30 : 1.0;
-    mats.tray_deck.depthWrite = (state !== 'xray');
-  } else if (name === 'legs') {
-    legMeshes.forEach(g => g.visible = (state !== 'off'));
-    for (const k of ['body_mount','bearing_bot','bearing_top','bearing_pinion','m8_hardware','servo_body','servo_spline','alum_horn','gear_20t','carriage_pod','motor_housing','motor_shaft','pinion','retainer','gantry_plate','v_wheels','pinion_cover','motor_cap']) {
-      mats[k].transparent = (state === 'xray'); mats[k].opacity = (state === 'xray') ? 0.35 : 1.0; mats[k].depthWrite = (state !== 'xray');
-    }
-  } else if (name === 'body') {
-    const show = (state !== 'off');
-    colGroup.visible = show; plugGroup.visible = show; collarGroup.visible = show; batGroup.visible = show;
-    hoodUpperHolder.visible = show; hoodLowerHolder.visible = show;
-  } else if (name === 'rails') {
-    const show = (state !== 'off'); railsGroup.visible = show; crossFixedGroup.visible = show; crossTurnGroup.visible = show;
-    rackMountsGroup.visible = show; sensorsEnvGroup.visible = show; sensorPodHolders.forEach(g => g.visible = show);
-  } else if (name === 'racks') {
-    racksRefGroup.visible = (state !== 'off'); refLoadMesh.visible = (state !== 'off');
-    mats.rack_bays.transparent = (state === 'xray'); mats.rack_bays.opacity = (state === 'xray') ? 0.22 : 0.85; mats.rack_bays.depthWrite = (state !== 'xray');
-    mats.ref_load.transparent = (state === 'xray'); mats.ref_load.opacity = (state === 'xray') ? 0.36 : 0.92; mats.ref_load.depthWrite = (state !== 'xray');
-  }
-  ['solid', 'xray', 'off'].forEach(s => { const el = document.getElementById(`v-${name}-${s}`); if (el) el.classList.toggle('active', s === state); });
-};
+// ---- parts tree: labels use the part IDs of the dashboard catalog (PRINT_PARTS_CATALOG)
+const podSpec = (sc, label) => ({ label, color: '#2e8ee6', children: [
+  { label: 'Turning carriage', color: '#2e8ee6', children: [
+    { label: 'P01 carriage pod + 40T + arm', color: '#2e8ee6', parts: [sc + '/carriage_pod'] },
+    { label: 'P02 motor cap', color: '#1b4a99', parts: [sc + '/motor_cap'] },
+    { label: 'P03 pinion cover', color: '#8fd0ff', parts: [sc + '/pinion_cover'] },
+    { label: 'XP-LCM deadbolt trigger cam', color: '#f59e0b', parts: [sc + '/cp_pod_cam'] },
+    { label: 'MT0134 gantry plate + V-wheels', color: '#22262d', parts: [sc + '/gantry_plate', sc + '/v_wheels'] },
+    { label: 'Climb motor (4632-370)', color: '#b4bcc8', parts: [sc + '/motor_housing', sc + '/bearing_pinion'] },
+    { label: 'Fasteners', color: '#9aa5b4', parts: [sc + '/fasteners_turn', sc + '/screws_cap'] },
+    { label: 'Sensors (P08/P09 Hall)', color: '#06b6d4', parts: [sc + '/sensors_pod_turn', sc + '/sensors_hardware'] },
+  ] },
+  { label: 'Climb drive: P06 pinion + shaft', color: '#eb7a24', parts: [sc + '/motor_shaft', sc + '/pinion', sc + '/retainer', sc + '/screw_pinion'] },
+  { label: 'P04 body mount (fixed)', color: '#33b873', parts: [sc + '/body_mount', sc + '/bearing_bot', sc + '/bearing_top', sc + '/m8_hardware', sc + '/fasteners_fixed', sc + '/sensors_pod_fixed'] },
+  { label: 'Swivel servo: TD-8125MG + P05 20T', color: '#c41e24', parts: [sc + '/servo_body', sc + '/gear_20t', sc + '/alum_horn', sc + '/servo_spline', sc + '/fasteners_gear'] },
+] });
+const crossSpec = (key, label) => ({ label, color: '#7c8a9c', children: [
+  { label: 'Turntable: rail piece, rack, rotor, pivot', color: '#a8b2c0', parts: ['xp_rail', 'xp_rack', 'xp_rotor', 'xp_pivot_608zz', 'xp_pivot_m8_stack', 'xp_rotor_screws', 'xp_stop_pin', 'xp_tnuts'].map(k => key + '/' + k) },
+  { label: 'Center-Presence deadbolt (XP-LBK, XP-LRC, pin, spring)', color: '#22c55e', parts: [key + '/deadbolt'] },
+] });
+const TREE = { label: 'Everything', open: true, children: [
+  { label: 'Robot', color: '#2e8ee6', open: true, children: [
+    { label: 'Swivel legs', color: '#2e8ee6', children: [podSpec('H1', 'H1 upper leg'), podSpec('H2', 'H2 lower leg (mirrored)')] },
+    { label: 'Column + leg hoods', color: '#a855f7', children: [
+      { label: 'M-COL column + anti-crush plugs', color: '#cbd5e1', parts: ['column_bar', 'anti_crush_inserts'] },
+      { label: 'P10-UP / P10-LO leg hoods', color: '#a855f7', parts: ['leg_hood_upper', 'leg_hood_lower'] },
+    ] },
+    { label: 'Body', color: '#1f7a4d', children: [
+      { label: 'B01 body collar', color: '#1f7a4d', parts: ['body_collar', 'body_fasteners'] },
+      { label: 'B03 battery pod + pack', color: '#66bb6a', parts: ['battery_pod', 'battery_lid', 'battery_pack'] },
+      { label: 'B04 tray, boom, wishbone, load cell', color: '#0ea5e9', parts: ['tray_boom', 'live_wishbone', 'load_cell', 'tray_deck'] },
+    ] },
+    { label: 'Forklift (Objects Compartment)', color: '#f97316', children: [
+      { label: 'R46A/B deck, R47 cradle, R48 tie', color: '#26a69a', parts: ['compartment_deck', 'fork_rear_cradle', 'fork_under_tie'] },
+      { label: 'Base MGN rails + drive (NEMA17, T8)', color: '#00897b', parts: ['fork_base_rails', 'fork_drive'] },
+      { label: 'Stage 1 carriage + T8 nut', color: '#43a047', parts: ['fork_mid_stage', 'fork_t8_nut', 'fork_mid_fasteners'] },
+      { label: 'R51/R52 1:2 rack pinions', color: '#eab308', parts: ['fork_pinion_left', 'fork_pinion_right'] },
+      { label: 'Stage 2 fork tines', color: '#f97316', parts: ['fork_tines'] },
+      { label: 'R57 hold-down rails', color: '#6366f1', parts: ['fork_hold_rails', 'fork_hold_fasteners'] },
+      { label: 'R56 top motor + tail cover', color: '#0e7490', parts: ['fork_top_cover', 'fork_cover_fasteners'] },
+      { label: 'R58 shroud + front L-shield', color: '#0284c7', parts: ['fork_bay_cover', 'fork_bay_cover_fasteners'] },
+      { label: 'Limit switches (KW4-3Z-3)', color: '#16a34a', parts: ['fork_limit_switches'] },
+    ] },
+  ] },
+  { label: 'Rack', color: '#94a3b8', open: true, children: [
+    { label: '2020 rails + in-slot racks (RK-*)', color: '#94a3b8', parts: ['rails_vert', 'racks_vert', 'rails_horiz', 'racks_horiz'] },
+    { label: 'Crossings', color: '#7c8a9c', children: [
+      { label: 'Fixed brackets + pivot housings', color: '#7c8a9c', parts: ['crossings_fixed'] },
+      crossSpec('X_b0_lo', 'Bay 0 lower crossing'), crossSpec('X_b0_up', 'Bay 0 upper crossing'),
+      crossSpec('X_b1_lo', 'Bay 1 lower crossing'), crossSpec('X_b1_up', 'Bay 1 upper crossing'),
+      { label: 'Alignment magnets', color: '#e11d48', parts: ['crossing_magnets'] },
+    ] },
+    { label: 'Rail + crossing mounts', color: '#fb7185', parts: ['rack_mounts', 'rack_mount_hw'] },
+    { label: '2-bay shelf racks', color: '#64748b', state: 'ghost', parts: ['rack_bays'] },
+    { label: 'Load (skid)', color: '#eab308', parts: ['ref_load'] },
+  ] },
+] };
+const tree = new PartTree(document.getElementById('part-tree'), (key) => HOLDERS[key]);
+tree.build(TREE);
+const unlisted = Object.keys(HOLDERS).filter(k => !JSON.stringify(TREE).includes('"' + k + '"') && !/\/(cp_|deadbolt)/.test(k));
+if (unlisted.length) console.warn('parts not in the tree:', unlisted);
 
 window.resetCam = () => { camera.position.set(520, 440, 680); controls.target.set(180, 250, -40); controls.update(); };
 window.focusForklift = () => { camera.position.set(poseX + 340, 280 + poseZ, 300); controls.target.set(poseX + 180, 185 + poseZ, 150); controls.update(); };
@@ -695,6 +697,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
+        if self.path.startswith("/web/"):                       # shared JS components (sim/web/)
+            fpath = os.path.join(WEB_DIR, os.path.basename(self.path.split("?", 1)[0]))
+            if os.path.isfile(fpath):
+                with open(fpath, "rb") as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+
         if self.path.startswith("/meshes_pod/") or self.path.startswith("/meshes_full/"):
             base = POD_MESH_DIR if self.path.startswith("/meshes_pod/") else FULL_MESH_DIR
             fname = os.path.basename(self.path.split("?", 1)[0])
@@ -725,7 +739,7 @@ def main():
         raise RuntimeError("No free port in 8896..8911")
 
     url = f"http://127.0.0.1:{port}/"
-    print(f"Full Robot + Embedded Forklift Studio -> {url}")
+    print(f"RackLift5 robot view -> {url}")
     threading.Timer(0.4, lambda: webbrowser.open(url)).start()
     try:
         srv.serve_forever()
