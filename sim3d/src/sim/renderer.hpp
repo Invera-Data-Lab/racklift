@@ -10,6 +10,7 @@
 //   fork mid / pinions / tines   robot . T(0, ratio * fork, 0) [. pinion spin about its centre] / robot . T(0, fork, 0)
 //   load                   T(load pose)
 #pragma once
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -39,7 +40,9 @@ public:
     void begin(const Camera3D& cam, Color background);
     void draw(const SceneState& s, const Camera3D& cam);   // opaque parts, then see-through parts far to near
     void end();
-    bool outlines = true;                                  // CAD-style edges: silhouettes, creases, part borders
+    bool outlines = false;                                 // CAD-style edges: silhouettes, creases, part borders (E)
+    std::set<std::string> hidden;                         // part keys not drawn (--hide, for checking views)
+    bool textures = false;                                 // procedural PETG / aluminium / steel textures (T)
     int part_count() const { return static_cast<int>(rig_.parts.size()); }
 
 private:
@@ -59,7 +62,7 @@ private:
     int edge_normal_loc_ = -1, edge_depth_loc_ = -1, id_loc_ = -1;
     unsigned int fbo_ = 0, color_tex_ = 0, normal_tex_ = 0, depth_tex_ = 0;
     int tw_ = 0, th_ = 0;
-    int light_loc_ = -1, key_loc_ = -1, metal_loc_ = -1, rough_loc_ = -1, kind_loc_ = -1, axis_loc_ = -1;
+    int light_loc_ = -1, tex_loc_ = -1, metal_loc_ = -1, rough_loc_ = -1, kind_loc_ = -1, axis_loc_ = -1;
     std::unordered_map<std::string, int> brush_axis_;     // longest dimension of each mesh (aluminium brushing)
     std::vector<Draw> list_;
 };

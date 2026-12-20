@@ -403,6 +403,7 @@ regBody('battery_pack', batGroup, mats.battery_pack);
 let mode = 'auto', poseX = 0, poseZ = 0, swL = 0, swU = 0, forkMm = 0;
 let tx = 0, tz = 0, tsw = 0, tFork = 0;
 let animSpeed = 1.0, explodeK = 0.0, carryingLoad = false, loadBayX = 0.0, loadShelfZ = 0.0;
+if (new URLSearchParams(location.search).has('still')) { mode = 'manual'; animSpeed = 0; }   // ?still=1: hold at home
 const BAYS = [0.0, BAY_P];
 const crossAng = { b0_lo: 0, b0_up: 0, b1_lo: 90, b1_up: 90 };
 const SPD = { x: 185, z: 175, sw: 95, fork: 210 };

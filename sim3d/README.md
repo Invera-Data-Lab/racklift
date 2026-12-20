@@ -34,7 +34,7 @@ sim3d/config/robot.json (motor / servo / stepper specs, payload)            │
 | Rig loader | `src/sim/rig.*` | Reads `robot_rig.json` and `config/robot.json` |
 | Physics | `src/sim/physics.*` | Jolt: robot on a rail slider (rebuilt along z or x when the legs swivel), force-limited fork stage, payload fixed to a shelf or the tines |
 | Simulated hardware | `src/sim/sim_hal.*` | DC worm-gear motor line (stall / no-load), self-locking hold, servo slew, stepper with accel ramp and lost-step detection, deadbolt and rail-gap checks, sensors |
-| Renderer | `src/sim/renderer.*` | Full-detail GLBs placed with the same transform chain as the dashboard's robot view; even global lighting (ambient + camera headlight) with each part's colour / metalness / roughness from the web view; CAD-style outlines (silhouettes, creases and borders between touching parts, from an off-screen normal / part-id / depth buffer); procedural PETG layer lines, brushed aluminium, steel grain; see-through parts drawn back to front |
+| Renderer | `src/sim/renderer.*` | Full-detail GLBs placed with the same transform chain as the dashboard's robot view; the web robot view's exact look (three.js r160 MeshStandardMaterial: same hemisphere + sun, same per-part colour / metalness / roughness, same 42 deg camera; measured within 2 % per channel); optional CAD-style outlines (E) and procedural material textures (T); procedural PETG layer lines, brushed aluminium, steel grain; see-through parts drawn back to front |
 | Grid + rulers | `src/sim/ruler.*` | Fading 50 mm floor grid, 100 mm back-wall grid, X / Y / Z rulers (10 mm ticks, 100 mm labels) in mm or cm |
 | Report | `src/sim/report.*` | Climb force (stall / rated), self-lock hold, fork force, load moment at full reach, swivel torque, cycle result |
 
@@ -59,6 +59,8 @@ bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear faul
 **Space** pause, **U** mm / cm, **R** grid + rulers on / off, **E** edge outlines on / off.
 The floor grid is 50 mm squares; the X (red), Y (green) and Z (blue) rulers start at the rack origin (bay 0, rail floor),
 with ticks every 10 mm and numbers every 100 mm (10 cm). `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
+`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--outlines`, `--light`.
+To compare with the web view: open `/stage/robot/?still=1` (holds the robot at home) and run the sim with `--at 0.3 --no-rulers`.
 
 ## Model limits (read before trusting a number)
 * Masses are CAD volume x density (`cad/export_rig.py`); weigh the real parts.

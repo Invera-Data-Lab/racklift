@@ -67,6 +67,7 @@ def chunks(mesh: trimesh.Trimesh) -> trimesh.Scene:
     visible), then split into pieces raylib can index with 16 bits"""
     shaded = mesh.copy()
     shaded.unmerge_vertices()
+    shaded.vertex_normals = np.repeat(shaded.face_normals, 3, axis=0)   # one normal per face, stored per corner
     scene = trimesh.Scene()
     if len(shaded.vertices) <= MAX_VERTS:
         scene.add_geometry(shaded)
@@ -96,8 +97,9 @@ def main():
             name = fn[:-4]
             full = trimesh.load(os.path.join(src, fn), force="mesh")
             light = lighten(full, a.ratio, a.max_error)
-            chunks(full).export(os.path.join(FULL, folder, name + ".glb"))
-            chunks(light).export(os.path.join(LIGHT, folder, name + ".glb"))
+            # include_normals: trimesh leaves normals out of a GLB unless asked, and without them raylib cannot shade
+            chunks(full).export(os.path.join(FULL, folder, name + ".glb"), include_normals=True)
+            chunks(light).export(os.path.join(LIGHT, folder, name + ".glb"), include_normals=True)
             manifest[f"{folder}/{name}"] = {
                 "full_tris": int(len(full.faces)), "light_tris": int(len(light.faces)),
                 "volume_error": round(abs(volume(light) - volume(full)) / max(volume(full), 1e-9), 4),

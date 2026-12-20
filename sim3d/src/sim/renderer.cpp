@@ -27,9 +27,8 @@ void main() {
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 })";
 
-// Lighting: even light that follows the camera - soft ambient + headlight + a key light from the camera's upper left
-// (faces of different orientation get distinct shades) - with each part's colour / metalness / roughness from the web
-// robot view; the outline pass (EDGE_FS) draws silhouettes, creases and part borders. Linear -> sRGB.
+// Lighting = the web robot view's exactly (three.js r160 MeshStandardMaterial, see the shader); optional procedural
+// textures and CAD-style outlines (EDGE_FS) are off by default so the sim matches the web view.
 // Procedural surface textures from the part's own coordinates (no UVs needed), faded out once their features get
 // smaller than about a pixel so distant parts do not shimmer:
 //   matKind 0 PETG print: 0.2 mm layer lines + satin speckle     1 aluminium: brushed streaks along brushAxis
@@ -39,17 +38,19 @@ in vec3 fragPos;
 in vec3 fragNormal;
 in vec3 objPos;
 uniform int matKind;
+uniform int textures;       // 0: plain colours like the web view (default), 1: procedural material textures
 uniform int brushAxis;
 uniform vec4 colDiffuse;
 uniform vec3 viewPos;
-uniform vec3 keyDir;        // towards the key light: fixed relative to the camera (upper left), set each frame
 uniform float metalness;
 uniform float roughness;
 uniform float objectId;     // per part instance, for the outline pass (borders between touching parts)
 layout(location = 0) out vec4 finalColor;
 layout(location = 1) out vec4 outNormalId;
 
-const float AMBIENT = 0.40, HEADLIGHT = 0.25, KEY = 0.70;
+const float PI = 3.14159265;
+const vec3 SUN_DIR = normalize(vec3(350.0, -520.0, 750.0));
+const vec3 SKY = vec3(0.7084, 0.8228, 0.9911), GROUND = vec3(0.0129, 0.0222, 0.0437);   // #dbeafe / #1e293b, linear
 
 float hash(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
@@ -67,7 +68,8 @@ float visible(float size_mm) { return clamp(1.5 - length(fwidth(objPos)) / size_
 void main() {
     vec3 base = pow(colDiffuse.rgb, vec3(2.2));                      // sRGB -> linear
     float rough = roughness;
-    if (matKind == 0) {                                              // FDM PETG: layer lines + satin speckle
+    if (textures == 0) {
+    } else if (matKind == 0) {                                       // FDM PETG: layer lines + satin speckle
         float layer = 0.5 + 0.5 * cos(objPos.z * 6.2831853 / 0.2);
         base *= 1.0 - 0.05 * layer * visible(0.2);                 // subtle: never hide engraved IDs or edges
         base *= 0.98 + 0.04 * vnoise(objPos * 3.0) * visible(0.35);
@@ -80,20 +82,25 @@ void main() {
         base *= 0.96 + 0.06 * vnoise(objPos * 12.0) * visible(0.08);
     }
 
+    // three.js r160 MeshStandardMaterial with the web view's lights (physical units, no tone mapping):
+    //   HemisphereLight(#dbeafe, #1e293b, 1.35) + DirectionalLight(white, 1.5) at (350, 750, 520) in the web view's
+    //   y-up frame = (350, -520, 750) here. Lambert diffuse * (1 - metalness) + GGX (Smith-correlated, Schlick).
     vec3 n = normalize(fragNormal);
     vec3 v = normalize(viewPos - fragPos);
-    if (dot(n, v) < 0.0) n = -n;                                     // open / thin surfaces: light the side we see
-    // even global light: soft ambient everywhere + a headlight from the camera, so every part is lit the same way from
-    // any angle; the outline pass draws the borders that show the shapes
-    // + a moderate key light from the camera's upper left: faces turned different ways (a bracket's face vs its bent
-    // flange) get clearly different shades, and since it moves with the camera nothing is ever left in the dark
-    float ndv = max(dot(n, v), 0.0);
-    float ndl = max(dot(n, normalize(keyDir)), 0.0);
-    vec3 diffuse = base * (1.0 - 0.45 * metalness);
-    vec3 tint = mix(vec3(0.93, 0.95, 1.00), vec3(1.04, 1.04, 1.02), 0.5 * n.z + 0.5);
-    vec3 c = diffuse * tint * (AMBIENT + HEADLIGHT * ndv + KEY * ndl);
-    float a = max(rough * rough, 0.02);
-    c += vec3(pow(ndv, 2.0 / (a * a)) * (0.03 + 0.35 * metalness) * 0.5);      // soft highlight back to the eye
+    if (dot(n, v) < 0.0) n = -n;
+    vec3 l = SUN_DIR, h = normalize(l + v);
+    float ndl = clamp(dot(n, l), 0.0, 1.0), ndv = clamp(dot(n, v), 1e-4, 1.0), ndh = clamp(dot(n, h), 0.0, 1.0), vdh = clamp(dot(v, h), 0.0, 1.0);
+    vec3 diffuse = base * (1.0 - metalness);
+    vec3 hemi = mix(GROUND, SKY, 0.5 * n.z + 0.5) * 1.35;
+    vec3 c = diffuse / PI * (hemi + vec3(1.5) * ndl);               // physical light units (three.js r155+), measured
+    float r = max(rough, 0.0525), a = r * r, a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    float D = a2 / (PI * d * d);
+    float gv = ndl * sqrt(a2 + (1.0 - a2) * ndv * ndv), gl = ndv * sqrt(a2 + (1.0 - a2) * ndl * ndl);
+    float Vis = 0.5 / max(gv + gl, 1e-6);
+    vec3 F0 = mix(vec3(0.04), base, metalness);
+    vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+    c += F * (Vis * D) * 1.5 * ndl;
     finalColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), colDiffuse.a);
     outNormalId = vec4(n * 0.5 + 0.5, objectId);
 })";
@@ -175,13 +182,13 @@ Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : r
     shader_.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(shader_, "matModel");
     shader_.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(shader_, "viewPos");
     id_loc_ = GetShaderLocation(shader_, "objectId");
-    key_loc_ = GetShaderLocation(shader_, "keyDir");
     edge_ = LoadShaderFromMemory(nullptr, EDGE_FS);
     edge_normal_loc_ = GetShaderLocation(edge_, "normalTex");
     edge_depth_loc_ = GetShaderLocation(edge_, "depthTex");
     metal_loc_ = GetShaderLocation(shader_, "metalness");
     rough_loc_ = GetShaderLocation(shader_, "roughness");
     kind_loc_ = GetShaderLocation(shader_, "matKind");
+    tex_loc_ = GetShaderLocation(shader_, "textures");
     axis_loc_ = GetShaderLocation(shader_, "brushAxis");
     for (const Part& p : rig.parts) {
         const std::string& mesh = mesh_of(p);
@@ -270,6 +277,7 @@ void Renderer::collect(const SceneState& s, std::vector<Draw>& out) const {
     const double rail_z[2] = {rig_.rail_z_lower, rig_.rail_z_upper};
     const double climb_ang = (s.z + s.x) / rig_.climb_pinion_r;                      // rad, pinion rolling on the rack
     for (const Part& p : rig_.parts) {
+        if (hidden.count(p.key)) continue;
         const std::string& g = p.group;
         if (in(g, "world")) {
             out.push_back({&p, MatrixIdentity()});
@@ -341,11 +349,8 @@ void Renderer::draw(const SceneState& s, const Camera3D& cam) {
     const std::vector<Draw>& list = list_;
     const Vector3 camera_m = cam.position;
     SetShaderValue(shader_, shader_.locs[SHADER_LOC_VECTOR_VIEW], &camera_m, SHADER_UNIFORM_VEC3);
-    const Vector3 back = Vector3Normalize(Vector3Subtract(cam.position, cam.target));
-    const Vector3 right = Vector3Normalize(Vector3CrossProduct(cam.up, back));
-    const Vector3 up = Vector3CrossProduct(back, right);
-    const Vector3 key = Vector3Normalize(Vector3Add(Vector3Add(Vector3Scale(back, 0.45f), Vector3Scale(up, 0.70f)), Vector3Scale(right, -0.55f)));
-    SetShaderValue(shader_, key_loc_, &key, SHADER_UNIFORM_VEC3);
+    const int tex = textures ? 1 : 0;
+    SetShaderValue(shader_, tex_loc_, &tex, SHADER_UNIFORM_INT);
     std::vector<Draw> clear;
     int instance = 0;
     rlDrawRenderBatchActive();
