@@ -190,10 +190,21 @@ Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : r
     kind_loc_ = GetShaderLocation(shader_, "matKind");
     tex_loc_ = GetShaderLocation(shader_, "textures");
     axis_loc_ = GetShaderLocation(shader_, "brushAxis");
-    for (const Part& p : rig.parts) {
+    build_dir_ = build_dir;
+    load_models();
+}
+
+void Renderer::set_light(bool light) {
+    if (light == light_) return;
+    light_ = light;
+    load_models();                                              // the other detail set loads the first time it is used
+}
+
+void Renderer::load_models() {
+    for (const Part& p : rig_.parts) {
         const std::string& mesh = mesh_of(p);
         if (models_.count(mesh)) continue;
-        const std::string path = build_dir + "/" + mesh;
+        const std::string path = build_dir_ + "/" + mesh;
         Model m = LoadModel(path.c_str());
         if (m.meshCount == 0) { std::fprintf(stderr, "renderer: could not load %s\n", path.c_str()); continue; }
         for (int i = 0; i < m.materialCount; ++i) m.materials[i].shader = shader_;
@@ -229,6 +240,7 @@ void Renderer::ensure_target(int w, int h) {
     normal_tex_ = rlLoadTexture(nullptr, w, h, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1);
     depth_tex_ = rlLoadTextureDepth(w, h, false);
     depth_texture_24bit(depth_tex_, w, h);
+    rlTextureParameters(color_tex_, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_LINEAR);   // smooth when scaled up
     rlEnableFramebuffer(fbo_);
     rlFramebufferAttach(fbo_, color_tex_, RL_ATTACHMENT_COLOR_CHANNEL0, RL_ATTACHMENT_TEXTURE2D, 0);
     rlFramebufferAttach(fbo_, normal_tex_, RL_ATTACHMENT_COLOR_CHANNEL1, RL_ATTACHMENT_TEXTURE2D, 0);
@@ -238,7 +250,8 @@ void Renderer::ensure_target(int w, int h) {
 }
 
 void Renderer::begin(const Camera3D& cam, Color background) {
-    ensure_target(GetRenderWidth(), GetRenderHeight());
+    const float k = std::clamp(render_scale, 0.25f, 1.0f);    // 3D drawn at a fraction of the screen's pixels
+    ensure_target(std::max(1, int(GetRenderWidth() * k)), std::max(1, int(GetRenderHeight() * k)));
     rlDrawRenderBatchActive();
     rlEnableFramebuffer(fbo_);
     rlViewport(0, 0, tw_, th_);

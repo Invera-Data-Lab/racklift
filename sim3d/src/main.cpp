@@ -19,6 +19,7 @@
 #include <rlgl.h>
 
 #include "control/controller.hpp"
+#include "sim/hmi.hpp"
 #include "sim/renderer.hpp"
 #include "sim/ruler.hpp"
 #include "sim/report.hpp"
@@ -34,6 +35,8 @@ struct Args {
     double payload = -1, shot_at = 8.0;
     float cam[6] = {0, 0, 0, 0, 0, 0};
     std::string hide;
+    int bench = 0;
+    float scale = 0.75f;                                    // 3D render scale (75 %: smooth on high-DPI screens)
     bool has_cam = false;
     std::string shot;
     int cycles = 1;
@@ -48,9 +51,11 @@ Args parse(int argc, char** argv) {
         else if (is("--no-self-lock")) a.no_self_lock = true;
         else if (is("--mirror-mouse")) a.mirror_mouse = true;
         else if (is("--light")) a.light = true;
+        else if (is("--scale") && i + 1 < argc) a.scale = float(std::atof(argv[++i]));   // 3D render scale (0.25 .. 1)
         else if (is("--no-outlines")) a.outlines = false;
         else if (is("--outlines")) a.outlines = true;
         else if (is("--no-rulers")) a.rulers = false;
+        else if (is("--bench") && i + 1 < argc) a.bench = std::atoi(argv[++i]);   // time N frames: simulation vs drawing
         else if (is("--hide") && i + 1 < argc) a.hide = argv[++i];      // comma-separated part keys
         else if (is("--payload") && i + 1 < argc) a.payload = std::atof(argv[++i]);
         else if (is("--cycles") && i + 1 < argc) a.cycles = std::atoi(argv[++i]);
@@ -127,8 +132,7 @@ struct Orbit {
 
 // HUD fonts (sim3d/assets/fonts, IBM Plex, SIL Open Font License): Sans for labels and buttons, Mono for live
 // readings so digits stay aligned. Loaded at 2x for sharp text on high-DPI screens; raylib's font if a file is missing.
-struct Fonts { Font sans{}, bold{}, mono{}; };
-Fonts g_font;
+sim::hmi::Fonts g_font;
 Font load_font(const char* file) {
     const std::string path = std::string("sim3d/assets/fonts/") + file;
     int cps[97];                                         // printable ASCII + middle dot + degree sign
@@ -143,20 +147,12 @@ Font load_font(const char* file) {
 }
 void text(const Font& f, const char* s, float x, float y, float size, Color c) { DrawTextEx(f, s, {x, y}, size, 0.0f, c); }
 
-bool button(Rectangle r, const char* label, bool active = false) {
-    const bool hover = CheckCollisionPointRec(GetMousePosition(), r);
-    DrawRectangleRec(r, active ? Color{37, 99, 235, 255} : hover ? Color{51, 65, 85, 255} : Color{30, 41, 59, 255});
-    DrawRectangleLinesEx(r, 1, Color{71, 85, 105, 255});
-    text(g_font.sans, label, r.x + 10, r.y + (r.height - 15) / 2, 15, RAYWHITE);
-    return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
-}
-
 // the rack seen from the front: bays across, shelves up; robot, load and crossing locks
 void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal) {
-    DrawRectangleRec(area, Color{15, 23, 42, 230});
-    DrawRectangleLinesEx(area, 1, Color{51, 65, 85, 255});
-    text(g_font.bold, "RACK  ·  front view", area.x + 10, area.y + 6, 13, Color{148, 163, 184, 255});
-    const float x0 = area.x + 40, x1 = area.x + area.width - 40, z0 = area.y + area.height - 22, z1 = area.y + 34;
+    namespace H = sim::hmi;
+    const H::Ui ui{g_font};
+    ui.section(area, "RACK  ·  FRONT VIEW");
+    const float x0 = area.x + 40, x1 = area.x + area.width - 40, z0 = area.y + area.height - 22, z1 = area.y + 50;
     const double xr = rig.bay_pitch * (rig.bays - 1), zr = rig.climb_max;
     auto X = [&](double x) { return float(x0 + (x1 - x0) * x / xr); };
     auto Z = [&](double z) { return float(z0 - (z0 - z1) * z / zr); };
@@ -168,26 +164,29 @@ void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal) 
             text(g_font.mono, TextFormat("S%d", int(s) + 1), X(rig.bay_pitch * b) + 38, Z(rig.shelves_z[s]) - 7, 11, Color{100, 116, 139, 255});
         }
         const bool locked = hal.crossing_locked(b);
-        DrawCircleV({X(rig.bay_pitch * b), Z(0)}, 7, locked ? Color{220, 38, 38, 255} : Color{34, 197, 94, 255});
+        ui.lamp({X(rig.bay_pitch * b), Z(0)}, 6, locked ? H::ALARM_C : H::RUN_C, true);
     }
     DrawLineEx({X(0), Z(0)}, {X(xr), Z(0)}, 3, Color{100, 116, 139, 255});
     double lx, ly, lz;
     hal.load_pose(lx, ly, lz);
     DrawRectangleV({X(lx) + 8, Z(lz + 3.6) - 12}, {22, 10}, Color{234, 179, 8, 255});
     DrawRectangleV({X(hal.x()) - 7, Z(hal.z()) - 30}, {14, 30}, Color{46, 142, 230, 255});
-    text(g_font.sans, "deadbolt:  red locked  ·  green unlocked", area.x + 10, area.y + 22, 11, Color{100, 116, 139, 255});
+    ui.label("deadbolt  red = locked  ·  green = unlocked", area.x + 10, area.y + 26, 10, H::DIM);
 }
 
 int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, const std::string& build,
                const std::string& shot, double shot_at, bool mirror_mouse, bool light, const float* cam0, bool outlines,
-               const std::string& hide, bool rulers) {
+               const std::string& hide, bool rulers, int bench, float scale) {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
     InitWindow(1440, 900, "RackLift5 sim - controller + Jolt physics");
     g_font = {load_font("IBMPlexSans-Medium.ttf"), load_font("IBMPlexSans-SemiBold.ttf"), load_font("IBMPlexMono-Medium.ttf")};
     rlSetClipPlanes(0.02, 50.0);                        // the scene is ~1 m: a tight depth range keeps faces in order
-    SetTargetFPS(60);
+    SetTargetFPS(bench > 0 ? 0 : 60);
+    double t_sim = 0, t_draw = 0;
+    int frames = 0;
     sim::Renderer renderer(rig, build, light);
     renderer.outlines = outlines;
+    renderer.render_scale = scale;
     for (size_t b = 0; b < hide.size();) {
         size_t e = hide.find(',', b);
         renderer.hidden.insert(hide.substr(b, e == std::string::npos ? std::string::npos : e - b));
@@ -202,16 +201,18 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
     if (cam0) { orbit.yaw = cam0[0]; orbit.pitch = cam0[1]; orbit.dist = cam0[2]; orbit.target = {cam0[3], cam0[4], cam0[5]}; }
     double speed = 1.0, acc = 0;
     bool paused = false, ghost = true, units_cm = false, show_ruler = rulers;
+    int sel_bay = 0, sel_shelf = 0, fps_cap = 60;
+    double sim_ms = 0;                                         // physics + controller time of the last frame              // operator panel: command target, frame-rate cap
     const sim::Ruler ruler = sim::Ruler::for_rack(rig);
     const double dt = 1.0 / p.physics_hz;
-    const Rectangle panel{12, 12, 430, 740};
+    Rectangle panel{12, 12, 404, 876};
 
     while (!WindowShouldClose()) {
         const auto st = ctl.status();
         const int bay = st.bay, other = (bay + 1) % rig.bays;
         // keys
         if (IsKeyPressed(KEY_A)) { ctl.stop(); ctl.run_demo_cycle(true); }
-        for (int s = 0; s < 4; ++s) if (IsKeyPressed(KEY_ONE + s)) ctl.go_to(bay, s);
+        for (int s = 0; s < 4; ++s) if (IsKeyPressed(KEY_ONE + s)) { sel_shelf = s; ctl.go_to(bay, s); }
         if (IsKeyPressed(KEY_B)) ctl.go_to(other, std::max(0, st.shelf));
         if (IsKeyPressed(KEY_P)) ctl.pick(bay, std::max(0, st.shelf));
         if (IsKeyPressed(KEY_L)) ctl.place(bay, std::max(0, st.shelf));
@@ -232,8 +233,13 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         if (!shot.empty()) acc = std::max(0.0, shot_at - hal.now_s());           // screenshot mode: jump to the time
         if (!paused) {
             acc += shot.empty() ? GetFrameTime() * speed : 0.0;
+            const double t0 = GetTime();
+            if (bench > 0) acc = 1.0 / 60.0;                   // bench: always simulate one 60 fps frame of robot time
             for (int n = 0; acc >= dt && n < (shot.empty() ? 4000 : 1000000); ++n) { hal.tick(dt); ctl.step(); acc -= dt; }
+            t_sim += GetTime() - t0;
+            sim_ms = 1000.0 * (GetTime() - t0);
         }
+        panel.height = float(GetScreenHeight() - 24);
         orbit.update(!CheckCollisionPointRec(GetMousePosition(), panel));
         const auto now = ctl.status();                  // after this frame's simulation (the HUD shows the present)
 
@@ -242,6 +248,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         for (int b = 0; b < rig.bays; ++b) { sc.crossing_deg.push_back(hal.crossing_deg(b)); sc.crossing_locked.push_back(hal.crossing_locked(b)); }
         hal.load_pose(sc.load_x, sc.load_y, sc.load_z);
 
+        const double t_draw0 = GetTime();
         BeginDrawing();
         ClearBackground(Color{16, 21, 31, 255});
         const Camera3D cam = orbit.cam();
@@ -252,58 +259,111 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         renderer.end();
         if (show_ruler) ruler.draw_labels(cam, g_font.mono, units_cm);
 
-        // HUD
-        DrawRectangleRec(panel, Color{18, 24, 34, 235});
-        DrawRectangleLinesEx(panel, 1, Color{51, 65, 85, 255});
-        int y = 22;
-        auto line = [&](const char* txt, Color c = RAYWHITE, int size = 16, const Font* f = nullptr) {
-            text(f ? *f : g_font.sans, txt, 26, float(y), float(size), c); y += size + 6; };
-        auto value = [&](const char* txt, Color c = Color{226, 232, 240, 255}) { line(txt, c, 15, &g_font.mono); };
-        line("RACKLIFT5  SIM", Color{226, 232, 240, 255}, 24, &g_font.bold);
-        line("real controller (src/control)  ·  Jolt physics", Color{148, 163, 184, 255}, 13);
-        y += 6;
-        Color mode_c = now.mode == "fault" ? Color{248, 113, 113, 255} : now.mode == "idle" ? Color{148, 163, 184, 255} : Color{74, 222, 128, 255};
-        line(TextFormat("mode: %s   tasks done: %d", now.mode.c_str(), now.tasks_done), mode_c);
-        line(TextFormat("task: %s", now.task.empty() ? "-" : now.task.c_str()));
-        line(TextFormat("step: %s", now.step.empty() ? "-" : now.step.c_str()), Color{56, 189, 248, 255});
-        if (!now.fault.empty()) line(TextFormat("FAULT: %.60s", now.fault.c_str()), Color{248, 113, 113, 255}, 13);
-        y += 6;
+        // ---- operator panel (ISA-101 style: grey, colour = state)
+        namespace HM = sim::hmi;
+        const HM::Ui ui{g_font};
+        const float PX = panel.x, PW = panel.width, IX = PX + 10, IW = PW - 20;
         const double uk = units_cm ? 0.1 : 1.0;
         const char* un = units_cm ? "cm" : "mm";
-        value(TextFormat("where: bay %d, %s", now.bay, now.shelf >= 0 ? TextFormat("shelf %d", now.shelf + 1) : "between shelves"));
-        value(TextFormat("x %.1f  z %.1f %s", hal.x() * uk, hal.z() * uk, un));
-        value(TextFormat("legs %.0f°   fork %.1f %s   %s", hal.swivel(), hal.fork() * uk, un, hal.carrying() ? "CARRYING LOAD" : "empty"));
-        value(TextFormat("drive duty %+.2f   force %.0f N (motors can give %.0f N)", hal.duty(), hal.drive_force(), hal.drive_available()));
-        value(TextFormat("weight %.0f N   stall %.0f N   rated %.0f N", hal.weight_n(), hal.stall_force_total(), hal.rated_force_total()));
-        value(TextFormat("load cell %.0f g   sim %.0f s at %.2fx%s", hal.load_cell_g(), hal.now_s(), speed, paused ? " PAUSED" : ""));
-        if (!hal.faults().empty()) line(TextFormat("RACK: %.62s", hal.faults().back().c_str()), Color{251, 146, 60, 255}, 12);
-        y += 8;
-        float bx = 26, bw = 128;
-        if (button({bx, float(y), bw, 28}, "Auto cycle")) { ctl.stop(); ctl.run_demo_cycle(true); }
-        if (button({bx + bw + 6, float(y), bw, 28}, "Home")) ctl.home();
-        if (button({bx + 2 * (bw + 6), float(y), bw, 28}, "Stop")) ctl.stop();
-        y += 34;
-        for (int s = 0; s < 4; ++s) if (button({bx + s * 98.f, float(y), 92, 28}, TextFormat("Shelf %d", s + 1), now.shelf == s)) ctl.go_to(bay, s);
-        y += 34;
-        if (button({bx, float(y), bw, 28}, TextFormat("Go to bay %d", (now.bay + 1) % rig.bays))) ctl.go_to(other, std::max(0, now.shelf));
-        if (button({bx + bw + 6, float(y), bw, 28}, "Pick here")) ctl.pick(bay, std::max(0, now.shelf));
-        if (button({bx + 2 * (bw + 6), float(y), bw, 28}, "Place here")) ctl.place(bay, std::max(0, now.shelf));
-        y += 34;
-        if (button({bx, float(y), bw, 28}, paused ? "Resume" : "Pause")) paused = !paused;
-        if (button({bx + bw + 6, float(y), bw, 28}, "Clear fault")) ctl.clear_fault();
-        if (button({bx + 2 * (bw + 6), float(y), bw, 28}, ghost ? "Racks: ghost" : "Racks: solid")) ghost = !ghost;
-        y += 34;
-        if (button({bx, float(y), 2 * bw + 6, 28}, orbit.mirror ? "Mouse: mirrored (M)" : "Mouse: like dashboard (M)", orbit.mirror)) orbit.mirror = !orbit.mirror;
-        if (button({bx + 2 * (bw + 6), float(y), bw, 28}, units_cm ? "Units: cm (U)" : "Units: mm (U)")) units_cm = !units_cm;
-        y += 34;
-        if (button({bx, float(y), 2 * bw + 6, 28}, show_ruler ? "Grid + rulers: on (R)" : "Grid + rulers: off (R)", show_ruler)) show_ruler = !show_ruler;
-        y += 38;
-        line("left-drag orbit  ·  right-drag or Shift+drag pan", Color{100, 116, 139, 255}, 13);
-        line("wheel / two fingers zoom  ·  +/- sim speed", Color{100, 116, 139, 255}, 13);
-
+        const bool fault = now.mode == "fault";
+        ui.panel(panel);
+        float y = panel.y;
+        // header: name + machine state lamp
+        DrawTextEx(g_font.bold, "RACKLIFT5", {IX + 4, y + 12}, 20, 1.5f, HM::TEXT);
+        ui.label("ROBOT HMI  ·  SIMULATION", IX + 128, y + 18, 11, HM::DIM);
+        const char* state = fault ? "FAULT" : paused ? "PAUSED" : now.mode == "idle" ? "IDLE" : "RUNNING";
+        const Color state_c = fault ? HM::ALARM_C : paused ? HM::WARN_C : now.mode == "idle" ? HM::MUTED : HM::RUN_C;
+        const bool blink = std::fmod(GetTime(), 1.0) < 0.55;
+        ui.lamp({PX + PW - 22, y + 24}, 7, state_c, now.mode != "idle" && (!fault || blink));
+        DrawTextEx(g_font.bold, state, {PX + PW - 34 - ui.text_width(g_font.bold, state, 13) - 1.5f * TextLength(state), y + 12}, 13, 1.5f, state_c);
+        ui.value(TextFormat("T+%06.1f s", hal.now_s()), PX + PW - 110, y + 29, 11, HM::DIM);
+        y += 50;
+        if (fault) {                                                // alarm banner with reset
+            if (ui.alarm({IX, y, IW, 56}, now.fault)) ctl.clear_fault();
+            y += 62;
+        }
+        // STATUS
+        float by = ui.section({IX, y, IW, 76}, "STATUS");
+        ui.label("TASK", IX + 10, by + 2, 11);   ui.value(now.task.empty() ? "-" : now.task.c_str(), IX + 60, by, 14);
+        ui.label("STEP", IX + 10, by + 22, 11);  ui.value(now.step.empty() ? "-" : now.step.c_str(), IX + 60, by + 20, 14, HM::SELECT_C);
+        ui.label(TextFormat("TASKS DONE  %d", now.tasks_done), IX + IW - 108, by + 2, 11);
+        y += 84;
+        // POSITION
+        by = ui.section({IX, y, IW, 132}, "POSITION");
+        const float tw = (IW - 28) / 3, th = 44;
+        auto tile = [&](int i, int row, const char* n, const char* v, const char* u, Color c = HM::TEXT) {
+            ui.readout({IX + 10 + i * (tw + 4), by + row * (th + 4), tw, th}, n, v, u, c); };
+        tile(0, 0, "BAY", TextFormat("%d", now.bay), "");
+        tile(1, 0, "SHELF", now.shelf >= 0 ? TextFormat("%d", now.shelf + 1) : "--", "");
+        tile(2, 0, "LEGS", TextFormat("%.0f", hal.swivel()), "deg");
+        tile(0, 1, "X", TextFormat("%.1f", hal.x() * uk), un);
+        tile(1, 1, "Z", TextFormat("%.1f", hal.z() * uk), un);
+        tile(2, 1, "FORK", TextFormat("%.1f", hal.fork() * uk), un);
+        y += 140;
+        // DRIVE: force bar against rated / stall
+        by = ui.section({IX, y, IW, 128}, "DRIVE  ·  CLIMB / TRAVEL");
+        const double fmax = hal.stall_force_total() * 1.1, force = std::abs(hal.drive_force());
+        const Color fc = force > hal.stall_force_total() ? HM::ALARM_C : force > hal.rated_force_total() ? HM::WARN_C : HM::RUN_C;
+        ui.label("MOTOR FORCE", IX + 10, by, 11);
+        ui.value(TextFormat("%.0f N", force), IX + IW - 70, by - 2, 14, fc);
+        ui.bar({IX + 10, by + 18, IW - 20, 12}, force, fmax, {{hal.rated_force_total(), "RATED"}, {hal.stall_force_total(), "STALL"}}, fc);
+        ui.readout({IX + 10, by + 48, tw, 44}, "DUTY", TextFormat("%+.0f", hal.duty() * 100), "%");
+        ui.readout({IX + 14 + tw, by + 48, tw, 44}, "WEIGHT", TextFormat("%.0f", hal.weight_n()), "N");
+        ui.readout({IX + 18 + 2 * tw, by + 48, tw, 44}, "LOAD CELL", TextFormat("%.0f", hal.load_cell_g()), "g");
+        y += 136;
+        // CROSSINGS + LOAD
+        by = ui.section({IX, y, IW, 72}, "CROSSING DEADBOLTS  ·  LOAD");
+        for (int b = 0; b < rig.bays; ++b) {
+            const bool lk = hal.crossing_locked(b);
+            ui.lamp({IX + 18, by + 8 + b * 20.f}, 5, lk ? HM::ALARM_C : HM::RUN_C, true);
+            ui.label(TextFormat("BAY %d   %s   %.0f deg", b, lk ? "LOCKED" : "UNLOCKED", hal.crossing_deg(b)), IX + 30, by + 1 + b * 20.f, 11, HM::TEXT);
+        }
+        ui.lamp({IX + IW / 2 + 30, by + 8}, 5, HM::WARN_C, hal.carrying());
+        ui.label(hal.carrying() ? "LOAD ON FORK" : "FORK EMPTY", IX + IW / 2 + 42, by + 1, 11, hal.carrying() ? HM::TEXT : HM::MUTED);
+        if (!hal.faults().empty()) { ui.lamp({IX + IW / 2 + 30, by + 28}, 5, HM::WARN_C, true); ui.label("RACK WARNING (see log)", IX + IW / 2 + 42, by + 21, 11, HM::WARN_C); }
+        y += 80;
+        // COMMAND
+        by = ui.section({IX, y, IW, 148}, "COMMAND");
+        const float bw4 = (IW - 32) / 4;
+        if (ui.button({IX + 10, by, bw4, 32}, "AUTO", HM::Kind::Go)) { ctl.stop(); ctl.run_demo_cycle(true); }
+        if (ui.button({IX + 14 + bw4, by, bw4, 32}, paused ? "RESUME" : "PAUSE")) paused = !paused;
+        if (ui.button({IX + 18 + 2 * bw4, by, bw4, 32}, "HOME")) ctl.home();
+        if (ui.button({IX + 22 + 3 * bw4, by, bw4, 32}, "STOP", HM::Kind::Stop)) ctl.stop();
+        ui.label("TARGET  BAY", IX + 10, by + 46, 11);
+        if (int i = ui.segmented({IX + 92, by + 40, 70, 26}, {"0", "1"}, sel_bay); i >= 0) sel_bay = i;
+        ui.label("SHELF", IX + 176, by + 46, 11);
+        if (int i = ui.segmented({IX + 220, by + 40, IW - 230, 26}, {"1", "2", "3", "4"}, sel_shelf); i >= 0) sel_shelf = i;
+        const float bw3 = (IW - 28) / 3;
+        if (ui.button({IX + 10, by + 76, bw3, 32}, "GO TO", HM::Kind::Select)) ctl.go_to(sel_bay, sel_shelf);
+        if (ui.button({IX + 14 + bw3, by + 76, bw3, 32}, "PICK", HM::Kind::Select)) ctl.pick(sel_bay, sel_shelf);
+        if (ui.button({IX + 18 + 2 * bw3, by + 76, bw3, 32}, "PLACE", HM::Kind::Select)) ctl.place(sel_bay, sel_shelf);
+        y += 156;
+        // DISPLAY + PERFORMANCE
+        by = ui.section({IX, y, IW, 166}, "DISPLAY  ·  PERFORMANCE");
+        const float t3 = (IW - 28) / 3;
+        auto tog = [&](int i, int row, const char* n, bool v) { return ui.toggle({IX + 10 + i * (t3 + 4), by + row * 28.f, t3, 24}, n, v); };
+        if (tog(0, 0, "GHOST RACKS", ghost)) ghost = !ghost;
+        if (tog(1, 0, "GRID + RULER", show_ruler)) show_ruler = !show_ruler;
+        if (tog(2, 0, "UNITS CM", units_cm)) units_cm = !units_cm;
+        if (tog(0, 1, "OUTLINES", renderer.outlines)) renderer.outlines = !renderer.outlines;
+        if (tog(1, 1, "TEXTURES", renderer.textures)) renderer.textures = !renderer.textures;
+        if (tog(2, 1, "MIRROR MOUSE", orbit.mirror)) orbit.mirror = !orbit.mirror;
+        const float half = (IW - 24) / 2;
+        ui.label("3D RES", IX + 10, by + 66, 11);
+        const int si = renderer.render_scale > 0.9f ? 0 : renderer.render_scale > 0.6f ? 1 : 2;
+        if (int i = ui.segmented({IX + 62, by + 60, half - 52, 24}, {"100", "75", "50"}, si); i >= 0) renderer.render_scale = i == 0 ? 1.0f : i == 1 ? 0.75f : 0.5f;
+        ui.label("DETAIL", IX + 14 + half, by + 66, 11);
+        if (int i = ui.segmented({IX + 64 + half, by + 60, half - 54, 24}, {"FULL", "LIGHT"}, renderer.light() ? 1 : 0); i >= 0) renderer.set_light(i == 1);
+        ui.label("FPS CAP", IX + 10, by + 98, 11);
+        if (int i = ui.segmented({IX + 62, by + 92, half - 52, 24}, {"60", "30"}, fps_cap == 60 ? 0 : 1); i >= 0) { fps_cap = i == 0 ? 60 : 30; SetTargetFPS(fps_cap); }
+        ui.label("SPEED", IX + 14 + half, by + 98, 11);
+        const int sp = speed <= 0.3 ? 0 : speed <= 0.6 ? 1 : speed <= 1.5 ? 2 : speed <= 3 ? 3 : 4;
+        if (int i = ui.segmented({IX + 64 + half, by + 92, half - 54, 24}, {"1/4", "1/2", "1", "2", "4"}, sp); i >= 0) speed = std::pow(2.0, i - 2);
+        ui.label(TextFormat("%d fps   ·   physics + controller %.2f ms of a %.1f ms frame", GetFPS(), sim_ms, 1000.0 / std::max(1, GetFPS())), IX + 10, by + 126, 10, HM::DIM);
+        y += 174;
+        ui.label("left-drag orbit  ·  right / Shift-drag pan  ·  wheel zoom", IX + 4, y, 11, HM::DIM);
         const int W = GetScreenWidth(), H = GetScreenHeight();
         draw_rack_map({float(W - 330), float(H - 300), 318, 288}, rig, hal);
-        text(g_font.mono, TextFormat("%d fps", GetFPS()), float(W - 80), 12, 14, Color{100, 116, 139, 255});
         const bool take = !shot.empty() && hal.now_s() >= shot_at - dt;
         if (take) {                                     // read the frame before the buffer swap (macOS clears it)
             rlDrawRenderBatchActive();                  // flush the batched 2D HUD first
@@ -312,7 +372,13 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
             UnloadImage(img);
         }
         EndDrawing();
+        t_draw += GetTime() - t_draw0;
         if (take) break;
+        if (bench > 0 && ++frames >= bench) {
+            std::printf("%d frames: simulation %.3f ms/frame (physics + controller, %d steps), drawing %.2f ms/frame -> %.0f fps possible\n",
+                        frames, 1000 * t_sim / frames, int(p.physics_hz / 60), 1000 * t_draw / frames, frames / (t_sim + t_draw));
+            break;
+        }
     }
     for (Font* f : {&g_font.sans, &g_font.bold, &g_font.mono})
         if (f->texture.id != GetFontDefault().texture.id) UnloadFont(*f);
@@ -332,7 +398,7 @@ int main(int argc, char** argv) {
         control::Config cfg = sim::make_control_config(rig, p);
         if (a.headless) return run_headless(rig, p, cfg, a.cycles);
         SetTraceLogLevel(LOG_WARNING);
-        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light, a.has_cam ? a.cam : nullptr, a.outlines, a.hide, a.rulers);
+        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light, a.has_cam ? a.cam : nullptr, a.outlines, a.hide, a.rulers, a.bench, a.scale);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "racklift_sim: %s\n", e.what());
         return 2;

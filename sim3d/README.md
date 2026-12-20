@@ -35,6 +35,7 @@ sim3d/config/robot.json (motor / servo / stepper specs, payload)            │
 | Physics | `src/sim/physics.*` | Jolt: robot on a rail slider (rebuilt along z or x when the legs swivel), force-limited fork stage, payload fixed to a shelf or the tines |
 | Simulated hardware | `src/sim/sim_hal.*` | DC worm-gear motor line (stall / no-load), self-locking hold, servo slew, stepper with accel ramp and lost-step detection, deadbolt and rail-gap checks, sensors |
 | Renderer | `src/sim/renderer.*` | Full-detail GLBs placed with the same transform chain as the dashboard's robot view; the web robot view's exact look (three.js r160 MeshStandardMaterial: same hemisphere + sun, same per-part colour / metalness / roughness, same 42 deg camera; measured within 2 % per channel); optional CAD-style outlines (E) and procedural material textures (T); procedural PETG layer lines, brushed aluminium, steel grain; see-through parts drawn back to front |
+| Operator panel | `src/sim/hmi.*` | ISA-101-style HMI widgets: section, status lamp, readout tile, bar gauge, buttons (go / stop / select), segmented selector, LED toggle, alarm banner with RESET |
 | Grid + rulers | `src/sim/ruler.*` | Fading 50 mm floor grid, 100 mm back-wall grid, X / Y / Z rulers (10 mm ticks, 100 mm labels) in mm or cm |
 | Report | `src/sim/report.*` | Climb force (stall / rated), self-lock hold, fork force, load moment at full reach, swivel torque, cycle result |
 
@@ -51,6 +52,18 @@ sim3d/config/robot.json (motor / servo / stepper specs, payload)            │
 Try it: `xmake run -P sim3d racklift_sim --headless --payload 2` (heavier load), `--no-self-lock` (spur gearbox),
 `--cycles 3`. Every number marked ESTIMATE in `config/robot.json` should be replaced with a measured one.
 
+## Operator panel
+Header with the machine state lamp (RUNNING / IDLE / PAUSED / FAULT) and an alarm banner with **RESET** when the controller
+faults. **POSITION** tiles (bay, shelf, legs, X, Z, fork), **DRIVE** force bar against the rated and stall force,
+deadbolt lamps per crossing, and **COMMAND**: AUTO, PAUSE, HOME, STOP, then pick a target BAY and SHELF and press GO TO,
+PICK or PLACE. **DISPLAY · PERFORMANCE**: toggles, 3D resolution (100 / 75 / 50 %), detail (FULL / LIGHT), FPS cap and
+sim speed.
+
+## Performance
+Measured with `--bench 300` on a Retina MacBook (2880 x 1800): physics + controller take about 0.15 ms per frame, so
+physics stays on. Drawing is the cost: 21 ms at 100 % 3D resolution (47 fps), 13.5 ms at 50 % (73 fps), 12.4 ms at
+50 % with light models (80 fps). The default 3D resolution is 75 %; the panel switches it while running (`--scale`).
+
 ## Window controls
 Same as the dashboard's 3D views: left-drag orbit (the scene follows the mouse), right-drag or **Shift + left-drag** pan
 (trackpad), wheel / two fingers zoom. **M** (or the *Mouse* button, or `--mirror-mouse`) mirrors the orbit direction.
@@ -60,7 +73,7 @@ bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear faul
 **M** mirror the orbit direction.
 The floor grid is 50 mm squares; the X (red), Y (green) and Z (blue) rulers start at the rack origin (bay 0, rail floor),
 with ticks every 10 mm and numbers every 100 mm (10 cm). `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
-`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--outlines`, `--light`.
+`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--outlines`, `--light`, `--scale 0.5`, `--bench N` (time N frames).
 To compare with the web view: open `/stage/robot/?still=1` (holds the robot at home) and run the sim with `--at 0.3 --no-rulers`.
 
 ## Model limits (read before trusting a number)

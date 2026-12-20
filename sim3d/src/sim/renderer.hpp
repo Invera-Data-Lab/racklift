@@ -40,6 +40,9 @@ public:
     void begin(const Camera3D& cam, Color background);
     void draw(const SceneState& s, const Camera3D& cam);   // opaque parts, then see-through parts far to near
     void end();
+    void set_light(bool light);                            // switch FULL / LIGHT detail while running
+    bool light() const { return light_; }
+    float render_scale = 1.0f;                             // 3D resolution vs the screen's (0.5 = half: much faster)
     bool outlines = false;                                 // CAD-style edges: silhouettes, creases, part borders (E)
     std::set<std::string> hidden;                         // part keys not drawn (--hide, for checking views)
     bool textures = false;                                 // procedural PETG / aluminium / steel textures (T)
@@ -50,6 +53,8 @@ private:
     void collect(const SceneState& s, std::vector<Draw>& out) const;
     void draw_part(const Part& p, const Matrix& m, bool ghost, int instance);
     void ensure_target(int w, int h);
+    void load_models();
+    std::string build_dir_;
     void free_target();
 
     const Rig& rig_;
