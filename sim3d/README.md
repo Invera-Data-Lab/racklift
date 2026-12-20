@@ -63,7 +63,7 @@ target (dashed) and the route to it. Click a shelf on the map to make it the tar
   target BAY and SHELF and press GO TO, PICK or PLACE.
 * **DEVICES**: every motor and sensor: drive motors (force bar vs rated / stall, duty, speed, encoder), swivel servos
   (command / actual), fork stepper (steps, tines, force, home / reach switches), crossing Hall, load cell, deadbolts.
-* **SETTINGS**: display toggles (ghost racks, grid + rulers, cm, outlines, textures, mirror mouse) and performance
+* **SETTINGS**: display toggles (ghost racks, grid, rulers, cm, outlines, textures, mirror mouse) and performance
   (3D resolution, detail, FPS cap, sim speed).
 
 ## Device models: IDEAL / REALISTIC
@@ -91,11 +91,11 @@ Same as the dashboard's 3D views: left-drag orbit (the scene follows the mouse),
 (trackpad), wheel / two fingers zoom. **M** (or the *Mouse* button, or `--mirror-mouse`) mirrors the orbit direction.
 Buttons or keys: **A** auto cycle, **1-4** shelf on this bay, **B** other
 bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear fault, **G** ghost racks, **+/-** speed,
-**Space** pause, **U** mm / cm, **R** grid + rulers on / off, **E** edge outlines on / off, **T** material textures on / off,
+**Space** pause, **U** mm / cm, **R** rulers on / off, **F** grid on / off, **E** edge outlines on / off, **T** material textures on / off,
 **M** mirror the orbit direction.
 The floor grid is 50 mm squares; the X (red), Y (green) and Z (blue) rulers start at the rack origin (bay 0, rail floor),
 with ticks every 10 mm and numbers every 100 mm (10 cm). `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
-`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--outlines`, `--light`, `--scale 0.5`, `--bench N` (time N frames), `--tab 0|1|2` (start tab), `--ideal` / `--realistic` (device model).
+`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--no-grid`, `--outlines`, `--light`, `--scale 0.5`, `--bench N` (time N frames), `--tab 0|1|2` (start tab), `--ideal` / `--realistic` (device model).
 To compare with the web view: open `/stage/robot/?still=1` (holds the robot at home) and run the sim with `--at 0.3 --no-rulers`.
 
 ## Model limits (read before trusting a number)

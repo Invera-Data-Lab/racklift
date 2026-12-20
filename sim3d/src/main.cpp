@@ -8,7 +8,7 @@
 //
 // Window controls (like the dashboard): left-drag orbit, right-drag or Shift+left-drag pan, wheel zoom, M mirror orbit.  A auto cycle (loop) · 1-4 go to shelf on this bay ·
 // B other bay · P pick here · L place here · H home · S stop · C clear fault · G ghost racks · +/- sim speed · Space pause
-// U mm / cm · R grid + rulers on / off · E edge outlines on / off · T material textures on / off
+// U mm / cm · R rulers on / off · F floor grid on / off · E edge outlines on / off · T material textures on / off
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -31,7 +31,7 @@ using namespace rl;
 namespace {
 
 struct Args {
-    bool headless = false, no_self_lock = false, mirror_mouse = false, light = false, outlines = false, rulers = true, realistic = true;
+    bool headless = false, no_self_lock = false, mirror_mouse = false, light = false, outlines = false, rulers = true, grid = true, realistic = true;
     double payload = -1, shot_at = 8.0;
     float cam[6] = {0, 0, 0, 0, 0, 0};
     std::string hide;
@@ -59,6 +59,7 @@ Args parse(int argc, char** argv) {
         else if (is("--no-outlines")) a.outlines = false;
         else if (is("--outlines")) a.outlines = true;
         else if (is("--no-rulers")) a.rulers = false;
+        else if (is("--no-grid")) a.grid = false;
         else if (is("--bench") && i + 1 < argc) a.bench = std::atoi(argv[++i]);   // time N frames: simulation vs drawing
         else if (is("--hide") && i + 1 < argc) a.hide = argv[++i];      // comma-separated part keys
         else if (is("--payload") && i + 1 < argc) a.payload = std::atof(argv[++i]);
@@ -265,7 +266,7 @@ void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal, 
 
 int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, const std::string& build,
                const std::string& shot, double shot_at, bool mirror_mouse, bool light, const float* cam0, bool outlines,
-               const std::string& hide, bool rulers, int bench, float scale, int tab0, sim::Fidelity fid) {
+               const std::string& hide, bool rulers, bool grid, int bench, float scale, int tab0, sim::Fidelity fid) {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
     InitWindow(1440, 900, "RackLift5 sim - controller + Jolt physics");
     g_font = {load_font("IBMPlexSans-Medium.ttf"), load_font("IBMPlexSans-SemiBold.ttf"), load_font("IBMPlexMono-Medium.ttf")};
@@ -289,7 +290,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
     orbit.mirror = mirror_mouse;
     if (cam0) { orbit.yaw = cam0[0]; orbit.pitch = cam0[1]; orbit.dist = cam0[2]; orbit.target = {cam0[3], cam0[4], cam0[5]}; }
     double speed = 1.0, acc = 0;
-    bool paused = false, ghost = true, units_cm = false, show_ruler = rulers;
+    bool paused = false, ghost = true, units_cm = false, show_rulers = rulers, show_grid = grid;
     int sel_bay = 0, sel_shelf = 0, fps_cap = 60, tab = std::clamp(tab0, 0, 2);     // tab: 0 OPERATE, 1 DEVICES, 2 SETTINGS
     double sim_ms = 0;                                         // physics + controller time of the last frame              // operator panel: command target, frame-rate cap
     const sim::Ruler ruler = sim::Ruler::for_rack(rig);
@@ -314,7 +315,8 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         if (IsKeyPressed(KEY_U)) units_cm = !units_cm;
         if (IsKeyPressed(KEY_E)) renderer.outlines = !renderer.outlines;
         if (IsKeyPressed(KEY_T)) renderer.textures = !renderer.textures;
-        if (IsKeyPressed(KEY_R)) show_ruler = !show_ruler;
+        if (IsKeyPressed(KEY_R)) show_rulers = !show_rulers;
+        if (IsKeyPressed(KEY_F)) show_grid = !show_grid;
         if (IsKeyPressed(KEY_SPACE)) paused = !paused;
         if (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD)) speed = std::min(8.0, speed * 2);
         if (IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT)) speed = std::max(0.125, speed / 2);
@@ -345,9 +347,10 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         renderer.prepare(sc);
         renderer.begin(cam, Color{16, 21, 31, 255});
         renderer.draw(sc, cam);
-        if (show_ruler) { ruler.draw_grid(); ruler.draw_3d(); }
+        if (show_grid) ruler.draw_grid();
+        if (show_rulers) ruler.draw_3d();
         renderer.end();
-        if (show_ruler) ruler.draw_labels(cam, g_font.mono, units_cm);
+        if (show_rulers) ruler.draw_labels(cam, g_font.mono, units_cm);
 
         // ---- operator panel (ISA-101 style: grey, colour = state): header, tabs, 2D rack view at the bottom
         namespace HM = sim::hmi;
@@ -476,16 +479,17 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
             }
             if (!hal.faults().empty()) { ui.lamp({IX + 258, by + 51}, 4.5f, HM::WARN_C, true); ui.label("RACK WARN", IX + 268, by + 44, 11, HM::WARN_C); }
         } else {                                                          // ---------------- SETTINGS
-            float by = ui.section({IX, y, IW, 96}, "DISPLAY");
+            float by = ui.section({IX, y, IW, 124}, "DISPLAY");
             const float t3 = (IW - 28) / 3;
             auto tog = [&](int i, int row, const char* n, bool v) { return ui.toggle({IX + 10 + i * (t3 + 4), by + row * 28.f, t3, 24}, n, v); };
             if (tog(0, 0, "GHOST RACKS", ghost)) ghost = !ghost;
-            if (tog(1, 0, "GRID + RULER", show_ruler)) show_ruler = !show_ruler;
-            if (tog(2, 0, "UNITS CM", units_cm)) units_cm = !units_cm;
-            if (tog(0, 1, "OUTLINES", renderer.outlines)) renderer.outlines = !renderer.outlines;
-            if (tog(1, 1, "TEXTURES", renderer.textures)) renderer.textures = !renderer.textures;
-            if (tog(2, 1, "MIRROR MOUSE", orbit.mirror)) orbit.mirror = !orbit.mirror;
-            y += 104;
+            if (tog(1, 0, "GRID", show_grid)) show_grid = !show_grid;
+            if (tog(2, 0, "RULERS", show_rulers)) show_rulers = !show_rulers;
+            if (tog(0, 1, "UNITS CM", units_cm)) units_cm = !units_cm;
+            if (tog(1, 1, "OUTLINES", renderer.outlines)) renderer.outlines = !renderer.outlines;
+            if (tog(2, 1, "TEXTURES", renderer.textures)) renderer.textures = !renderer.textures;
+            if (tog(0, 2, "MIRROR MOUSE", orbit.mirror)) orbit.mirror = !orbit.mirror;
+            y += 132;
             by = ui.section({IX, y, IW, 218}, "PERFORMANCE  ·  SIMULATION");
             const float lw = 90, sw = IW - 20 - lw;
             ui.label("3D RESOLUTION", IX + 10, by + 6, 11);
@@ -544,7 +548,7 @@ int main(int argc, char** argv) {
         const sim::Fidelity fid = a.realistic ? sim::Fidelity::Realistic : sim::Fidelity::Ideal;
         if (a.headless) return run_headless(rig, p, cfg, a.cycles, fid);
         SetTraceLogLevel(LOG_WARNING);
-        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light, a.has_cam ? a.cam : nullptr, a.outlines, a.hide, a.rulers, a.bench, a.scale, a.tab, fid);
+        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light, a.has_cam ? a.cam : nullptr, a.outlines, a.hide, a.rulers, a.grid, a.bench, a.scale, a.tab, fid);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "racklift_sim: %s\n", e.what());
         return 2;
