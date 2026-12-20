@@ -27,9 +27,8 @@ void main() {
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 })";
 
-// Lighting: the web robot view's model (sky / ground hemisphere fill + one key light, Lambert + GGX with each part's
-// colour / metalness / roughness), but the key light rides with the camera (above-left of it) so every part is lit
-// evenly from any angle while faces of different orientation keep distinct shades. Linear space -> sRGB. No shadows.
+// Lighting: even global light (soft ambient + camera headlight) with each part's colour / metalness / roughness from
+// the web robot view; the outline pass (EDGE_FS) draws silhouettes, creases and part borders. Linear -> sRGB.
 // Procedural surface textures from the part's own coordinates (no UVs needed), faded out once their features get
 // smaller than about a pixel so distant parts do not shimmer:
 //   matKind 0 PETG print: 0.2 mm layer lines + satin speckle     1 aluminium: brushed streaks along brushAxis
@@ -42,13 +41,13 @@ uniform int matKind;
 uniform int brushAxis;
 uniform vec4 colDiffuse;
 uniform vec3 viewPos;
-uniform vec3 keyDir;        // towards the key light, set from the camera each frame
 uniform float metalness;
 uniform float roughness;
-out vec4 finalColor;
+uniform float objectId;     // per part instance, for the outline pass (borders between touching parts)
+layout(location = 0) out vec4 finalColor;
+layout(location = 1) out vec4 outNormalId;
 
-const float PI = 3.14159265, EXPOSURE = 2.1;
-const vec3 SKY = vec3(0.708, 0.823, 0.991), GROUND = vec3(0.0129, 0.0222, 0.0437);   // web view hemisphere, linear
+const float AMBIENT = 0.62, HEADLIGHT = 0.55;
 
 float hash(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
@@ -82,22 +81,54 @@ void main() {
     vec3 n = normalize(fragNormal);
     vec3 v = normalize(viewPos - fragPos);
     if (dot(n, v) < 0.0) n = -n;                                     // open / thin surfaces: light the side we see
-    // key light fixed relative to the camera (above-left of it): the whole scene is always lit the same way, and
-    // top / front / side faces still get different shades, so shapes and edges read like in the web view
-    vec3 l = normalize(keyDir), h = normalize(l + v);
-    float ndl = max(dot(n, l), 0.0), ndv = max(dot(n, v), 1e-4), ndh = max(dot(n, h), 0.0), vdh = max(dot(v, h), 0.0);
-    vec3 diffuse = base * (1.0 - 0.55 * metalness);
-    vec3 hemi = mix(GROUND, SKY, 0.5 * n.z + 0.5) * 0.85;            // sky / ground fill (lower: more face contrast)
-    float side = 0.25 * max(dot(n, -l), 0.0);                       // faint back light so faces turned away keep shape
-    vec3 c = diffuse * EXPOSURE / PI * (hemi + vec3(1.9) * ndl + vec3(side));
-    float a = max(rough * rough, 0.002), a2 = a * a;
-    float d = ndh * ndh * (a2 - 1.0) + 1.0;
-    float D = a2 / (PI * d * d);
-    float Vis = 0.5 / (ndl * sqrt(ndv * ndv * (1.0 - a2) + a2) + ndv * sqrt(ndl * ndl * (1.0 - a2) + a2) + 1e-5);
-    vec3 F0 = mix(vec3(0.04), base, metalness);
-    vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
-    c += D * Vis * F * 1.5 * ndl * EXPOSURE * 0.5;
+    // even global light: soft ambient everywhere + a headlight from the camera, so every part is lit the same way from
+    // any angle; the outline pass draws the borders that show the shapes
+    float ndv = max(dot(n, v), 0.0);
+    vec3 diffuse = base * (1.0 - 0.45 * metalness);
+    vec3 tint = mix(vec3(0.93, 0.95, 1.00), vec3(1.04, 1.04, 1.02), 0.5 * n.z + 0.5);
+    vec3 c = diffuse * tint * (AMBIENT + HEADLIGHT * ndv);
+    float a = max(rough * rough, 0.02);
+    c += vec3(pow(ndv, 2.0 / (a * a)) * (0.03 + 0.35 * metalness) * 0.5);      // soft highlight back to the eye
     finalColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), colDiffuse.a);
+    outNormalId = vec4(n * 0.5 + 0.5, objectId);
+})";
+
+// Outline pass ("shaded with edges"): darkens pixels where the depth steps (silhouettes), the surface turns (creases)
+// or the part changes (two touching parts of the same colour still get a border).
+const char* EDGE_FS = R"(#version 330
+in vec2 fragTexCoord;
+uniform sampler2D texture0;     // scene colour
+uniform sampler2D normalTex;    // rgb normal, a part id
+uniform sampler2D depthTex;
+uniform vec2 texel;
+uniform float nearP;
+uniform float farP;
+uniform float strength;
+out vec4 finalColor;
+float lin(float d) { return nearP * farP / (farP - d * (farP - nearP)); }
+void main() {
+    vec2 uv = fragTexCoord;
+    vec4 c = texture(texture0, uv);
+    float d0 = texture(depthTex, uv).r;
+    vec4 n0 = texture(normalTex, uv);
+    vec2 off[4] = vec2[](vec2(texel.x, 0.0), vec2(-texel.x, 0.0), vec2(0.0, texel.y), vec2(0.0, -texel.y));
+    // depth steps are tested on 1 - depth (proportional to 1/z): it changes linearly across any flat face on screen,
+    // so tilted faces give no false edges and only real steps between surfaces show
+    float edge = 0.0, w0 = 1.0 - d0, wsum = 0.0;
+    bool bg0 = d0 >= 1.0;
+    for (int i = 0; i < 4; ++i) {
+        vec2 q = uv + off[i];
+        float d1 = texture(depthTex, q).r;
+        vec4 n1 = texture(normalTex, q);
+        bool bg1 = d1 >= 1.0;
+        if (bg0 != bg1) { edge = 1.0; continue; }                                  // silhouette against the background
+        if (bg0) continue;
+        wsum += 1.0 - d1;
+        edge = max(edge, smoothstep(0.10, 0.45, 1.0 - dot(n0.xyz * 2.0 - 1.0, n1.xyz * 2.0 - 1.0)));   // crease
+        if (abs(n1.a - n0.a) > 0.002) edge = max(edge, 0.75);                    // another part
+    }
+    if (!bg0) edge = max(edge, smoothstep(0.004, 0.02, abs(wsum - 4.0 * w0) / max(w0, 1e-7)));   // depth step
+    finalColor = vec4(mix(c.rgb, vec3(0.03, 0.04, 0.06), edge * strength), 1.0);
 })";
 
 // row-major 4x4 numbers -> raylib Matrix (its fields are listed row by row: m0 m4 m8 m12 / m1 m5 ...)
@@ -111,6 +142,26 @@ Matrix Rz(double deg) { return MatrixRotateZ(float(deg * DEG2RAD)); }
 
 bool in(const std::string& g, const char* name) { return g == name; }
 
+// raylib allocates depth textures "unsized" and macOS then picks 16 bits, which cannot separate a part's front and
+// back faces at 1 m. Re-specify the texture as 24-bit through the OpenGL entry points GLFW already resolved.
+#if defined(_WIN32)
+#define RL_GLAPI __stdcall
+#else
+#define RL_GLAPI
+#endif
+extern "C" void* glfwGetProcAddress(const char* name);
+void depth_texture_24bit(unsigned int tex, int w, int h) {
+    using BindTex = void(RL_GLAPI*)(unsigned int, unsigned int);
+    using TexImage = void(RL_GLAPI*)(unsigned int, int, int, int, int, int, unsigned int, unsigned int, const void*);
+    auto bind = reinterpret_cast<BindTex>(glfwGetProcAddress("glBindTexture"));
+    auto image = reinterpret_cast<TexImage>(glfwGetProcAddress("glTexImage2D"));
+    if (!bind || !image) return;
+    constexpr unsigned int TEXTURE_2D = 0x0DE1, DEPTH_COMPONENT24 = 0x81A6, DEPTH_COMPONENT = 0x1902, UNSIGNED_INT = 0x1405;
+    bind(TEXTURE_2D, tex);
+    image(TEXTURE_2D, 0, int(DEPTH_COMPONENT24), w, h, 0, DEPTH_COMPONENT, UNSIGNED_INT, nullptr);
+    bind(TEXTURE_2D, 0);
+}
+
 }  // namespace
 
 Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : rig_(rig), light_(light) {
@@ -118,7 +169,10 @@ Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : r
     shader_.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(shader_, "matNormal");
     shader_.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(shader_, "matModel");
     shader_.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(shader_, "viewPos");
-    key_loc_ = GetShaderLocation(shader_, "keyDir");
+    id_loc_ = GetShaderLocation(shader_, "objectId");
+    edge_ = LoadShaderFromMemory(nullptr, EDGE_FS);
+    edge_normal_loc_ = GetShaderLocation(edge_, "normalTex");
+    edge_depth_loc_ = GetShaderLocation(edge_, "depthTex");
     metal_loc_ = GetShaderLocation(shader_, "metalness");
     rough_loc_ = GetShaderLocation(shader_, "roughness");
     kind_loc_ = GetShaderLocation(shader_, "matKind");
@@ -143,7 +197,65 @@ Renderer::~Renderer() {
         for (int i = 0; i < m.materialCount; ++i) m.materials[i].shader = Shader{rlGetShaderIdDefault(), rlGetShaderLocsDefault()};
         UnloadModel(m);
     }
+    free_target();
+    UnloadShader(edge_);
     UnloadShader(shader_);
+}
+
+void Renderer::free_target() {
+    if (fbo_) { rlUnloadFramebuffer(fbo_); rlUnloadTexture(color_tex_); rlUnloadTexture(normal_tex_); rlUnloadTexture(depth_tex_); }
+    fbo_ = color_tex_ = normal_tex_ = depth_tex_ = 0;
+}
+
+void Renderer::ensure_target(int w, int h) {
+    if (fbo_ && w == tw_ && h == th_) return;
+    free_target();
+    tw_ = w; th_ = h;
+    fbo_ = rlLoadFramebuffer();
+    color_tex_ = rlLoadTexture(nullptr, w, h, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1);
+    normal_tex_ = rlLoadTexture(nullptr, w, h, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1);
+    depth_tex_ = rlLoadTextureDepth(w, h, false);
+    depth_texture_24bit(depth_tex_, w, h);
+    rlEnableFramebuffer(fbo_);
+    rlFramebufferAttach(fbo_, color_tex_, RL_ATTACHMENT_COLOR_CHANNEL0, RL_ATTACHMENT_TEXTURE2D, 0);
+    rlFramebufferAttach(fbo_, normal_tex_, RL_ATTACHMENT_COLOR_CHANNEL1, RL_ATTACHMENT_TEXTURE2D, 0);
+    rlFramebufferAttach(fbo_, depth_tex_, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_TEXTURE2D, 0);
+    if (!rlFramebufferComplete(fbo_)) std::fprintf(stderr, "renderer: outline framebuffer incomplete\n");
+    rlDisableFramebuffer();
+}
+
+void Renderer::begin(const Camera3D& cam, Color background) {
+    ensure_target(GetRenderWidth(), GetRenderHeight());
+    rlDrawRenderBatchActive();
+    rlEnableFramebuffer(fbo_);
+    rlViewport(0, 0, tw_, th_);
+    rlActiveDrawBuffers(2);
+    rlClearColor(background.r, background.g, background.b, background.a);
+    rlClearScreenBuffers();
+    BeginMode3D(cam);
+}
+
+void Renderer::end() {
+    EndMode3D();
+    rlDrawRenderBatchActive();
+    rlActiveDrawBuffers(1);
+    rlDisableFramebuffer();
+    rlViewport(0, 0, GetRenderWidth(), GetRenderHeight());
+    // composite to the screen through the outline shader (the target is stored upside down)
+    const Texture2D colour{color_tex_, tw_, th_, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+    const Texture2D normal{normal_tex_, tw_, th_, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+    const Texture2D depth{depth_tex_, tw_, th_, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+    const Vector2 texel{1.0f / tw_, 1.0f / th_};
+    const float nearp = float(rlGetCullDistanceNear()), farp = float(rlGetCullDistanceFar()), strength = outlines ? 0.85f : 0.0f;
+    BeginShaderMode(edge_);
+    SetShaderValueTexture(edge_, edge_normal_loc_, normal);
+    SetShaderValueTexture(edge_, edge_depth_loc_, depth);
+    SetShaderValue(edge_, GetShaderLocation(edge_, "texel"), &texel, SHADER_UNIFORM_VEC2);
+    SetShaderValue(edge_, GetShaderLocation(edge_, "nearP"), &nearp, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(edge_, GetShaderLocation(edge_, "farP"), &farp, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(edge_, GetShaderLocation(edge_, "strength"), &strength, SHADER_UNIFORM_FLOAT);
+    DrawTexturePro(colour, {0, 0, float(tw_), -float(th_)}, {0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, {0, 0}, 0, WHITE);
+    EndShaderMode();
 }
 
 void Renderer::collect(const SceneState& s, std::vector<Draw>& out) const {
@@ -192,7 +304,7 @@ void Renderer::collect(const SceneState& s, std::vector<Draw>& out) const {
     }
 }
 
-void Renderer::draw_part(const Part& p, const Matrix& m, bool ghost) {
+void Renderer::draw_part(const Part& p, const Matrix& m, bool ghost, int instance) {
     auto it = models_.find(mesh_of(p));
     if (it == models_.end()) return;
     Model& model = it->second;
@@ -203,6 +315,8 @@ void Renderer::draw_part(const Part& p, const Matrix& m, bool ghost) {
     SetShaderValue(shader_, axis_loc_, &axis, SHADER_UNIFORM_INT);
     SetShaderValue(shader_, metal_loc_, &p.metalness, SHADER_UNIFORM_FLOAT);
     SetShaderValue(shader_, rough_loc_, &p.roughness, SHADER_UNIFORM_FLOAT);
+    const float id = std::fmod(float(instance) * 0.61803398f, 1.0f);                // spread ids over 0..1 (8-bit target)
+    SetShaderValue(shader_, id_loc_, &id, SHADER_UNIFORM_FLOAT);
     const Matrix world = mul(MatrixScale(0.001f, 0.001f, 0.001f), m);                // mm -> m
     for (int i = 0; i < model.meshCount; ++i) {
         Material& mat = model.materials[model.meshMaterial[i]];
@@ -221,18 +335,18 @@ void Renderer::draw(const SceneState& s, const Camera3D& cam) {
     const std::vector<Draw>& list = list_;
     const Vector3 camera_m = cam.position;
     SetShaderValue(shader_, shader_.locs[SHADER_LOC_VECTOR_VIEW], &camera_m, SHADER_UNIFORM_VEC3);
-    // key light: behind the camera, up and to the left of it (a camera-mounted light)
-    const Vector3 back = Vector3Normalize(Vector3Subtract(cam.position, cam.target));
-    const Vector3 right = Vector3Normalize(Vector3CrossProduct(cam.up, back));
-    const Vector3 up = Vector3CrossProduct(back, right);
-    const Vector3 key = Vector3Normalize(Vector3Add(Vector3Add(Vector3Scale(back, 0.30f), Vector3Scale(up, 0.80f)), Vector3Scale(right, -0.52f)));
-    SetShaderValue(shader_, key_loc_, &key, SHADER_UNIFORM_VEC3);
     std::vector<Draw> clear;
+    int instance = 0;
+    rlDrawRenderBatchActive();
+    rlDisableColorBlend();          // opaque: write normal + part id exactly (blending would mix hidden parts in)
     for (const Draw& d : list) {
         const bool ghost = s.ghost_rack && d.part->key == "rack_bays";
         if (d.part->rgba[3] < 255 || ghost) { clear.push_back(d); continue; }
-        draw_part(*d.part, d.m, false);
+        draw_part(*d.part, d.m, false, ++instance);
     }
+    rlDrawRenderBatchActive();
+    rlEnableColorBlend();
+    rlActiveDrawBuffers(1);                                     // see-through parts and overlays: colour only, no outlines
     // see-through parts last, farthest first: blending only looks right when each one is laid over what is behind it
     const Vector3 cam_mm = Vector3Scale(camera_m, 1000.0f);
     auto dist = [&](const Draw& d) {
@@ -242,7 +356,7 @@ void Renderer::draw(const SceneState& s, const Camera3D& cam) {
     };
     std::sort(clear.begin(), clear.end(), [&](const Draw& a, const Draw& b) { return dist(a) > dist(b); });
     rlDisableDepthMask();
-    for (const Draw& d : clear) draw_part(*d.part, d.m, s.ghost_rack && d.part->key == "rack_bays");
+    for (const Draw& d : clear) draw_part(*d.part, d.m, s.ghost_rack && d.part->key == "rack_bays", 0);
     rlEnableDepthMask();
 }
 
