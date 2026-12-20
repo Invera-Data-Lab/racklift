@@ -55,7 +55,10 @@ Try it: `xmake run -P sim3d racklift_sim --headless --payload 2` (heavier load),
 
 ## Operator panel
 Left panel: header with the machine state lamp (RUNNING / IDLE / PAUSED / FAULT), an alarm banner with **RESET** when the
-controller faults, three tabs, and the 2D rack view (bays, shelves, robot, load, deadbolt lamps) docked at the bottom.
+controller faults, three tabs, and the 2D rack view docked at the bottom: the rack front view to scale (frame, shelves at
+their real heights, both horizontal rails, vertical rails, the 4 crossing turntables with their angle and deadbolt ring),
+the robot's column with the H1 / H2 legs showing their swivel, the forklift with a reach gauge, the load, the COMMAND
+target (dashed) and the route to it. Click a shelf on the map to make it the target.
 * **OPERATE**: task / step, POSITION tiles (bay, shelf, legs, X, Z, fork) and COMMAND: AUTO, PAUSE, HOME, STOP, then pick a
   target BAY and SHELF and press GO TO, PICK or PLACE.
 * **DEVICES**: every motor and sensor: drive motors (force bar vs rated / stall, duty, speed, encoder), swivel servos

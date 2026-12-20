@@ -152,31 +152,115 @@ Font load_font(const char* file) {
 }
 void text(const Font& f, const char* s, float x, float y, float size, Color c) { DrawTextEx(f, s, {x, y}, size, 0.0f, c); }
 
-// the rack seen from the front: bays across, shelves up; robot, load and crossing locks
-void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal) {
+// the rack seen from the front, to scale (world mm, x along the rails, z up): rack frame and shelves, both horizontal
+// rails, the vertical rails, the 4 crossing turntables (angle + deadbolt ring), the robot's column with the H1 / H2 legs
+// (swivel shown), its forklift and load, the COMMAND target (dashed) and the route to it. Click a shelf to target it.
+void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal, int& sel_bay, int& sel_shelf) {
     namespace H = sim::hmi;
     const H::Ui ui{g_font};
-    ui.section(area, "RACK  ·  FRONT VIEW");
-    const float x0 = area.x + 40, x1 = area.x + area.width - 40, z0 = area.y + area.height - 22, z1 = area.y + 50;
-    const double xr = rig.bay_pitch * (rig.bays - 1), zr = rig.climb_max;
-    auto X = [&](double x) { return float(x0 + (x1 - x0) * x / xr); };
-    auto Z = [&](double z) { return float(z0 - (z0 - z1) * z / zr); };
-    for (int b = 0; b < rig.bays; ++b) {
-        DrawLineEx({X(rig.bay_pitch * b), Z(0)}, {X(rig.bay_pitch * b), Z(zr)}, 3, Color{100, 116, 139, 255});
-        text(g_font.sans, TextFormat("BAY %d", b), X(rig.bay_pitch * b) - 16, z0 + 5, 12, Color{148, 163, 184, 255});
-        for (size_t s = 0; s < rig.shelves_z.size(); ++s) {
-            DrawLineEx({X(rig.bay_pitch * b) + 6, Z(rig.shelves_z[s])}, {X(rig.bay_pitch * b) + 34, Z(rig.shelves_z[s])}, 2, Color{71, 85, 105, 255});
-            text(g_font.mono, TextFormat("S%d", int(s) + 1), X(rig.bay_pitch * b) + 38, Z(rig.shelves_z[s]) - 7, 11, Color{100, 116, 139, 255});
-        }
-        const bool locked = hal.crossing_locked(b);
-        ui.lamp({X(rig.bay_pitch * b), Z(0)}, 6, locked ? H::ALARM_C : H::RUN_C, true);
+    const float body_y = ui.section(area, "RACK  ·  FRONT VIEW  (to scale)");
+    // geometry from the CAD (robot frame at pose 0): load / tines window, deck, column, rack frame
+    constexpr double LOAD_X0 = 110, LOAD_X1 = 250, LOAD_H = 80, LOAD_Z0 = 183.6;     // ref_load bounds
+    constexpr double DECK_X0 = 90, DECK_X1 = 270, DECK_Z0 = 168, DECK_Z1 = 200;     // compartment deck
+    constexpr double COL_Z0 = 74, COL_Z1 = 350, RACK_X0 = -88, RACK_X1 = 668, RACK_Z1 = 1000, RAIL_TOP = 1080;
+    const double wx0 = -190, wx1 = 718, wz0 = 0, wz1 = RAIL_TOP + 20;
+    const float pad_l = 34, pad_b = 18;
+    const Rectangle plot{area.x + pad_l, body_y + 4, area.width - pad_l - 10, area.y + area.height - body_y - 4 - pad_b - 6};
+    const float k = float(std::min(plot.width / (wx1 - wx0), plot.height / (wz1 - wz0)));
+    const float ox = plot.x + (plot.width - float(wx1 - wx0) * k) / 2;
+    auto X = [&](double x) { return ox + float(x - wx0) * k; };
+    auto Z = [&](double z) { return plot.y + plot.height - float(z - wz0) * k; };
+    auto rect = [&](double x0, double z0, double x1, double z1) { return Rectangle{X(x0), Z(z1), (X(x1) - X(x0)), (Z(z0) - Z(z1))}; };
+    const Color frame{70, 78, 90, 255}, rail{120, 130, 145, 255}, shelf_c{92, 100, 112, 255};
+    // height scale
+    for (int zt = 0; zt <= 1000; zt += 100) {
+        DrawLineEx({plot.x - 4, Z(zt)}, {plot.x, Z(zt)}, 1, H::DIM);
+        if (zt % 200 == 0) DrawTextEx(g_font.mono, TextFormat("%d", zt), {area.x + 4, Z(zt) - 6}, 10, 0, H::DIM);
     }
-    DrawLineEx({X(0), Z(0)}, {X(xr), Z(0)}, 3, Color{100, 116, 139, 255});
+    // rack frame (posts) and shelves
+    const double bay_w = (RACK_X1 - RACK_X0) / rig.bays;
+    for (int i = 0; i <= rig.bays; ++i) DrawLineEx({X(RACK_X0 + i * bay_w), Z(0)}, {X(RACK_X0 + i * bay_w), Z(RACK_Z1)}, 2, frame);
+    DrawLineEx({X(RACK_X0), Z(RACK_Z1)}, {X(RACK_X1), Z(RACK_Z1)}, 2, frame);
+    const Vector2 mouse = GetMousePosition();
+    for (int b = 0; b < rig.bays; ++b) {
+        const double bx = rig.bay_pitch * b;
+        for (size_t s = 0; s < rig.shelves_z.size(); ++s) {
+            const double sz = rig.shelves_z[s] + LOAD_Z0;                              // shelf top = load bottom
+            const Rectangle cell = rect(bx + LOAD_X0 - 30, sz, bx + LOAD_X1 + 30, sz + LOAD_H + 20);
+            const bool hov = CheckCollisionPointRec(mouse, cell);
+            if (hov) DrawRectangleRec(cell, Fade(H::SELECT_C, 0.12f));
+            if (hov && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { sel_bay = b; sel_shelf = int(s); }
+            DrawLineEx({X(bx + LOAD_X0 - 40), Z(sz)}, {X(bx + LOAD_X1 + 40), Z(sz)}, 3, shelf_c);
+            DrawTextEx(g_font.mono, TextFormat("S%d", int(s) + 1), {X(bx + LOAD_X1 + 46), Z(sz) - 11}, 10, 0, H::MUTED);
+            if (b == sel_bay && int(s) == sel_shelf) {                                // COMMAND target: dashed outline
+                const Rectangle t = rect(bx + LOAD_X0 - 6, sz, bx + LOAD_X1 + 6, sz + LOAD_H + 6);
+                for (float d = 0; d < t.width; d += 8) {
+                    DrawLineEx({t.x + d, t.y}, {t.x + std::min(d + 4, t.width), t.y}, 1.5f, H::SELECT_C);
+                    DrawLineEx({t.x + d, t.y + t.height}, {t.x + std::min(d + 4, t.width), t.y + t.height}, 1.5f, H::SELECT_C);
+                }
+                for (float d = 0; d < t.height; d += 8) {
+                    DrawLineEx({t.x, t.y + d}, {t.x, t.y + std::min(d + 4, t.height)}, 1.5f, H::SELECT_C);
+                    DrawLineEx({t.x + t.width, t.y + d}, {t.x + t.width, t.y + std::min(d + 4, t.height)}, 1.5f, H::SELECT_C);
+                }
+            }
+        }
+        DrawTextEx(g_font.bold, TextFormat("BAY %d", b), {X(bx) - 16, plot.y + plot.height + 5}, 10, 1, H::MUTED);
+    }
+    // rails: two horizontal, one vertical per bay
+    for (double rz : {rig.rail_z_lower, rig.rail_z_upper}) DrawLineEx({X(wx0 + 10), Z(rz)}, {X(wx1 - 10), Z(rz)}, 3, rail);
+    for (int b = 0; b < rig.bays; ++b) DrawLineEx({X(rig.bay_pitch * b), Z(rig.rail_z_lower)}, {X(rig.bay_pitch * b), Z(RAIL_TOP)}, 3, rail);
+    // route to the target (fork position: down to the crossings, across, up)
+    const double rx = hal.x(), rz = hal.z();
+    const double fx = (LOAD_X0 + LOAD_X1) / 2, fz = LOAD_Z0 + LOAD_H / 2;
+    const double tx = rig.bay_pitch * sel_bay, tz = rig.shelves_z[sel_shelf];
+    std::vector<Vector2> route{{X(rx + fx), Z(rz + fz)}};
+    if (std::abs(tx - rx) > 1.0) { route.push_back({X(rx + fx), Z(fz)}); route.push_back({X(tx + fx), Z(fz)}); }
+    route.push_back({X(tx + fx), Z(tz + fz)});
+    for (size_t i = 1; i < route.size(); ++i) {
+        const Vector2 a = route[i - 1], c = route[i];
+        const float len = Vector2Distance(a, c);
+        for (float d = 0; d < len; d += 6) DrawLineEx(Vector2Lerp(a, c, d / len), Vector2Lerp(a, c, std::min(d + 3, len) / len), 1.5f, Fade(H::SELECT_C, 0.8f));
+    }
+    // crossing turntables: angle line + deadbolt ring
+    for (int b = 0; b < rig.bays; ++b) {
+        const bool lk = hal.crossing_locked(b);
+        const double a = hal.crossing_deg(b) * DEG2RAD;
+        for (double cz : {rig.rail_z_lower, rig.rail_z_upper}) {
+            const Vector2 c{X(rig.bay_pitch * b), Z(cz)};
+            const float r = 26 * k + 2;
+            DrawCircleV(c, r, H::TILE);
+            DrawRing(c, r, r + 2.5f, 0, 360, 24, lk ? H::ALARM_C : H::RUN_C);
+            const Vector2 d{float(std::sin(a)) * r, float(std::cos(a)) * r};          // 0 deg = along the vertical rail
+            DrawLineEx({c.x - d.x, c.y - d.y}, {c.x + d.x, c.y + d.y}, 2, H::TEXT);
+        }
+    }
+    // the robot: column, H1 / H2 legs (swivel), forklift deck, tines and load
+    const Color robot_c{46, 142, 230, 255};
+    DrawRectangleRec(rect(rx - 20, rz + COL_Z0, rx + 20, rz + COL_Z1), Fade(robot_c, 0.9f));
+    DrawRectangleLinesEx(rect(rx - 20, rz + COL_Z0, rx + 20, rz + COL_Z1), 1, robot_c);
+    DrawRectangleRec(rect(rx + DECK_X0, rz + DECK_Z0, rx + DECK_X1, rz + DECK_Z1), Fade(Color{38, 166, 154, 255}, 0.8f));
+    const double sw = hal.swivel() * DEG2RAD;
+    for (double hz : {rig.rail_z_lower, rig.rail_z_upper}) {
+        const Vector2 c{X(rx), Z(rz + hz)};
+        const float r = 22 * k + 2;
+        DrawCircleV(c, r, robot_c);
+        const Vector2 d{float(std::sin(sw)) * (r + 4), float(std::cos(sw)) * (r + 4)};
+        DrawLineEx({c.x - d.x, c.y - d.y}, {c.x + d.x, c.y + d.y}, 2.5f, WHITE);      // pod direction
+        DrawTextEx(g_font.bold, hz > rig.rail_z_lower + 1 ? "H1" : "H2", {c.x - (26 * k + 2) - 18, c.y - 5}, 9, 0, H::TEXT);   // clear of a turntable
+    }
+    const float fork_frac = float(std::clamp(hal.fork() / rig.fork_reach, 0.0, 1.0));   // fork reach (into the rack) as a gauge
+    const Rectangle tines = rect(rx + DECK_X0, rz + DECK_Z1 - 6, rx + DECK_X1, rz + DECK_Z1);
+    DrawRectangleRec(tines, H::TILE);
+    DrawRectangleRec({tines.x, tines.y, tines.width * fork_frac, tines.height}, Color{249, 115, 22, 255});
     double lx, ly, lz;
     hal.load_pose(lx, ly, lz);
-    DrawRectangleV({X(lx) + 8, Z(lz + 3.6) - 12}, {22, 10}, Color{234, 179, 8, 255});
-    DrawRectangleV({X(hal.x()) - 7, Z(hal.z()) - 30}, {14, 30}, Color{46, 142, 230, 255});
-    ui.label("deadbolt  red = locked  ·  green = unlocked", area.x + 10, area.y + 26, 10, H::DIM);
+    const Rectangle load = rect(lx + LOAD_X0, lz + LOAD_Z0 + 3.6, lx + LOAD_X1, lz + LOAD_Z0 + 3.6 + LOAD_H);
+    DrawRectangleRec(load, Fade(Color{234, 179, 8, 255}, hal.carrying() ? 0.95f : 0.75f));
+    DrawRectangleLinesEx(load, hal.carrying() ? 2 : 1, hal.carrying() ? WHITE : Color{161, 120, 6, 255});
+    // legend
+    const float ly0 = area.y + 26;
+    ui.label(TextFormat("x %.0f  z %.0f mm   fork %.0f%%", rx, rz, fork_frac * 100), area.x + area.width - 150, ly0, 10, H::MUTED);
+    ui.label("click a shelf to target it", area.x + 10, ly0, 10, H::DIM);
 }
 
 int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, const std::string& build,
@@ -290,7 +374,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         }
         if (int t = ui.tabs({IX, y, IW, 30}, {"OPERATE", "DEVICES", "SETTINGS"}, tab); t >= 0) tab = t;
         y += 38;
-        const float map_h = 250, map_y = panel.y + panel.height - map_h - 10;      // 2D rack view, always visible
+        const float map_h = 330, map_y = panel.y + panel.height - map_h - 10;      // 2D rack view, always visible
         const float tw = (IW - 28) / 3, th = 44;
         auto tile3 = [&](float ty, int i, const char* n, const char* v, const char* u, Color c = HM::TEXT) {
             ui.readout({IX + 10 + i * (tw + 4), ty, tw, th}, n, v, u, c); };
@@ -424,7 +508,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
             y += 226;
             ui.label("left-drag orbit  ·  right / Shift-drag pan  ·  wheel zoom", IX + 4, y, 11, HM::DIM);
         }
-        draw_rack_map({IX, map_y, IW, map_h}, rig, hal);
+        draw_rack_map({IX, map_y, IW, map_h}, rig, hal, sel_bay, sel_shelf);
         const bool take = !shot.empty() && hal.now_s() >= shot_at - dt;
         if (take) {                                     // read the frame before the buffer swap (macOS clears it)
             rlDrawRenderBatchActive();                  // flush the batched 2D HUD first
