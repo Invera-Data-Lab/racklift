@@ -38,6 +38,21 @@
     "_drag": "ESTIMATE: MGN rails + skids"
   },
 
+  "devices": {
+    "_about": "REALISTIC device model parameters (sim3d/src/sim/devices.hpp). ESTIMATE values need measuring.",
+    "worm_efficiency": 0.5,
+    "motor_gear_ratio": 90,
+    "encoder_ppr": 11,
+    "rotor_inertia_kgm2": 6e-8,
+    "_rotor": "ESTIMATE: 370-size motor rotor; reflected through the gearbox it acts like extra mass at the pinion",
+    "h2_vs_h1": {"k": 1.04, "r": 0.97, "pinion_pitch": 1.0008, "servo_speed": 0.96, "hall_offset_mm": -0.25},
+    "_h2_vs_h1": "manufacturing spread of the H2 motor / pinion / servo / magnet relative to H1 (H1 = nominal, hall +0.2 mm)",
+    "servo_deadband_deg": 0.2,
+    "stepper_half_torque_rps": 8.0,
+    "load_cell": {"rate_hz": 10, "noise_g": 0.6, "counts_per_g": 105},
+    "hall": {"on_mm": 1.5, "off_mm": 1.9},
+    "limit_switch": {"trip_mm": 0.5, "hysteresis_mm": 0.15, "bounce_ms": 3}
+  },
   "payload_kg": 0.5,
   "deadbolt_tolerance_mm": 1.0,
   "_deadbolt": "the pod's cam lifts the deadbolt pin only within this distance of the crossing centre",

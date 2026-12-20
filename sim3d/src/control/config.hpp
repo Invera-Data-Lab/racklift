@@ -28,6 +28,7 @@ struct DriveConfig {
     double kp_vel = 0.012;                                  // duty per mm/s of velocity error
     double ki_vel = 0.04;
     double stall_time = 0.8;                                // s at high duty without motion -> fault
+    double encoder_mismatch_mm = 3.0;                       // H1 vs H2 encoders further apart -> slip / broken coupling
     double counts_per_mm() const { return counts_per_output_rev / (2.0 * M_PI * pinion_r); }
 };
 
@@ -52,6 +53,7 @@ struct Config {
     SwivelConfig swivel;
     ForkConfig fork;
     double load_present_g = 50.0;                           // load cell above this = carrying a load
+    double debounce_s = 0.010;                              // switches and Hall inputs must be stable this long
     double step_timeout_s = 20.0;                           // any single motion step
 };
 

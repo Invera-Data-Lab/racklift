@@ -47,6 +47,19 @@ Report make_report(const Rig& rig, const RobotParams& p, const SimHal& hal, cons
                                                : "NOT self-locking: the robot falls when the motors stop", 1, p.self_locking ? 0 : 2};
     r.checks.push_back(hold);
 
+    // 2b. per-motor (REALISTIC device model): peak current of each worm motor vs its stall current, encoder agreement
+    if (hal.fidelity() == Fidelity::Realistic) {
+        for (int i = 0; i < 2; ++i) {
+            const auto& mo = hal.motor(i == 0 ? control::H1 : control::H2);
+            const double stall_a = mo.v_supply / (mo.r_ohm * mo.r_tol), peak = m.motor_current_max_a[i];
+            r.checks.push_back(margin_check(i == 0 ? "H1 motor current" : "H2 motor current", stall_a, std::max(peak, 1e-3), 1.6,
+                fmt("peak %.2f A of %.2f A stall (12 V / %.1f ohm): above ~60 %% of stall the windings heat up", peak, stall_a, mo.r_ohm * mo.r_tol)));
+        }
+        Check enc{"H1 / H2 encoders", fmt("largest difference %.2f mm over the run (controller faults above 3 mm)", m.encoder_mismatch_max_mm), 1,
+                  m.encoder_mismatch_max_mm > 3.0 ? 2 : m.encoder_mismatch_max_mm > 1.5 ? 1 : 0};
+        r.checks.push_back(enc);
+    }
+
     // 3. forklift: stepper force at the tines vs drag + accelerating the stages; moment of the load at full reach
     const double fork_need = std::max(m.fork_force_max_n, p.fork_drag_n);
     r.checks.push_back(margin_check("fork drive", hal.fork_force_limit(), fork_need, 2.0,

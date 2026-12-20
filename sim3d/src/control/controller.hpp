@@ -12,8 +12,11 @@
 // when the crossing Hall sensor confirms it is parked. Position is dead-reckoned from the drive encoder and
 // re-zeroed on every crossing (Hall), like the real robot will.
 //
-// Interlocks (each one stops everything and raises a fault): swivel off a crossing, drive stall (no motion at high
-// duty), step timeout, fork end switches disagreeing with the step count, load cell not matching pick / place.
+// Interlocks (each one stops everything and raises a fault): swivel off a crossing (both legs' Hall sensors must see
+// it), drive stall (no motion at high duty), H1 / H2 encoders disagreeing (slip or a broken coupling), step timeout,
+// fork end switches disagreeing with the step count, load cell not matching pick / place.
+// Raw inputs are conditioned like real firmware: switches and Hall sensors are debounced (Config::debounce_s), the
+// position uses the mean of both encoders, and the load cell is averaged before it is compared.
 #pragma once
 #include <deque>
 #include <string>
@@ -72,6 +75,10 @@ private:
     bool run_step(Step& s, bool first);                       // true when the step is finished
     bool drive_to(double target, bool first);
     void fail(const std::string& why);
+    struct Debounce { bool stable = false, last = false; double since = 0; };
+    bool debounced(Debounce& d, bool raw);                    // the raw input once it has held for debounce_s
+    bool on_crossing();                                       // both legs' Hall sensors (debounced)
+    long encoder() const;                                     // mean of the H1 and H2 encoders
     double pos_along() const;                                 // estimated position on the current axis
     void update_estimate();
 
@@ -97,6 +104,8 @@ private:
     double v_meas_ = 0, v_int_ = 0, duty_ = 0, last_t_ = 0, last_pos_ = 0;
     double stall_t_ = 0, settle_t_ = 0, v_prof_ = 0, v_t0_ = 0;
 
+    Debounce home_db_, max_db_, hall_db_[2];
+    double load_avg_ = 0;
     std::string task_label_, fault_;
     int tasks_done_ = 0;
 };

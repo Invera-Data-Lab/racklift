@@ -16,14 +16,14 @@ class FakeHal : public Hal {
 public:
     explicit FakeHal(const Config& c) : cfg(c) {}
     double t = 0, x = 0, z = 0, swivel = 0, swivel_cmd = 0, fork_steps_now = 0, fork_target = 0, fork_rate = 0;
-    double duty = 0, enc = 0, drive_scale = 1.0;
-    bool load_on = false, fork_max_broken = false;
+    double duty = 0, enc = 0, drive_scale = 1.0, h2_slip = 1.0;   // h2_slip < 1: H2's pinion slips
+    bool load_on = false, fork_max_broken = false, h2_hall_broken = false;
     int load_bay = 0; double load_z = 0;                // where the load rests when not carried
     Config cfg;
 
     double now_s() const override { return t; }
     void set_drive(double d) override { duty = d; }
-    long drive_encoder() const override { return std::lround(enc); }
+    long drive_encoder(Leg leg) const override { return std::lround(leg == H1 ? enc : enc * h2_slip); }
     void set_swivel_deg(double d) override { swivel_cmd = d; }
     void fork_move_to_steps(long s, double rate) override { fork_target = double(s); fork_rate = rate; }
     long fork_steps() const override { return std::lround(fork_steps_now); }
@@ -36,7 +36,7 @@ public:
             if (std::abs(x - cfg.rack.bay_x(b)) < 1.5 && std::abs(z) < 1.5) return true;
         return false;
     }
-    bool crossing_hall() const override { return parked(); }
+    bool crossing_hall(Leg leg) const override { return parked() && !(leg == H2 && h2_hall_broken); }
     double load_cell_g() const override { return load_on ? 500.0 : 0.0; }
 
     void tick(double dt) {
@@ -119,6 +119,22 @@ int main() {
         check(done && st.mode == "idle" && std::abs(h.x - cfg.rack.bay_x(1)) < 1 && std::abs(h.z - cfg.rack.shelves_z[3]) < 1,
               "go to bay 1 shelf 4 arrives (" + st.fault + ")");
         check(st.crossing_deg[0] == 90 && st.crossing_deg[1] == 0, "bay 0 crossing left at 90 deg, bay 1 at 0 deg");
+    }
+    {   // 5. one leg's pinion slipping shows as the two encoders disagreeing
+        FakeHal h(cfg);
+        h.h2_slip = 0.9;
+        Controller c(h, cfg);
+        c.go_to(0, 3);
+        run(c, h, 60, [&] { return c.status().mode == "fault"; });
+        check(c.status().fault.find("encoders disagree") != std::string::npos, "H1 / H2 encoder mismatch raises a fault: " + c.status().fault);
+    }
+    {   // 6. a swivel needs both legs parked: with H2's Hall sensor dead the controller refuses
+        FakeHal h(cfg);
+        h.h2_hall_broken = true;
+        Controller c(h, cfg);
+        c.go_to(1, 0);
+        run(c, h, 60, [&] { return c.status().mode == "fault"; });
+        check(c.status().fault.find("only H1") != std::string::npos, "missing H2 Hall sensor is named in the fault: " + c.status().fault);
     }
     std::printf("\n%s (%d failed)\n", failures ? "TESTS FAILED" : "ALL TESTS PASSED", failures);
     return failures ? 1 : 0;

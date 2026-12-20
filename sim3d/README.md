@@ -33,7 +33,8 @@ sim3d/config/robot.json (motor / servo / stepper specs, payload)            │
 | Config | `src/control/config.hpp` | Rack geometry and drive / swivel / fork settings (the sim fills them from the rig + robot.json) |
 | Rig loader | `src/sim/rig.*` | Reads `robot_rig.json` and `config/robot.json` |
 | Physics | `src/sim/physics.*` | Jolt: robot on a rail slider (rebuilt along z or x when the legs swivel), force-limited fork stage, payload fixed to a shelf or the tines |
-| Simulated hardware | `src/sim/sim_hal.*` | DC worm-gear motor line (stall / no-load), self-locking hold, servo slew, stepper with accel ramp and lost-step detection, deadbolt and rail-gap checks, sensors |
+| Device models | `src/sim/devices.*` | Each real device with an IDEAL and a REALISTIC behaviour: worm-gear motor (12 V PWM, current, back-EMF, unit spread) + quadrature encoder, TD-8125MG servo (speed limit, deadband), NEMA 17 pull-out curve, TAL220 + HX711 (10 Hz, noise), Hall sensor (hysteresis), limit switch (hysteresis, bounce) |
+| Simulated hardware | `src/sim/sim_hal.*` | The robot's devices one by one (2 drive motors + 2 encoders, 2 servos, stepper, load cell, 2 Hall sensors, 2 limit switches), the Jolt model, the deadbolt and rail-gap checks; IDEAL / REALISTIC switchable while running |
 | Renderer | `src/sim/renderer.*` | Full-detail GLBs placed with the same transform chain as the dashboard's robot view; the web robot view's exact look (three.js r160 MeshStandardMaterial: same hemisphere + sun, same per-part colour / metalness / roughness, same 42 deg camera; measured within 2 % per channel); optional CAD-style outlines (E) and procedural material textures (T); procedural PETG layer lines, brushed aluminium, steel grain; see-through parts drawn back to front |
 | Operator panel | `src/sim/hmi.*` | ISA-101-style HMI widgets: section, status lamp, readout tile, bar gauge, buttons (go / stop / select), segmented selector, LED toggle, alarm banner with RESET |
 | Grid + rulers | `src/sim/ruler.*` | Fading 50 mm floor grid, 100 mm back-wall grid, X / Y / Z rulers (10 mm ticks, 100 mm labels) in mm or cm |
@@ -62,6 +63,21 @@ controller faults, three tabs, and the 2D rack view (bays, shelves, robot, load,
 * **SETTINGS**: display toggles (ghost racks, grid + rulers, cm, outlines, textures, mirror mouse) and performance
   (3D resolution, detail, FPS cap, sim speed).
 
+## Device models: IDEAL / REALISTIC
+SETTINGS > DEVICE MODEL (or `--ideal` / `--realistic`, default REALISTIC). REALISTIC simulates each device as the real part
+behaves, with the spread between units from `config/robot.json` > `devices`:
+* **H1 / H2 worm-gear motors**: current from the PWM voltage minus back-EMF (stall ~1.4 A), torque through the worm, each
+  unit a few % different so they share the load unevenly; the rotor inertia, reflected through the 90:1 gearbox, sets
+  how fast the speed follows; the worm self-locks
+* **one encoder per motor** (11 PPR x 4 edges x 90:1): the controller uses their mean and faults when they disagree
+  by more than 3 mm (pinion slip, broken coupling)
+* **one TD-8125MG per leg**: speed limit, ~0.2 deg deadband, slightly different speeds
+* **NEMA 17**: force at the tines falls with step rate (pull-out curve), so fast moves can lose steps
+* **TAL220 + HX711**: 10 samples / s, ~0.6 g noise (the controller averages it)
+* **Hall sensor per leg**: on at 1.5 mm, off at 1.9 mm, magnet placement offset; a swivel needs both legs
+* **limit switches**: hysteresis and ~3 ms contact bounce (the controller debounces, like the firmware must)
+The extra cost is negligible (both models ~0.2 ms per frame); the report adds per-motor current and encoder checks.
+
 ## Performance
 Measured with `--bench 300` on a Retina MacBook (2880 x 1800): physics + controller take about 0.15 ms per frame, so
 physics stays on. Drawing is the cost: 21 ms at 100 % 3D resolution (47 fps), 13.5 ms at 50 % (73 fps), 12.4 ms at
@@ -76,7 +92,7 @@ bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear faul
 **M** mirror the orbit direction.
 The floor grid is 50 mm squares; the X (red), Y (green) and Z (blue) rulers start at the rack origin (bay 0, rail floor),
 with ticks every 10 mm and numbers every 100 mm (10 cm). `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
-`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--outlines`, `--light`, `--scale 0.5`, `--bench N` (time N frames), `--tab 0|1|2` (start tab).
+`--cam YAW,PITCH,DIST,TX,TY,TZ` sets the start camera, `--hide KEY,KEY` leaves parts out, `--no-rulers`, `--outlines`, `--light`, `--scale 0.5`, `--bench N` (time N frames), `--tab 0|1|2` (start tab), `--ideal` / `--realistic` (device model).
 To compare with the web view: open `/stage/robot/?still=1` (holds the robot at home) and run the sim with `--at 0.3 --no-rulers`.
 
 ## Model limits (read before trusting a number)

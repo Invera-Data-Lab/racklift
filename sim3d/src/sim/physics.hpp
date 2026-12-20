@@ -30,7 +30,8 @@ public:
     void drive_velocity(double v_mm_s, double force_limit_n);
     void drive_hold();                         // position hold (worm gear self-locks)
     void drive_free();                         // motor off and no self-lock: gravity moves the robot
-    void fork_velocity(double mm_s);            // stepper: velocity motor with the stepper's force limit
+    void fork_velocity(double mm_s);
+    void fork_force_limit(double n);          // stepper force available now (falls with speed in REALISTIC)            // stepper: velocity motor with the stepper's force limit
     void attach_load();                        // load becomes fixed to the tines
     void rest_load(double x_mm, double y_mm, double z_mm);    // load fixed to the world here
 

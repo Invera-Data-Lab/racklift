@@ -94,6 +94,29 @@ RobotParams load_params(const std::string& path) {
     p.fork_speed = f.value("max_speed_mm_s", p.fork_speed);
     p.fork_drag_n = f.value("drag_n", p.fork_drag_n);
     p.fork_accel = f.value("accel_mm_s2", p.fork_accel);
+    if (j.contains("devices")) {
+        const json& d2 = j["devices"];
+        p.worm_eff = d2.value("worm_efficiency", p.worm_eff);
+        p.motor_ratio = d2.value("motor_gear_ratio", p.motor_ratio);
+        p.encoder_ppr = d2.value("encoder_ppr", p.encoder_ppr);
+        p.rotor_j = d2.value("rotor_inertia_kgm2", p.rotor_j);
+        p.servo_deadband = d2.value("servo_deadband_deg", p.servo_deadband);
+        p.stepper_half_rps = d2.value("stepper_half_torque_rps", p.stepper_half_rps);
+        if (d2.contains("h2_vs_h1")) {
+            const json& h = d2["h2_vs_h1"];
+            p.h2_k = h.value("k", p.h2_k); p.h2_r = h.value("r", p.h2_r); p.h2_pitch = h.value("pinion_pitch", p.h2_pitch);
+            p.h2_servo = h.value("servo_speed", p.h2_servo); p.h2_hall_off = h.value("hall_offset_mm", p.h2_hall_off);
+        }
+        if (d2.contains("load_cell")) {
+            const json& l = d2["load_cell"];
+            p.lc_rate = l.value("rate_hz", p.lc_rate); p.lc_noise = l.value("noise_g", p.lc_noise); p.lc_counts_per_g = l.value("counts_per_g", p.lc_counts_per_g);
+        }
+        if (d2.contains("hall")) { p.hall_on = d2["hall"].value("on_mm", p.hall_on); p.hall_off = d2["hall"].value("off_mm", p.hall_off); }
+        if (d2.contains("limit_switch")) {
+            const json& w = d2["limit_switch"];
+            p.sw_trip = w.value("trip_mm", p.sw_trip); p.sw_hyst = w.value("hysteresis_mm", p.sw_hyst); p.sw_bounce_s = w.value("bounce_ms", 3.0) / 1000.0;
+        }
+    }
     p.payload_kg = j.value("payload_kg", p.payload_kg);
     p.deadbolt_tol_mm = j.value("deadbolt_tolerance_mm", p.deadbolt_tol_mm);
     p.hall_window_mm = j.value("hall_window_mm", p.hall_window_mm);

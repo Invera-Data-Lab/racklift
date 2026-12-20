@@ -45,6 +45,11 @@ struct RobotParams {
     double stepper_nm = 0.4, stepper_usable = 0.5, lead_mm = 8, screw_eff = 0.35, fork_drag_n = 5, fork_speed = 120, fork_accel = 600;
     int steps_per_rev = 200, microsteps = 8;
     double stage_ratio = 2;
+    // devices (REALISTIC model)
+    double worm_eff = 0.5, motor_ratio = 90, encoder_ppr = 11, rotor_j = 6e-8, servo_deadband = 0.2, stepper_half_rps = 8;
+    double h2_k = 1.04, h2_r = 0.97, h2_pitch = 1.0008, h2_servo = 0.96, h1_hall_off = 0.2, h2_hall_off = -0.25;
+    double lc_rate = 10, lc_noise = 0.6, lc_counts_per_g = 105, hall_on = 1.5, hall_off = 1.9;
+    double sw_trip = 0.5, sw_hyst = 0.15, sw_bounce_s = 0.003;
     // misc
     double payload_kg = 0.5, deadbolt_tol_mm = 1.0, hall_window_mm = 1.5, wheel_span_mm = 240.33;
     int physics_hz = 500;

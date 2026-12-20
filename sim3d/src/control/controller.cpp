@@ -17,8 +17,22 @@ std::string fmt(const char* f, double a = 0, double b = 0) {
 Controller::Controller(Hal& hal, Config cfg) : hal_(hal), cfg_(std::move(cfg)) {
     crossing_deg_.assign(cfg_.rack.bays, 0.0);
     for (int b = 1; b < cfg_.rack.bays; ++b) crossing_deg_[b] = 90.0;   // the rack is set up this way (robot view too)
-    enc_ref_ = hal_.drive_encoder();
+    enc_ref_ = encoder();
     last_t_ = hal_.now_s();
+}
+
+long Controller::encoder() const { return (hal_.drive_encoder(H1) + hal_.drive_encoder(H2)) / 2; }
+
+bool Controller::debounced(Debounce& d, bool raw) {
+    const double t = hal_.now_s();
+    if (raw != d.last) { d.last = raw; d.since = t; }
+    if (t - d.since >= cfg_.debounce_s) d.stable = raw;
+    return d.stable;
+}
+
+bool Controller::on_crossing() {
+    const bool a = debounced(hall_db_[0], hal_.crossing_hall(H1)), b = debounced(hall_db_[1], hal_.crossing_hall(H2));
+    return a && b;
 }
 
 // ------------------------------------------------------------------ task queue
@@ -111,7 +125,7 @@ void Controller::plan(const Task& t) {
 
 // ------------------------------------------------------------------ estimate
 double Controller::pos_along() const {
-    return axis_origin_ + (hal_.drive_encoder() - enc_ref_) / cfg_.drive.counts_per_mm();
+    return axis_origin_ + (encoder() - enc_ref_) / cfg_.drive.counts_per_mm();
 }
 
 void Controller::update_estimate() {
@@ -147,6 +161,11 @@ bool Controller::drive_to(double target, bool first) {
     } else {
         settle_t_ = 0;
     }
+    const double mismatch = std::abs(hal_.drive_encoder(H1) - hal_.drive_encoder(H2)) / D.counts_per_mm();
+    if (mismatch > D.encoder_mismatch_mm) {
+        fail(fmt("drive encoders disagree by %.1f mm (H1 vs H2): pinion slip or a broken coupling", mismatch));
+        return false;
+    }
     stall_t_ = (std::abs(duty_) > 0.85 && std::abs(v_meas_) < 1.0) ? stall_t_ + dt : 0.0;
     if (stall_t_ > D.stall_time) {
         fail(fmt("drive stall at %.1f mm (motor cannot move the robot, duty %.2f)", pos, duty_));
@@ -169,16 +188,24 @@ bool Controller::run_step(Step& s, bool first) {
         return drive_to(s.target, first);
     }
     case Step::Align: {
-        if (!hal_.crossing_hall()) { fail(fmt("crossing Hall not seen at x %.1f z %.1f: not parked on the crossings", x_, z_)); return false; }
+        if (first) step_t0_ = hal_.now_s();
+        if (!on_crossing()) {                                 // give the debounce time to settle, then decide
+            if (hal_.now_s() - step_t0_ < 3 * cfg_.debounce_s) return false;
+            const bool a = hal_.crossing_hall(H1), b = hal_.crossing_hall(H2);
+            fail(fmt(!a && !b ? "crossing Hall sensors (H1, H2) not seen at x %.1f z %.1f: not parked on the crossings"
+                              : a ? "only H1's Hall sensor sees the crossing at x %.1f z %.1f (H2 not parked)"
+                                  : "only H2's Hall sensor sees the crossing at x %.1f z %.1f (H1 not parked)", x_, z_));
+            return false;
+        }
         int b = static_cast<int>(std::lround(x_ / R.bay_pitch));
         x_ = R.bay_x(b); z_ = 0.0;                            // re-zero dead reckoning on the crossing
-        enc_ref_ = hal_.drive_encoder();
+        enc_ref_ = encoder();
         axis_origin_ = axis_ == Axis::Vertical ? z_ : x_;
         return true;
     }
     case Step::Swivel: {
         if (first) {
-            if (!hal_.crossing_hall()) { fail("swivel refused: not parked on a crossing (deadbolt would block it)"); return false; }
+            if (!on_crossing()) { fail("swivel refused: not parked on a crossing (deadbolt would block it)"); return false; }
             hal_.set_swivel_deg(s.target);
             step_t0_ = hal_.now_s();
         }
@@ -187,7 +214,7 @@ bool Controller::run_step(Step& s, bool first) {
         int b = static_cast<int>(std::lround(x_ / R.bay_pitch));
         crossing_deg_[b] = swivel_;
         axis_ = swivel_ > 45.0 ? Axis::Horizontal : Axis::Vertical;
-        enc_ref_ = hal_.drive_encoder();
+        enc_ref_ = encoder();
         axis_origin_ = axis_ == Axis::Vertical ? z_ : x_;
         return true;
     }
@@ -195,15 +222,17 @@ bool Controller::run_step(Step& s, bool first) {
         const auto& F = cfg_.fork;
         if (first) hal_.fork_move_to_steps(std::lround(s.target * F.steps_per_mm()), F.max_speed * F.steps_per_mm());
         fork_ = hal_.fork_steps() / F.steps_per_mm();
-        if (std::abs(fork_ - s.target) > 0.05) return false;
-        if (s.target >= R.fork_reach - 0.5 && !hal_.fork_max_switch()) { fail("fork reach switch not made at full reach (lost steps?)"); return false; }
-        if (s.target <= 0.5 && !hal_.fork_home_switch()) { fail("fork home switch not made when retracted (lost steps?)"); return false; }
+        const bool home = debounced(home_db_, hal_.fork_home_switch()), reach = debounced(max_db_, hal_.fork_max_switch());
+        if (std::abs(fork_ - s.target) > 0.05) { step_t0_ = hal_.now_s(); return false; }
+        if (hal_.now_s() - step_t0_ < 3 * cfg_.debounce_s) return false;      // let the end switch settle
+        if (s.target >= R.fork_reach - 0.5 && !reach) { fail("fork reach switch not made at full reach (lost steps?)"); return false; }
+        if (s.target <= 0.5 && !home) { fail("fork home switch not made when retracted (lost steps?)"); return false; }
         return true;
     }
     case Step::ForkHome: {
         const auto& F = cfg_.fork;
         if (first) hal_.fork_move_to_steps(hal_.fork_steps() - std::lround(R.fork_reach * 1.1 * F.steps_per_mm()), 40.0 * F.steps_per_mm());
-        if (!hal_.fork_home_switch()) return false;
+        if (!debounced(home_db_, hal_.fork_home_switch())) return false;
         hal_.fork_move_to_steps(hal_.fork_steps(), 0.0);      // stop where the switch made
         hal_.fork_set_zero();
         fork_ = 0;
@@ -213,9 +242,10 @@ bool Controller::run_step(Step& s, bool first) {
         if (first) step_t0_ = hal_.now_s();
         return hal_.now_s() - step_t0_ >= s.target;
     case Step::ExpectLoad: {
-        if (first) step_t0_ = hal_.now_s();
-        if (hal_.now_s() - step_t0_ < 0.3) return false;      // let the reading settle
-        bool load = hal_.load_cell_g() > cfg_.load_present_g;
+        if (first) { step_t0_ = hal_.now_s(); load_avg_ = hal_.load_cell_g(); }
+        load_avg_ += 0.02 * (hal_.load_cell_g() - load_avg_);   // low-pass the noisy, 10 Hz HX711 reading
+        if (hal_.now_s() - step_t0_ < 0.6) return false;      // let the reading settle
+        bool load = load_avg_ > cfg_.load_present_g;
         if (load != (s.target > 0.5)) { fail(load ? "load cell: load still on board after place" : "load cell: no load after pick"); return false; }
         carrying_ = load;
         return true;

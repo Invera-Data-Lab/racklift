@@ -1,24 +1,20 @@
-// sim::SimHal - control::Hal backed by the Jolt model (physics.hpp) and the rack's mechanics.
-//
-// What it simulates, per tick:
-//   drive   2 DC worm-gear motors as a torque-speed line: at duty d the pinions push up to |d| x stall force and run
-//           at up to d x no-load speed. Self-locking worm: with the motor off, or when the load would back-drive
-//           it, the robot holds its position instead of moving backwards.
-//   swivel  servo slew through the 1:2 gear; only possible where the deadbolt lets the crossing turn (pods parked
-//           on a bay's crossings within the deadbolt tolerance). The rail slider switches axis when it completes.
-//   fork    open-loop stepper: the commanded position ramps at the step rate; the tines follow through a force-limited
-//           motor (stepper torque x lead screw x 1:2). Falling more than 1 mm behind = lost steps.
-//   load    picked when the tines are under it and the robot lifts; set down when the robot lowers onto a shelf.
-//   sensors encoder (counts per mm from the config), crossing Hall window, fork end switches, load cell.
-// "Mechanical" faults the rack itself would cause (driving into a turned crossing, swivelling off a crossing,
-// hitting a rail end) are recorded in faults(), separately from the controller's own fault handling.
+// sim::SimHal - control::Hal backed by the Jolt model (physics.hpp), the rack's mechanics and the device models
+// (devices.hpp). Two device models, switchable at run time (set_fidelity):
+//   IDEAL      both drive motors as one force line, shared exact encoder, instant servos / sensors - cheapest
+//   REALISTIC  every device on its own: H1 / H2 motors (current, back-EMF, tolerances, reflected rotor inertia, worm
+//              self-locking), one quadrature encoder per motor, one servo per leg (speed limit, deadband), stepper
+//              pull-out curve, HX711 sampling + noise, per-leg Hall sensors with hysteresis, bouncing limit switches
+// Per tick it also enforces what the rack itself enforces: the Center-Presence deadbolt (swivel only when parked on a
+// crossing), rail gaps at turned crossings, rail ends; it picks / places the load and records the report metrics.
 #pragma once
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "control/config.hpp"
 #include "control/hal.hpp"
+#include "sim/devices.hpp"
 #include "sim/physics.hpp"
 #include "sim/rig.hpp"
 
@@ -32,38 +28,47 @@ struct Metrics {
     double fork_lag_max_mm = 0;
     double max_load_carried_kg = 0;
     double drive_energy_j = 0;         // mechanical work by the drive
+    double motor_current_max_a[2] = {0, 0};
+    double encoder_mismatch_max_mm = 0;
     int picks = 0, places = 0, swivels = 0;
 };
 
 class SimHal final : public control::Hal {
 public:
-    SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg);
+    SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg, Fidelity f = Fidelity::Realistic);
 
     // control::Hal
     double now_s() const override { return t_; }
     void set_drive(double duty) override { duty_ = duty; }
-    long drive_encoder() const override;
+    long drive_encoder(control::Leg leg) const override;
     void set_swivel_deg(double deg) override;
     void fork_move_to_steps(long steps, double max_steps_per_s) override;
-    long fork_steps() const override { return static_cast<long>(fork_cmd_steps_); }
+    long fork_steps() const override { return static_cast<long>(std::floor(fork_cmd_steps_)); }
     void fork_set_zero() override;
-    bool fork_home_switch() const override;
-    bool fork_max_switch() const override;
-    bool crossing_hall() const override;
-    double load_cell_g() const override;
+    bool fork_home_switch() const override { return sw_home_.state; }
+    bool fork_max_switch() const override { return sw_max_.state; }
+    bool crossing_hall(control::Leg leg) const override { return hall_[leg].state; }
+    double load_cell_g() const override { return lc_.value_g; }
 
     void tick(double dt);              // advance the world one physics step
+    void set_fidelity(Fidelity f) { fid_ = f; }
+    Fidelity fidelity() const { return fid_; }
 
-    // state for the renderer / HUD
+    // state for the renderer / panel
     double x() const { return phys_->robot_x_mm(); }
     double z() const { return phys_->robot_z_mm(); }
-    double swivel() const { return swivel_; }
-    double swivel_cmd() const { return swivel_cmd_; }   // servo command (pod angle)
-    double speed() const { return phys_->robot_speed_mm_s(); }   // along the current rail, mm/s
+    double swivel() const { return 0.5 * (srv_[0].angle + srv_[1].angle); }
+    double swivel_cmd() const { return srv_[0].cmd; }
+    const Servo& servo(control::Leg leg) const { return srv_[leg]; }
+    const WormMotor& motor(control::Leg leg) const { return mot_[leg]; }
+    const LoadCell& load_cell() const { return lc_; }
+    double speed() const { return phys_->robot_speed_mm_s(); }
+    double fork() const { return phys_->fork_mm(); }
     double fork_force() const { return phys_->fork_force_n(); }
+    double fork_force_available() const { return fork_force_now_; }
+    double fork_step_rate() const { return fork_rate_cur_; }
     double fork_cmd_mm() const { return (fork_cmd_steps_ + fork_zero_) / cfg_.fork.steps_per_mm(); }
     bool horizontal() const { return phys_->horizontal(); }
-    double fork() const { return phys_->fork_mm(); }
     double drive_force() const { return drive_force_; }
     double drive_available() const;    // force the motors can give at the current duty and speed
     double duty() const { return duty_; }
@@ -84,22 +89,32 @@ private:
     bool parked_at(int bay) const;
     int parked_bay() const;            // -1 if not parked
     void fault(const std::string& f);
+    void drive_ideal(bool swivelling, bool horiz);
+    void drive_realistic(bool swivelling, bool horiz, double dt);
 
     const Rig& rig_;
     RobotParams p_;
     control::Config cfg_;
+    Fidelity fid_;
     std::unique_ptr<Physics> phys_;
-    double t_ = 0, duty_ = 0, enc_ = 0, last_along_ = 0;
-    double swivel_ = 0, swivel_cmd_ = 0;
+    double t_ = 0, duty_ = 0, enc_ = 0;
     int swivel_bay_ = -1;
-    double fork_cmd_steps_ = 0, fork_target_steps_ = 0, fork_rate_ = 0, fork_zero_ = 0;
+    double fork_cmd_steps_ = 0, fork_target_steps_ = 0, fork_rate_ = 0, fork_zero_ = 0, fork_force_now_ = 0;
     double v0_ = 0, stall_force_ = 0, rated_force_ = 0, fork_force_limit_ = 0;
-    double drive_force_ = 0;
+    double drive_force_ = 0, v_cmd_ = 0, m_eff_kg_ = 0;
     std::vector<double> crossing_deg_;
     int load_bay_ = 0, load_shelf_ = 0;
     double carry_dz_ = 0;
     double up_dist_ = 0, up_time_ = 0, down_dist_ = 0, down_time_ = 0;
     double fork_sat_t_ = 0, fork_rate_cur_ = 0;
+    // devices
+    WormMotor mot_[2];
+    Servo srv_[2];
+    Stepper stp_;
+    LoadCell lc_;
+    HallSensor hall_[2];
+    LimitSwitch sw_home_, sw_max_;
+    Rng rng_;
     std::string last_fault_;
     Metrics m_;
     std::vector<std::string> faults_;

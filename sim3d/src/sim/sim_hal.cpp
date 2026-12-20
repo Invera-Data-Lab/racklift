@@ -16,13 +16,34 @@ std::string fmt(const char* f, double a = 0, double b = 0, double c = 0) {
 }
 }  // namespace
 
-SimHal::SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg) : rig_(rig), p_(p), cfg_(cfg) {
+SimHal::SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg, Fidelity f)
+    : rig_(rig), p_(p), cfg_(cfg), fid_(f) {
     const double r = rig.climb_pinion_r / 1000.0;
     v0_ = p.drive_rpm / 60.0 * 2.0 * M_PI * rig.climb_pinion_r;                       // mm/s
     stall_force_ = p.drive_count * p.drive_stall_nm * p.rack_eff / r;
     rated_force_ = p.drive_count * p.drive_rated_nm * p.rack_eff / r;
     // stepper: F_nut = 2 pi T eta / lead; the 1:2 stage halves it at the tines
     fork_force_limit_ = 2.0 * M_PI * p.stepper_nm * p.stepper_usable * p.screw_eff / (p.lead_mm / 1000.0) / p.stage_ratio;
+    // devices: output-referred motor constant from the no-load speed, winding resistance from the stall torque
+    const double w0 = p.drive_rpm / 60.0 * 2.0 * M_PI;
+    for (int i = 0; i < 2; ++i) {
+        WormMotor& m = mot_[i];
+        m.k = 12.0 / w0;
+        m.eff = p.worm_eff;
+        m.r_ohm = m.k * 12.0 * m.eff / p.drive_stall_nm;
+        m.ratio = p.motor_ratio;
+        m.ppr = p.encoder_ppr;
+        srv_[i].speed_dps = 60.0 / (p.servo_s_per_60 * p.swivel_ratio);
+        srv_[i].deadband_deg = p.servo_deadband;
+        hall_[i].on_mm = p.hall_on;
+        hall_[i].off_mm = p.hall_off;
+    }
+    mot_[1].k_tol = p.h2_k; mot_[1].r_tol = p.h2_r; mot_[1].pitch_tol = p.h2_pitch; srv_[1].speed_tol = p.h2_servo;
+    hall_[0].offset_mm = p.h1_hall_off; hall_[1].offset_mm = p.h2_hall_off;
+    for (LimitSwitch* w : {&sw_home_, &sw_max_}) { w->trip_mm = p.sw_trip; w->hyst_mm = p.sw_hyst; w->bounce_s = p.sw_bounce_s; }
+    lc_.rate_hz = p.lc_rate; lc_.noise_g = p.lc_noise; lc_.counts_per_g = p.lc_counts_per_g;
+    // rotor inertia reflected through the gearbox acts as extra mass at the pinion (per motor)
+    m_eff_kg_ = 2.0 * p.rotor_j * p.motor_ratio * p.motor_ratio / std::pow(rig.climb_pinion_r / 1000.0, 2);
     crossing_deg_.assign(rig.bays, 0.0);
     for (int b = 1; b < rig.bays; ++b) crossing_deg_[b] = 90.0;
 
@@ -39,6 +60,10 @@ SimHal::SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg)
     s.load_y_mm = rig.fork_reach;
     s.load_z_mm = rig.shelves_z[0] + LOAD_REST_DZ;
     phys_ = std::make_unique<Physics>(s);
+    stp_.hold_force_n = fork_force_limit_;
+    stp_.rps_half = p.stepper_half_rps;
+    stp_.steps_per_rev = p.steps_per_rev * p.microsteps;
+    fork_force_now_ = fork_force_limit_;
     m_.climb_force_hold_n = weight_n();
 }
 
@@ -68,17 +93,20 @@ int SimHal::parked_bay() const {
     return -1;
 }
 
-long SimHal::drive_encoder() const { return std::lround(enc_); }
+
+long SimHal::drive_encoder(control::Leg leg) const {
+    return fid_ == Fidelity::Ideal ? std::lround(enc_) : mot_[leg].read();
+}
 
 void SimHal::set_swivel_deg(double deg) {
-    if (std::abs(deg - swivel_cmd_) < 1e-6) return;
+    if (std::abs(deg - srv_[0].cmd) < 1e-6) return;
     const int b = parked_bay();
     if (b < 0) {
         fault(fmt("swivel to %.0f deg blocked: not parked on a crossing (x %.1f, z %.1f): the deadbolt holds the turntable",
                   deg, phys_->robot_x_mm(), phys_->robot_z_mm()));
         return;
     }
-    swivel_cmd_ = deg;
+    srv_[0].cmd = srv_[1].cmd = deg;
     swivel_bay_ = b;
     ++m_.swivels;
 }
@@ -93,18 +121,6 @@ void SimHal::fork_set_zero() {
     fork_target_steps_ -= fork_cmd_steps_;
     fork_cmd_steps_ = 0;
 }
-bool SimHal::fork_home_switch() const { return phys_->fork_mm() <= 0.5; }
-bool SimHal::fork_max_switch() const { return phys_->fork_mm() >= rig_.fork_reach - 0.5; }
-bool SimHal::crossing_hall() const {
-    for (int b = 0; b < rig_.bays; ++b)
-        if (std::abs(phys_->robot_x_mm() - rig_.bay_pitch * b) <= p_.hall_window_mm && std::abs(phys_->robot_z_mm()) <= p_.hall_window_mm)
-            return true;
-    return false;
-}
-double SimHal::load_cell_g() const {
-    const double noise = 2.0 * std::sin(t_ * 37.0);
-    return (phys_->load_attached() ? p_.payload_kg * 1000.0 : 0.0) + noise;
-}
 
 void SimHal::load_pose(double& x, double& y, double& z) const {
     if (phys_->load_attached()) {
@@ -114,43 +130,77 @@ void SimHal::load_pose(double& x, double& y, double& z) const {
     }
 }
 
+// IDEAL: both motors as one DC force line; the worm self-locks (see drive_realistic for the per-motor model)
+void SimHal::drive_ideal(bool swivelling, bool horiz) {
+    for (WormMotor& m : mot_) { m.current = 0; m.torque = 0; }
+    if (swivelling || std::abs(duty_) < 1e-3) {
+        if (p_.self_locking) phys_->drive_hold(); else phys_->drive_free();
+        return;
+    }
+    const double f_lim = stall_force_ * std::abs(duty_);
+    const double grav = horiz ? 0.0 : weight_n();
+    const bool up = !horiz && duty_ > 0;
+    const double need = p_.rolling_drag_n + (up ? grav : (!horiz && !p_.self_locking ? -grav : 0.0));
+    const double frac = 1.0 - std::max(0.0, need) / f_lim;
+    if (frac <= 0.0) {
+        if (p_.self_locking) phys_->drive_hold(); else phys_->drive_velocity(0.0, f_lim);
+    } else {
+        phys_->drive_velocity(duty_ * v0_ * frac, std::max(f_lim, grav * 1.5) + p_.rolling_drag_n);
+    }
+}
+
+// REALISTIC: each worm-gear motor on its own. Current = (PWM voltage - back-EMF) / R, torque = k i eta (each unit
+// with its own k / R spread, so H1 and H2 share the load unevenly). The robot settles at the speed where the summed
+// pinion force meets the load (weight going up, drag); a self-locking worm cannot be back-driven, so gravity never
+// helps it down and a motor that cannot lift simply stalls. The rotor inertia, reflected through the gearbox, makes
+// the speed follow with the drive's mechanical time constant.
+void SimHal::drive_realistic(bool swivelling, bool horiz, double dt) {
+    const double r = rig_.climb_pinion_r / 1000.0;                               // m
+    const double v = phys_->robot_speed_mm_s() / 1000.0;                         // m/s along the rail
+    for (WormMotor& m : mot_) m.drive(duty_, v / r);                             // currents at the actual speed
+    if (swivelling || std::abs(duty_) < 1e-3) {
+        v_cmd_ = 0;
+        if (p_.self_locking) phys_->drive_hold(); else phys_->drive_free();
+        return;
+    }
+    // summed force line F(v) = A - B v  (along the duty's direction)
+    double A = 0, B = 0;
+    for (const WormMotor& m : mot_) {
+        const double kk = m.k * m.k_tol, rr = m.r_ohm * m.r_tol;
+        A += kk * m.eff * std::abs(duty_) * m.v_supply / rr * p_.rack_eff / r;
+        B += kk * kk * m.eff / rr * p_.rack_eff / (r * r);
+    }
+    const double load = p_.rolling_drag_n + ((!horiz && duty_ > 0) ? weight_n() : 0.0);
+    const double v_ss = A > load ? (A - load) / B : 0.0;                         // m/s
+    if (v_ss <= 0.0 && p_.self_locking) { v_cmd_ = 0; phys_->drive_hold(); return; }   // stalled: the worm holds
+    const double mass = rig_.robot_kg + (carrying() ? p_.payload_kg : 0.0) + m_eff_kg_;
+    const double tau = mass / B;                                                 // mechanical time constant
+    const double target = std::copysign(v_ss, duty_);
+    v_cmd_ += (target - v_cmd_) * std::min(1.0, dt / std::max(tau, 1e-4));
+    phys_->drive_velocity(v_cmd_ * 1000.0, std::max(A, weight_n() * 1.5) + p_.rolling_drag_n);
+}
+
 void SimHal::tick(double dt) {
     t_ += dt;
     const bool horiz = phys_->horizontal();
     const double along0 = horiz ? phys_->robot_x_mm() : phys_->robot_z_mm();
 
-    // ---- swivel (servo slew through the gear); the drive is held while the pods turn
-    const double pod_rate = 60.0 / (p_.servo_s_per_60 * p_.swivel_ratio);            // deg/s at the pod
-    const bool swivelling = std::abs(swivel_cmd_ - swivel_) > 1e-6;
+    // ---- swivel: one servo per leg through its 1:2 gear; the drive is held while the pods turn
+    const bool swivelling = srv_[0].moving() || srv_[1].moving();
     if (swivelling) {
-        swivel_ += std::clamp(swivel_cmd_ - swivel_, -pod_rate * dt, pod_rate * dt);
-        if (swivel_bay_ >= 0) crossing_deg_[swivel_bay_] = swivel_;
-        if (std::abs(swivel_cmd_ - swivel_) < 1e-6) {
-            if (std::abs(swivel_ - 90.0) < 0.5) phys_->set_axis(true);
-            else if (std::abs(swivel_) < 0.5) phys_->set_axis(false);
-            else fault(fmt("legs stopped at %.0f deg: no rail in that direction", swivel_));
+        const double load = p_.pod_drag_nm / (p_.servo_nm * p_.swivel_ratio);
+        for (Servo& v : srv_) v.step(dt, fid_, load);
+        if (swivel_bay_ >= 0) crossing_deg_[swivel_bay_] = swivel();
+        if (!srv_[0].moving() && !srv_[1].moving()) {
+            if (std::abs(swivel() - 90.0) < 0.5) phys_->set_axis(true);
+            else if (std::abs(swivel()) < 0.5) phys_->set_axis(false);
+            else fault(fmt("legs stopped at %.0f deg: no rail in that direction", swivel()));
         }
     }
 
-    // ---- drive: DC motor line + self-locking worm.
-    // Needed force along the motion: weight + drag going up; going down a worm gear brakes gravity itself (it cannot
-    // be back-driven), so only drag; horizontal: drag. Speed droops linearly with load (DC motor line); if |d| x stall
-    // cannot supply the needed force the robot does not move (stall) and the worm holds it.
-    if (swivelling || std::abs(duty_) < 1e-3) {
-        if (p_.self_locking) phys_->drive_hold(); else phys_->drive_free();
-    } else {
-        const double f_lim = stall_force_ * std::abs(duty_);
-        const double grav = horiz ? 0.0 : weight_n();
-        const bool up = !horiz && duty_ > 0;
-        const double need = p_.rolling_drag_n + (up ? grav : (!horiz && !p_.self_locking ? -grav : 0.0));
-        const double frac = 1.0 - std::max(0.0, need) / f_lim;
-        if (frac <= 0.0) {
-            if (p_.self_locking) phys_->drive_hold(); else phys_->drive_velocity(0.0, f_lim);   // stalled
-        } else {
-            // the motor force limit has to cover gravity (up, or braking down through the worm) plus margin
-            phys_->drive_velocity(duty_ * v0_ * frac, std::max(f_lim, grav * 1.5) + p_.rolling_drag_n);
-        }
-    }
+    // ---- drive
+    if (fid_ == Fidelity::Ideal) drive_ideal(swivelling, horiz);
+    else drive_realistic(swivelling, horiz, dt);
 
     // ---- fork: open-loop step ramp. A stepper follows its steps exactly while its torque suffices: the tines get the
     // step rate as velocity plus a stiff position correction, through a motor limited to the stepper's force.
@@ -165,6 +215,8 @@ void SimHal::tick(double dt) {
     else fork_cmd_steps_ += std::clamp(fork_rate_cur_ * dt, -std::abs(togo), std::abs(togo));
     const double fork_cmd_mm = (fork_cmd_steps_ + fork_zero_) / cfg_.fork.steps_per_mm();
     const double fork_rate_mm_s = (fork_cmd_steps_ - step_before) / dt / cfg_.fork.steps_per_mm();
+    fork_force_now_ = stp_.force_at(fork_rate_cur_, fid_);                       // pull-out curve in REALISTIC
+    phys_->fork_force_limit(fork_force_now_);
     phys_->fork_velocity(fork_rate_mm_s + 200.0 * (fork_cmd_mm - phys_->fork_mm()));
 
     phys_->step(dt);
@@ -173,6 +225,9 @@ void SimHal::tick(double dt) {
     const double along1 = phys_->horizontal() ? phys_->robot_x_mm() : phys_->robot_z_mm();
     const double moved = (phys_->horizontal() == horiz) ? along1 - along0 : 0.0;
     enc_ += moved * cfg_.drive.counts_per_mm();
+    for (WormMotor& m : mot_) m.encode(moved, rig_.climb_pinion_r);
+    m_.encoder_mismatch_max_mm = std::max(m_.encoder_mismatch_max_mm, std::abs(mot_[0].counts - mot_[1].counts) / mot_[0].counts_per_mm(rig_.climb_pinion_r));
+    for (int i = 0; i < 2; ++i) m_.motor_current_max_a[i] = std::max(m_.motor_current_max_a[i], std::abs(mot_[i].current));
     drive_force_ = phys_->drive_force_n();
     if (!phys_->horizontal()) {
         if (moved > 0) { m_.climb_force_max_n = std::max(m_.climb_force_max_n, drive_force_); up_dist_ += moved; up_time_ += dt; }
@@ -188,9 +243,9 @@ void SimHal::tick(double dt) {
     m_.fork_lag_max_mm = std::max(m_.fork_lag_max_mm, fork_lag);
     // lost steps: the stepper's force is used up (load too heavy / too fast) or the tines fell behind
     const bool at_stop = phys_->fork_mm() <= 0.5 || phys_->fork_mm() >= rig_.fork_reach - 0.5;
-    fork_sat_t_ = (!at_stop && std::abs(phys_->fork_force_n()) >= 0.97 * fork_force_limit_) ? fork_sat_t_ + dt : 0.0;
+    fork_sat_t_ = (!at_stop && std::abs(phys_->fork_force_n()) >= 0.97 * fork_force_now_) ? fork_sat_t_ + dt : 0.0;
     if (fork_sat_t_ > 0.02 || fork_lag > 3.0) {
-        fault(fmt("fork lost steps: tines %.1f mm off the stepper (needs more than %.0f N)", fork_lag, fork_force_limit_));
+        fault(fmt("fork lost steps: tines %.1f mm off the stepper (needs more than %.0f N at this speed)", fork_lag, fork_force_now_));
         fork_zero_ += (phys_->fork_mm() - fork_cmd_mm) * cfg_.fork.steps_per_mm();   // the real driver now counts wrong
         fork_sat_t_ = 0;
     }
@@ -205,6 +260,14 @@ void SimHal::tick(double dt) {
             fault(fmt("driving into bay %.0f's crossing turned to %.0f deg: rail gap", b, crossing_deg_[b]));
     }
     if (!phys_->horizontal() && (z > rig_.climb_max + 0.2 || z < -0.6)) fault(fmt("hit the vertical rail end at z %.1f mm", z));
+
+    // ---- sensors: per-leg Hall sensors, fork end switches, load cell
+    int near = 0;
+    for (int b = 1; b < rig_.bays; ++b) if (std::abs(x - rig_.bay_pitch * b) < std::abs(x - rig_.bay_pitch * near)) near = b;
+    for (HallSensor& h : hall_) h.update(x - rig_.bay_pitch * near, z, fid_);
+    sw_home_.update(t_, phys_->fork_mm(), fid_, rng_);
+    sw_max_.update(t_, rig_.fork_reach - phys_->fork_mm(), fid_, rng_);
+    lc_.update(t_, phys_->load_attached() ? p_.payload_kg * 1000.0 : 0.0, fid_, rng_);
 
     // ---- load: pick when lifting with the tines under it, set down when lowering onto a shelf
     const bool tines_in = phys_->fork_mm() > rig_.fork_reach - 2.0;

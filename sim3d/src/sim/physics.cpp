@@ -188,6 +188,8 @@ void Physics::drive_hold() {
 
 void Physics::drive_free() { d_->rail->SetMotorState(JPH::EMotorState::Off); }
 
+void Physics::fork_force_limit(double n) { d_->fork->GetMotorSettings().SetForceLimit(float(std::max(0.0, n))); }
+
 void Physics::fork_velocity(double mm_s) { d_->fork->SetTargetVelocity(float(mm_s * MM)); }
 
 void Physics::attach_load() {
