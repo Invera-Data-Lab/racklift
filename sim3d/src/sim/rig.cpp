@@ -78,6 +78,14 @@ RobotParams load_params(const std::string& path) {
     p.rack_eff = d.value("rack_efficiency", p.rack_eff);
     p.self_locking = d.value("self_locking", p.self_locking);
     p.rolling_drag_n = d.value("rolling_drag_n", p.rolling_drag_n);
+    if (j.contains("drive_driver")) {
+        const json& dd = j["drive_driver"];
+        p.driver_part = dd.value("part", p.driver_part).substr(0, dd.value("part", p.driver_part).find(' '));
+        p.drv_v0 = dd.value("drop_v0", p.drv_v0);
+        p.drv_ohm = dd.value("drop_ohm", p.drv_ohm);
+        p.drv_cont_a = dd.value("continuous_a", p.drv_cont_a);
+        p.drv_peak_a = dd.value("peak_a", p.drv_peak_a);
+    }
     const json& s = j.at("swivel_servo");
     p.servo_nm = s.value("torque_nm", p.servo_nm);
     p.servo_s_per_60 = s.value("s_per_60deg", p.servo_s_per_60);

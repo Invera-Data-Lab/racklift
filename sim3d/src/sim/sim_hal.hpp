@@ -30,6 +30,8 @@ struct Metrics {
     double drive_energy_j = 0;         // mechanical work by the drive
     double motor_current_max_a[2] = {0, 0};
     double encoder_mismatch_max_mm = 0;
+    double driver_w_max[2] = {0, 0};   // heat in each L298N channel
+    double v_terminal_min = 99;        // lowest motor terminal voltage while climbing
     int picks = 0, places = 0, swivels = 0;
 };
 

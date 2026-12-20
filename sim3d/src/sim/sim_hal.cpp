@@ -33,6 +33,8 @@ SimHal::SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg,
         m.r_ohm = m.k * 12.0 * m.eff / p.drive_stall_nm;
         m.ratio = p.motor_ratio;
         m.ppr = p.encoder_ppr;
+        m.drv_v0 = p.drv_v0;
+        m.drv_ohm = p.drv_ohm;
         srv_[i].speed_dps = 60.0 / (p.servo_s_per_60 * p.swivel_ratio);
         srv_[i].deadband_deg = p.servo_deadband;
         hall_[i].on_mm = p.hall_on;
@@ -149,7 +151,7 @@ void SimHal::drive_ideal(bool swivelling, bool horiz) {
     }
 }
 
-// REALISTIC: each worm-gear motor on its own. Current = (PWM voltage - back-EMF) / R, torque = k i eta (each unit
+// REALISTIC: each worm-gear motor on its own behind its L298N channel. Current = (PWM voltage - bridge loss - back-EMF) / R, torque = k i eta (each unit
 // with its own k / R spread, so H1 and H2 share the load unevenly). The robot settles at the speed where the summed
 // pinion force meets the load (weight going up, drag); a self-locking worm cannot be back-driven, so gravity never
 // helps it down and a motor that cannot lift simply stalls. The rotor inertia, reflected through the gearbox, makes
@@ -164,10 +166,11 @@ void SimHal::drive_realistic(bool swivelling, bool horiz, double dt) {
         return;
     }
     // summed force line F(v) = A - B v  (along the duty's direction)
+    // the L298N's loss (v0 + rd x I) sits in series with each motor: less force, slower, a dead zone at low duty
     double A = 0, B = 0;
     for (const WormMotor& m : mot_) {
-        const double kk = m.k * m.k_tol, rr = m.r_ohm * m.r_tol;
-        A += kk * m.eff * std::abs(duty_) * m.v_supply / rr * p_.rack_eff / r;
+        const double kk = m.k * m.k_tol, rr = m.r_ohm * m.r_tol + m.drv_ohm;
+        A += kk * m.eff * std::max(0.0, std::abs(duty_) * m.v_supply - m.drv_v0) / rr * p_.rack_eff / r;
         B += kk * kk * m.eff / rr * p_.rack_eff / (r * r);
     }
     const double load = p_.rolling_drag_n + ((!horiz && duty_ > 0) ? weight_n() : 0.0);
@@ -227,7 +230,11 @@ void SimHal::tick(double dt) {
     enc_ += moved * cfg_.drive.counts_per_mm();
     for (WormMotor& m : mot_) m.encode(moved, rig_.climb_pinion_r);
     m_.encoder_mismatch_max_mm = std::max(m_.encoder_mismatch_max_mm, std::abs(mot_[0].counts - mot_[1].counts) / mot_[0].counts_per_mm(rig_.climb_pinion_r));
-    for (int i = 0; i < 2; ++i) m_.motor_current_max_a[i] = std::max(m_.motor_current_max_a[i], std::abs(mot_[i].current));
+    for (int i = 0; i < 2; ++i) {
+        m_.motor_current_max_a[i] = std::max(m_.motor_current_max_a[i], std::abs(mot_[i].current));
+        m_.driver_w_max[i] = std::max(m_.driver_w_max[i], mot_[i].driver_w);
+        if (!phys_->horizontal() && moved > 0) m_.v_terminal_min = std::min(m_.v_terminal_min, std::abs(mot_[i].v_terminal));
+    }
     drive_force_ = phys_->drive_force_n();
     if (!phys_->horizontal()) {
         if (moved > 0) { m_.climb_force_max_n = std::max(m_.climb_force_max_n, drive_force_); up_dist_ += moved; up_time_ += dt; }

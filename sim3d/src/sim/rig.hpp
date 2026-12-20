@@ -39,6 +39,9 @@ struct RobotParams {
     int drive_count = 2;
     double drive_rpm = 100, drive_rated_nm = 0.25, drive_stall_nm = 0.8, rack_eff = 0.85, rolling_drag_n = 3;
     bool self_locking = true;
+    // drive motor driver (L298N): voltage lost in the bridge = drop_v0 + drop_ohm x I
+    std::string driver_part = "L298N";
+    double drv_v0 = 1.7, drv_ohm = 1.1, drv_cont_a = 2.0, drv_peak_a = 3.0;
     // swivel
     double servo_nm = 2.45, servo_s_per_60 = 0.16, swivel_ratio = 2, pod_drag_nm = 0.15;
     // fork

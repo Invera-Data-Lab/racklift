@@ -14,6 +14,15 @@
     "rolling_drag_n": 3.0
   },
 
+  "drive_driver": {
+    "part": "L298N dual H-bridge, one channel per worm-gear motor",
+    "drop_v0": 1.7,
+    "drop_ohm": 1.1,
+    "_drop": "saturation voltage source + sink: ~1.7 V + 1.1 V/A (datasheet: 1.8 .. 3.2 V at 1 A). REALISTIC model only",
+    "continuous_a": 2.0,
+    "peak_a": 3.0
+  },
+
   "swivel_servo": {
     "part": "TD-8125MG via 20T:40T",
     "torque_nm": 2.45,

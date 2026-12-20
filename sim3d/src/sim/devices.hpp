@@ -29,11 +29,13 @@ struct WormMotor {
     // output-referred constants: k = V_supply / no-load speed (N.m/A at the output shaft), R from the stall torque
     double v_supply = 12.0, k = 1.146, r_ohm = 8.6, eff = 0.5, ratio = 90.0, ppr = 11.0;
     double k_tol = 1.0, r_tol = 1.0, pitch_tol = 1.0;    // this unit's manufacturing spread (1 = nominal)
+    double drv_v0 = 0.0, drv_ohm = 0.0;                    // H-bridge loss V = v0 + ohm x I (L298N ~1.7 V + 1.1 V/A)
     // state / outputs
     double current = 0, torque = 0;          // A, N.m at the output shaft
+    double v_terminal = 0, driver_w = 0;      // voltage at the motor terminals, heat in the driver channel
     double counts = 0;                       // encoder edges (4 x PPR x ratio per output revolution)
     // current and output torque at duty d (-1..1) and output speed w (rad/s)
-    void drive(double duty, double w_out);
+    void drive(double duty, double w_out, bool with_driver = true);
     void encode(double travel_mm, double pinion_r_mm);   // count the encoder edges for this travel
     long read() const;                                    // what the counter register holds
     double counts_per_mm(double pinion_r_mm) const;
