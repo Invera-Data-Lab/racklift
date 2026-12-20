@@ -13,11 +13,8 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GEN_DIR = os.path.abspath(os.path.join(HERE, "..", "generator"))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-if GEN_DIR not in sys.path:
-    sys.path.insert(0, GEN_DIR)
 
 import build123d as bd                  # noqa: E402
 import build_option1_crossing as XC     # noqa: E402

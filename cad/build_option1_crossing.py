@@ -1,4 +1,4 @@
-"""Option 1 swivel pod ON a real rail crossing (the turntable ported from generator/assembly_v3.py into the pod's frame).
+"""Option 1 swivel pod ON a real rail crossing (the crossing turntable, in the pod frame).
 
 The pod alone (build_t_slot_option1.py) sits on a plain straight rail, so its 90 deg swivel had nothing to turn.  Here the
 rail under the pod is the crossing: a short rail piece + in-slot rack on a preloaded 608ZZ duplex pivot (M8), turning WITH the carriage (the
@@ -39,7 +39,6 @@ GAP = 1.0                         # piece <-> arm gap (as v3)
 RACK_E = (P - GAP) / 2.0          # rack end face this far past its last tooth centre -> pitch P across the gap
 ARM_L = 90.0                      # length of each fixed arm shown
 Z_RB = -G.RAIL_CENTER_DROP - G.RAIL_W / 2.0      # rail bottom face, -22.475
-sys.path.insert(0, os.path.join(HERE, "..", "generator"))
 import params_v3 as PV                      # noqa: E402  the crossing pivot (preloaded 608ZZ duplex) - one definition for both models
 SCREW_X = PV.TT_SCREW_Z           # 2 x M5 button-head rotor screws on the piece axis
 PIN_R, SLEEVE_R = 36.0, 5.0       # stop pin radius / sleeve radius

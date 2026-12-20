@@ -14,9 +14,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GEN_DIR = os.path.abspath(os.path.join(HERE, "..", "generator"))
 sys.path.insert(0, HERE)
-sys.path.insert(0, GEN_DIR)
 
 import build123d as bd                      # noqa: E402
 import build_t_slot_option1 as O            # noqa: E402

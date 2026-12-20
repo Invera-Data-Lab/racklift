@@ -109,7 +109,7 @@ def _bundle(path):
     for n in ast.walk(ast.parse(src)):
         if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "ALL_PARTS":
             parts = ast.literal_eval(n.value)
-    files = glob.glob("support_opt/*.py") + glob.glob("cad/*.py") + glob.glob("generator/*.py")
+    files = glob.glob("support_opt/*.py") + glob.glob("cad/*.py")
     files += glob.glob("support_opt/meshes/after/*.stl") + glob.glob("support_opt/meshes/before/*.stl")
     files += glob.glob("support_opt/meshes/supports/*_after_tree.stl") + glob.glob("support_opt/meshes/supports/*_after_tearoff.stl")
     files += glob.glob("support_opt/meshes/features/**/*", recursive=True) + ["support_opt/meshes/metrics.json"]

@@ -1,22 +1,17 @@
 [workspace]
 name = "racklift5"
-version = "2.0.0"
-description = "RackLift 5 v2 - parametric climbing rack robot: exact CAD export (build123d) and FEM (gmsh + CalculiX)"
+version = "3.0.0"
+description = "RackLift 5 - rack-climbing robot with an embedded forklift: exact CAD (build123d), web dashboard (official docs), print pipeline"
 channels = ["conda-forge"]
 platforms = ["win-64", "osx-arm64", "osx-64", "linux-64"]
 
-# ---------------------------------------------------------------- default environment
+# ---------------------------------------------------------------- default environment: CAD + dashboard + print pipeline
 [dependencies]
 python = "3.11.*"
 numpy = ">=1.24"
-pillow = ">=10"
-# FEM toolchain (native binaries - the reason this project uses pixi rather than plain pip/uv)
-calculix = "*"          # ccx solver
-meshio = "*"
 
 [pypi-dependencies]
 build123d = "==0.13.0"  # conda-forge only ships 0.9.x
-gmsh = ">=4.13"         # mesher; PyPI wheel is self-contained (the conda one drags in VTK, >1 GB)
 trimesh = ">=5.2.1, <6"
 manifold3d = ">=3.5.5, <4"
 scipy = ">=1.17.1, <2"
@@ -24,58 +19,23 @@ scikit-image = ">=0.26.0, <0.27"
 shapely = ">=2.2.0, <3"
 networkx = ">=3.6.1, <4"
 rtree = ">=1.4.1, <2"
-ocp-vscode = ">=4.3.0, <5"
+ocp-vscode = ">=4.3.0, <5"   # live build123d viewer while editing a builder
 ocp-viewer = ">=1.3.0, <2"
 
 [tasks]
-# exact CAD (writes models/)
-export = { cmd = "python cad/export_brep.py", description = "Build all parts + 3 assembly poses as STEP/STL into models/" }
-export-parts = { cmd = "python cad/export_brep.py parts", description = "Only the printable parts" }
-export-v3 = { cmd = "python cad/export_v3.py", description = "v3: new printed parts + 5 assembly poses (incl. cart transfer and dock) -> models/v3/" }
-export-components = { cmd = "python cad/export_v3_components.py", description = "v3: every unique component as its own STEP + STL, plus the parts list (BOM) -> models/v3/components/" }
-test = { cmd = "python cad/tools/test_parts.py", description = "Validity + volume check of every part against archive/v2_original_stl" }
-# original mesh generator (writes generator/out/, git-ignored)
-gen-stl = { cmd = "python export_v2.py", cwd = "generator", description = "Original mesh STL export" }
-gen-clearance = { cmd = "python clearance_v2.py", cwd = "generator", description = "67-pose collision check" }
-clearance-v3 = { cmd = "python clearance_v3.py", cwd = "generator", description = "v3: collision check, 157 poses + 3 swept checks (floor of racks: picks, hub swivels, climb, rows, cart transfer, locks, docks)" }
-turntable-v3 = { cmd = "python cad/check_crossing_turntable.py", description = "v3: exact B-rep check of a crossing turntable over its 0..-90 deg swivel + both hard stops" }
-gen-renders = { cmd = "python r2.py", cwd = "generator", description = "Preview renders" }
-check-tools = { cmd = "python -c \"import build123d, gmsh, meshio, numpy, PIL; print('build123d', build123d.__version__, '| gmsh', gmsh.__version__)\" && ccx -v", description = "Smoke test of the toolchain" }
+# official docs: every current part, 3D + 2D drawings (http://127.0.0.1:8860/)
+dashboard = { cmd = "python sim/view_dashboard.py", description = "Web dashboard = the official docs (current robot, part catalog, drawings)" }
 
-# ---------------------------------------------------------------- optional: 3-D result plots (pulls VTK, ~1 GB)
-[feature.viz.dependencies]
-pyvista = "*"
-
-# ---------------------------------------------------------------- optional: headless FreeCAD (~1.5 GB)
-[feature.freecad.dependencies]
-freecad = "1.0.*"
-
-[feature.freecad.tasks]
-verify = { cmd = "freecadcmd cad/tools/freecad_verify.py", description = "Open every STEP in FreeCAD, check solids, write assembly .FCStd files" }
-
-# ---------------------------------------------------------------- optional: MuJoCo simulation (built-in viewer)
-[feature.sim.pypi-dependencies]
-mujoco = ">=3.2"
-
-[feature.sim.tasks]
-sim = { cmd = "mjpython sim/run_v3.py", description = "v3 compact Squid layout (two horizontal rails, swivelling hubs, telescopic arms) in the MuJoCo viewer + task buttons in the browser" }
-sim-headless = { cmd = "python sim/run_v3.py --headless", description = "v3: run tasks without a window (--task 1,4,5), save snapshots" }
-render-v3 = { cmd = "python sim/render_v3.py", description = "v3: render the README images -> docs/renders/v3_*.png" }
-sim-v2 = { cmd = "mjpython sim/run.py", description = "v2 robot with physics in the MuJoCo viewer" }
-sim-v2-headless = { cmd = "python sim/run.py --headless", description = "v2: fetch + hand/rail loads without a window" }
-legs = { cmd = "python sim/legs.py", description = "static wheel/hinge loads of the two-leg layout" }
-
-# mjpython only exists on macOS; Windows/Linux use plain python
-[feature.sim.target.win-64.tasks]
-sim = { cmd = "python sim/run_v3.py", description = "v3 simulation in the MuJoCo viewer (Windows)" }
-sim-v2 = { cmd = "python sim/run.py", description = "v2 simulation in the MuJoCo viewer (Windows)" }
-
-[feature.sim.target.linux-64.tasks]
-sim = { cmd = "python sim/run_v3.py", description = "v3 simulation in the MuJoCo viewer (Linux)" }
-sim-v2 = { cmd = "python sim/run.py", description = "v2 simulation in the MuJoCo viewer (Linux)" }
-
-[environments]
-default = { solve-group = "main" }
-viz = { features = ["viz"], solve-group = "main" }
-freecad = { features = ["freecad"], solve-group = "main" }
-sim = { features = ["sim"], solve-group = "main" }
+# exact CAD: each builder runs its own clearance check and re-exports STEP/STL to models/components/ and sim/build/
+build-pod = { cmd = "python cad/build_t_slot_option1.py", description = "Option 1 swivel pod (P parts) -> models/components/t_slot_option1/" }
+build-crossing = { cmd = "python cad/build_option1_crossing.py --export", description = "Pod on a crossing turntable + deadbolt: 0..90 deg collision, hard stops, deadbolt lock/seat checks" }
+build-legs = { cmd = "python cad/build_option1_dual_legs.py", description = "Dual legs + column on the 2-bay rails (collision checked)" }
+build-body = { cmd = "python cad/build_option1_body.py", description = "Body, tray and picker (R40..R45)" }
+build-full = { cmd = "python cad/build_option1_full.py", description = "Full robot on rails + racks (collision checked)" }
+build-compartment = { cmd = "python cad/build_objects_compartment.py", description = "Objects Compartment forklift (R46..R58)" }
+build-forklift = { cmd = "python cad/build_forklift_robot_full.py", description = "Full robot + embedded forklift (collision checked) - the current design" }
+build-all = { depends-on = ["build-pod", "build-crossing", "build-legs", "build-body", "build-full", "build-compartment", "build-forklift"], description = "Rebuild and check every assembly in dependency order" }
+check-pod = { cmd = "python cad/check_t_slot_option1_collisions.py", description = "Exact B-rep pairwise collision check of the pod at 0 / 45 / 90 deg" }
+drawings = { cmd = "python cad/export_drawings.py", description = "ISO A3 2D drawings (.svg + .dxf) -> docs/drawings/" }
+machining-drawings = { cmd = "python cad/export_machining_drawings.py", description = "Lathe / shop-cut part drawings -> docs/drawings/" }
+check-tools = { cmd = "python -c \"import build123d, trimesh, manifold3d; print('build123d', build123d.__version__)\"", description = "Smoke test of the toolchain" }

@@ -38,7 +38,7 @@ M3_CLR = 3.4               # M3 clearance hole
 M4_CLR = 4.5               # M4 robot frame mounting hole
 EAR_W = 10.0               # side flange ear width
 
-# Pinion parameters (matching RackLift5 generator/params.py & parts_v2.py)
+# Pinion parameters (matching cad/params.py)
 MOD = 1.5
 PIN_T = 14
 PA = 20.0

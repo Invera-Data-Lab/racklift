@@ -76,7 +76,7 @@ HUB_PLATE_L = 90.0
 CP_OUT = -20.0
 HUB_R0, HUB_R1 = 44.0, 47.0
 HUB_Y = (-82.0, -70.0)
-COL_SHIFT = -49.5              # the Option 1 swivel pods (generator/pod_v3.py) reach y -145.5 (body mount front face): the column
+COL_SHIFT = -49.5              # the Option 1 swivel pods (cad/build_t_slot_option1.py) reach y -145.5 (body mount front face): the column
                                # and everything fixed to it moved this much further from the rail (was y -120 .. -96)
 COL_Y = (-169.5, -145.5)       # column in front of the pods; both pods' body mounts bolt to its rear face
 CZ_HOME = JZ_LO + D_HUB / 2    # 210.2: travel height; shelf 1 is picked here

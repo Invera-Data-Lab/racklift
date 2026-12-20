@@ -1,29 +1,26 @@
 # RackLift5 - project rules
 
 ## Official docs: the dashboard
-- The dashboard (`sim/view_dashboard.py`, `pixi run python sim/view_dashboard.py` -> http://127.0.0.1:8860/) is the
-  official documentation. Its newest stage (stage 15, full robot + embedded forklift) is the current design, and its
+- The dashboard (`sim/view_dashboard.py`, `pixi run dashboard` -> http://127.0.0.1:8860/) is the official
+  documentation. Its full robot + embedded forklift view (`15_forklift_full`) is the current design, and its
   **Print & Build Parts** page (`PRINT_PARTS_CATALOG`) is the official parts list.
-- When the README, older generator code or another file disagrees with the dashboard, the dashboard is right; fix the
-  other file. Earlier stages are kept only as history.
-- The MuJoCo sims (`sim/run_v3.py` = compact Squid v3, `sim/run.py` = v2) are legacy designs. They do not show the current
-  robot: never use them as the reference.
+- When the README or another file disagrees with the dashboard, the dashboard is right; fix the other file.
+- Older designs (v1/v2/v3, the MuJoCo sims, FEM, the v2/v3 generator) were removed from `main`; they are on the `legacy`
+  branch. Never bring them back as a reference for the current robot.
 - A part is not documented until the dashboard shows it: its STL in the stage's `models/components/<group>/` folder and
   its row in `PRINT_PARTS_CATALOG` (ID, mark, group, process, quantity, colour), matching the builder.
 
 ## Every 3D-printed part: ID + batch + colour
 
 These rules apply to every part that is 3D printed (anything named "printed ..." or exported for printing), in every
-builder (`cad/*.py`, `generator/*.py`). A new or changed printed part is not done until all of them hold.
+builder (`cad/*.py`). A new or changed printed part is not done until all of them hold.
 
 ### 1. Part ID
 - Format `<assembly letter><2 digits>`, e.g. `P03`. Assembly letters:
   - `P` swivel pod (`cad/build_t_slot_option1.py`)
-  - `R` robot body / tray / picker
+  - `R` robot body / tray / picker (`cad/build_option1_body.py`) and forklift Objects Compartment (`cad/build_objects_compartment.py`)
   - `X` rails, crossings and in-slot racks
-  - `D` docks and jacks
-  - `C` transfer cart and beam
-  - `K` covers
+  - `D` docks and jacks, `C` transfer cart and beam, `K` covers: v3 letters, retired with their numbers (see `legacy`)
 - Numbers are unique within the letter. A part that has never been printed may be renumbered. Once a part has been
   printed, its ID is frozen: a merged or retired part's number is never reused.
 - IDs live in one dict per builder (`PART_IDS = {"part_key": "P01", ...}`), never inline strings.
@@ -49,28 +46,24 @@ come apart from each other (base vs. removable cap or cover) must never share a 
 | Family | Use | Shades |
 |---|---|---|
 | Blue | swivel pod parts that turn with the carriage (P) | `#2E8EE6` P01, `#1B4A99` P02, `#8FD0FF` P03 |
-| Green | fixed robot-body parts (P04 body mount `#33B873`) and robot body / tray / picker parts (R01-R14) | see `part_ids_v3.FAMILY["green"]` |
-| Amber / orange | gears, pulleys, pinions, racks: any letter (P05, P06, R20-R30, X10.., X30, X31, C10) | `part_ids_v3.FAMILY["amber"]` |
-| Teal | rail / crossing printed parts (X01 rail bridge, X02 cart lock socket) | `part_ids_v3.FAMILY["teal"]` |
-| Pink | transfer cart parts (C01) | `part_ids_v3.FAMILY["pink"]` |
-| Purple | docks and jacks (D01-D07) | `part_ids_v3.FAMILY["purple"]` |
-| Light grey | covers (K01-K03) | `part_ids_v3.FAMILY["light"]` |
+| Green | fixed robot-body parts (P04 body mount `#33B873`) and robot body / tray / picker parts (R40-R45) | one shade per part, see `PRINT_PARTS_CATALOG` |
+| Amber / orange | gears, pulleys, pinions, racks: any letter (P05, P06, P11, in-slot racks RK-*) | one shade per part, see `PRINT_PARTS_CATALOG` |
+| Teal / cyan | rail / crossing printed parts (deadbolt guide `#06B6D4`, P08 / P09 sensor mounts) and forklift trays | one shade per part, see `PRINT_PARTS_CATALOG` |
+| Purple | leg hoods (P10-UP, P10-LO) | `#A855F7`, `#9333EA` |
 | Grey metallic | steel fasteners and hardware | `#9AA5B4` |
 | Light grey (aluminium) | aluminium extrusion, plates and brackets | `#94A3B8`, `#7C8A9C` |
 | Real colours | bought motors, servos, bearings | servo red `#C41E24`, motor grey `#B4BCC8`, bearing `#D8DEE6` |
 
-- The v3 parts (R, X, C, D, K) take their ID, family and shade from `generator/part_ids_v3.py`: add a new printed part
-  there (`ENTRIES`). Shades are handed out in order, so every part gets its own. `pixi run export-components` engraves
-  them automatically (`cad/engrave_auto.py`); check the "engraved mark" column of `BOM_v3.csv` for any "unmarked".
-- The same colour must be set in all three places: `part.color` in the builder, the RGB in `generator/pod_v3.py` /
-  `assembly_v3.py`, and the THREE.js material in the viewer.
+- A part with no hand-placed mark can use `cad/engrave_auto.py` (`auto_engrave()`), which picks the largest flat face
+  where the text + 1 mm margin fits.
+- The same colour must be set in all three places: `part.color` in the builder, the THREE.js material in the viewer, and
+  the part's row in the dashboard `PRINT_PARTS_CATALOG`.
 
 ### 5. Register every printed part in
 - The builder's `PART_IDS` and its printable export list.
 - The README "Printed part IDs" table: ID, part, where the mark is, colour hex, print notes (orientation, supports).
 - The viewer: a layer row whose label starts with the ID, plus its group, material and exploded-view offset.
 - The dashboard's `PRINT_PARTS_CATALOG` (`sim/view_dashboard.py`): same ID, mark, colour and quantity as the builder.
-- `generator/pod_v3.py` `PARTS` (pod parts) or the v3 assembly, and the BOM via `cad/export_v3_components.py`.
 
 ## Bought and workshop parts: `docs/SHOPPING_LIST.md`
 - Every part that is not printed gets a number:
@@ -91,10 +84,10 @@ come apart from each other (base vs. removable cap or cover) must never share a 
 1. Each changed part is a single valid solid.
 2. For removable parts, check the assembly and removal paths. Move every solid of the moving part separately in the
    world frame (`solid.translate(...)` per solid). Never move a whole compound: it gives false overlaps.
-3. `chk_pod`-style swivel check, 0 to 90 deg: no clashes beyond intended thread engagement.
-4. `pixi run python cad/build_option1_crossing.py` -> 0 collisions, both stops blocked.
-5. `pixi run clearance-v3` -> 157/157 poses clean.
-6. Re-export meshes (`cad/build_t_slot_option1.py`) so the viewer shows the change.
+3. `pixi run check-pod` (swivel check, 0 / 45 / 90 deg): no clashes beyond intended thread engagement.
+4. `pixi run build-crossing` -> 0 collisions, both stops blocked, deadbolt LOCKED at +-0.8 deg and SEATED at 0 / 90 deg.
+5. Rebuild every assembly that uses the changed part, in order (`pixi run build-all` for everything): each one prints
+   `RESULT: OK - 0 collisions`. This also re-exports the meshes, so the dashboard shows the change.
 
 ## Print settings (OrcaSlicer, PETG, Ender 6) - defaults for every printed part
 The user preset is `Ender6 PETG 0.2 - RackLift` (`~/Library/Application Support/OrcaSlicer/user/default/process/`). Every

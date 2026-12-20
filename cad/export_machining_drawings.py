@@ -4,7 +4,7 @@
 
 Every hole is located from a datum, with size, depth, thread / counterbore / pocket, every diameter with its fit
 (H7 / g6 / h9), every length, chamfers, surface finish on bearing seats, material, quantity and general tolerances.
-Values come from generator/params_v3.py (crossing pivot), cad/build_t_slot_option1.py (swivel axle stack) and
+Values come from cad/params_v3.py (crossing pivot), cad/build_t_slot_option1.py (swivel axle stack) and
 cad/build_option1_crossing.py (bracket plate, deadbolt) - so the drawings follow the model.
 
 Output: DIR/<ID>.svg + DIR/<ID>.pdf (rsvg-convert), DIR/ALL_machined_parts.pdf, DIR/<ID>.step (3D, for CAM)
@@ -19,7 +19,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(ROOT, "generator"))
 import params_v3 as PV                     # noqa: E402
 
 DATE = "2026-12-14"
