@@ -15,7 +15,7 @@ A passive Center-Presence deadbolt locks every crossing turntable unless a pod i
 > dashboard is right.
 >
 > ```bash
-> pixi run dashboard                                   # -> http://127.0.0.1:8860/   (Windows / macOS / Linux)
+> make dashboard        # or: pixi run dashboard  -> http://127.0.0.1:8860/
 > ```
 >
 > * **Robot view** (`sim/view_robot.py`): the whole robot in its rack in one scene. The **parts tree** groups everything as
@@ -65,6 +65,8 @@ pixi run check-tools         # smoke test: prints the build123d version
 ```
 
 ### 3. Everyday commands
+`make` lists short commands for all of these (`make dashboard`, `make build-all`, `make sim`, `make check`, ...);
+each runs the pixi task of the same name.
 ```
 pixi task list               # everything available
 pixi run dashboard           # the official docs (http://127.0.0.1:8860/)
