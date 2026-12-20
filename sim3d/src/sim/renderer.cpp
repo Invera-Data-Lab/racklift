@@ -27,10 +27,8 @@ void main() {
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 })";
 
-// Lighting modelled on the web robot view's (THREE.js MeshStandardMaterial; tuned by eye to look like it, not exact):
-//   HemisphereLight(sky #dbeafe, ground #1e293b, 1.35) + DirectionalLight(white, 1.5) from (350, 750, 520) in the
-//   view's y-up frame = (350, -520, 750) here (z up). Lambert diffuse + GGX specular with each part's metalness and
-//   roughness, lit in linear space and written as sRGB. No shadows (fast; the web view has none either).
+// Lighting: even on every part - soft ambient + a headlight that follows the camera (like CAD viewers), with each
+// part's colour / metalness / roughness from the web robot view. Lit in linear space, written as sRGB. No shadows.
 // Procedural surface textures from the part's own coordinates (no UVs needed), faded out once their features get
 // smaller than about a pixel so distant parts do not shimmer:
 //   matKind 0 PETG print: 0.2 mm layer lines + satin speckle     1 aluminium: brushed streaks along brushAxis
@@ -47,10 +45,7 @@ uniform float metalness;
 uniform float roughness;
 out vec4 finalColor;
 
-const float PI = 3.14159265;
-const float EXPOSURE = 2.1;
-const vec3 SUN_DIR = normalize(vec3(350.0, -520.0, 750.0));          // towards the light
-const vec3 SKY = vec3(0.708, 0.823, 0.991), GROUND = vec3(0.0129, 0.0222, 0.0437);   // linear
+const float AMBIENT = 0.55, HEADLIGHT = 0.70;
 
 float hash(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
@@ -84,23 +79,15 @@ void main() {
     vec3 n = normalize(fragNormal);
     vec3 v = normalize(viewPos - fragPos);
     if (dot(n, v) < 0.0) n = -n;                                     // open / thin surfaces: light the side we see
-    vec3 l = SUN_DIR, h = normalize(l + v);
-    float ndl = max(dot(n, l), 0.0), ndv = max(dot(n, v), 1e-4), ndh = max(dot(n, h), 0.0), vdh = max(dot(v, h), 0.0);
-
-    // matched to how the web view looks (not its exact maths): metals keep some colour (the web view's look comes
-    // partly from its environment), and the lights are brighter than THREE's 1/pi-scaled physical units
+    // even lighting: soft ambient everywhere + a headlight that follows the camera, so every part is lit the same way
+    // from any angle (no dark side); a slight sky / ground tint keeps tops and undersides readable
+    float ndv = max(dot(n, v), 0.0);
     vec3 diffuse = base * (1.0 - 0.55 * metalness);
-    vec3 hemi = mix(GROUND, SKY, 0.5 * n.z + 0.5) * 1.35;
-    vec3 c = diffuse * EXPOSURE / PI * (hemi + vec3(1.5) * ndl);
-
-    float a = max(rough * rough, 0.002), a2 = a * a;
-    float d = ndh * ndh * (a2 - 1.0) + 1.0;
-    float D = a2 / (PI * d * d);
-    float Vis = 0.5 / (ndl * sqrt(ndv * ndv * (1.0 - a2) + a2) + ndv * sqrt(ndl * ndl * (1.0 - a2) + a2) + 1e-5);
-    vec3 F0 = mix(vec3(0.04), base, metalness);
-    vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
-    c += D * Vis * F * 1.5 * ndl * EXPOSURE * 0.5;
-
+    vec3 tint = mix(vec3(0.92, 0.94, 1.00), vec3(1.04, 1.04, 1.02), 0.5 * n.z + 0.5);
+    vec3 c = diffuse * tint * (AMBIENT + HEADLIGHT * ndv);
+    float a = max(rough * rough, 0.02);
+    float spec = pow(ndv, 2.0 / (a * a)) * (0.04 + 0.5 * metalness) * 0.6;   // highlight straight back to the eye
+    c += vec3(spec);
     finalColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), colDiffuse.a);
 })";
 
@@ -220,20 +207,8 @@ void Renderer::prepare(const SceneState& s) {
     collect(s, list_);
 }
 
-void Renderer::draw_grid() const {
-    // the web view's GridHelper(1800, 36, #334155, #1e293b) at (220, 50, 0) mm, on the floor plane z = 0
-    const float half = 0.9f, step = 1.8f / 36.0f, cx = 0.22f, cy = 0.05f;
-    for (int i = 0; i <= 36; ++i) {
-        const float o = -half + i * step;
-        const Color c = i == 18 ? Color{51, 65, 85, 255} : Color{30, 41, 59, 255};
-        DrawLine3D({cx + o, cy - half, 0}, {cx + o, cy + half, 0}, c);
-        DrawLine3D({cx - half, cy + o, 0}, {cx + half, cy + o, 0}, c);
-    }
-}
-
 void Renderer::draw(const SceneState& s, Vector3 camera_m) {
     const std::vector<Draw>& list = list_;
-    draw_grid();
     SetShaderValue(shader_, shader_.locs[SHADER_LOC_VECTOR_VIEW], &camera_m, SHADER_UNIFORM_VEC3);
     std::vector<Draw> clear;
     for (const Draw& d : list) {

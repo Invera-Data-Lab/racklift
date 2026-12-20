@@ -1,8 +1,10 @@
 #include "sim/ruler.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include <raymath.h>
+#include <rlgl.h>
 
 namespace rl::sim {
 
@@ -21,6 +23,49 @@ Ruler Ruler::for_rack(const Rig& rig) {
     r.z0 = 0.0f;
     r.z1 = float(std::ceil((rig.rail_z_upper + rig.climb_max + 150.0) / 100.0) * 100.0);
     return r;
+}
+
+void Ruler::draw_grid() const {
+    // floor (z = origin): 50 mm lines out to 3 m around the rack, brighter every 100 / 500 mm, fading with distance
+    const float cx = origin_mm.x + 0.5f * (x0 + x1), cy = origin_mm.y + 0.5f * (y0 + y1), z = origin_mm.z;
+    const float R = 3000.0f, step = 50.0f;
+    auto shade = [](float coord, float d, float R) {
+        const bool b500 = std::fmod(std::fabs(coord) + 0.5f, 500.0f) < 1.0f, b100 = std::fmod(std::fabs(coord) + 0.5f, 100.0f) < 1.0f;
+        const float base = b500 ? 0.55f : b100 ? 0.32f : 0.16f;
+        return base * std::clamp(1.0f - d / R, 0.0f, 1.0f);
+    };
+    rlBegin(RL_LINES);
+    for (float t = std::floor((cx - R) / step) * step; t <= cx + R; t += step) {           // lines along y
+        const float a = shade(t, std::fabs(t - cx), R);
+        if (a <= 0.01f) continue;
+        for (float s = cy - R; s < cy + R; s += 250.0f) {                                  // short segments so the fade follows y too
+            const float a0 = a * std::clamp(1.0f - std::fabs(s - cy) / R, 0.0f, 1.0f), a1 = a * std::clamp(1.0f - std::fabs(s + 250 - cy) / R, 0.0f, 1.0f);
+            rlColor4ub(100, 116, 139, (unsigned char)(a0 * 255)); rlVertex3f(t * 0.001f, s * 0.001f, z * 0.001f);
+            rlColor4ub(100, 116, 139, (unsigned char)(a1 * 255)); rlVertex3f(t * 0.001f, (s + 250) * 0.001f, z * 0.001f);
+        }
+    }
+    for (float t = std::floor((cy - R) / step) * step; t <= cy + R; t += step) {           // lines along x
+        const float a = shade(t, std::fabs(t - cy), R);
+        if (a <= 0.01f) continue;
+        for (float s = cx - R; s < cx + R; s += 250.0f) {
+            const float a0 = a * std::clamp(1.0f - std::fabs(s - cx) / R, 0.0f, 1.0f), a1 = a * std::clamp(1.0f - std::fabs(s + 250 - cx) / R, 0.0f, 1.0f);
+            rlColor4ub(100, 116, 139, (unsigned char)(a0 * 255)); rlVertex3f(s * 0.001f, t * 0.001f, z * 0.001f);
+            rlColor4ub(100, 116, 139, (unsigned char)(a1 * 255)); rlVertex3f((s + 250) * 0.001f, t * 0.001f, z * 0.001f);
+        }
+    }
+    // back wall (x-z plane behind the rack): 100 mm squares over the ruler's x and z span, for reading heights
+    const float wy = origin_mm.y + y1;
+    for (float t = std::ceil(x0 / 100.0f) * 100.0f; t <= x1 + 0.1f; t += 100.0f) {
+        const unsigned char al = std::fmod(std::fabs(t) + 0.5f, 500.0f) < 1.0f ? 70 : 34;
+        rlColor4ub(100, 116, 139, al); rlVertex3f((origin_mm.x + t) * 0.001f, wy * 0.001f, (z + z0) * 0.001f);
+        rlColor4ub(100, 116, 139, al); rlVertex3f((origin_mm.x + t) * 0.001f, wy * 0.001f, (z + z1) * 0.001f);
+    }
+    for (float t = std::ceil(z0 / 100.0f) * 100.0f; t <= z1 + 0.1f; t += 100.0f) {
+        const unsigned char al = std::fmod(std::fabs(t) + 0.5f, 500.0f) < 1.0f ? 70 : 34;
+        rlColor4ub(100, 116, 139, al); rlVertex3f((origin_mm.x + x0) * 0.001f, wy * 0.001f, (z + t) * 0.001f);
+        rlColor4ub(100, 116, 139, al); rlVertex3f((origin_mm.x + x1) * 0.001f, wy * 0.001f, (z + t) * 0.001f);
+    }
+    rlEnd();
 }
 
 void Ruler::draw_3d() const {

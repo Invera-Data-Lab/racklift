@@ -34,7 +34,8 @@ sim3d/config/robot.json (motor / servo / stepper specs, payload)            │
 | Rig loader | `src/sim/rig.*` | Reads `robot_rig.json` and `config/robot.json` |
 | Physics | `src/sim/physics.*` | Jolt: robot on a rail slider (rebuilt along z or x when the legs swivel), force-limited fork stage, payload fixed to a shelf or the tines |
 | Simulated hardware | `src/sim/sim_hal.*` | DC worm-gear motor line (stall / no-load), self-locking hold, servo slew, stepper with accel ramp and lost-step detection, deadbolt and rail-gap checks, sensors |
-| Renderer | `src/sim/renderer.*` | Light GLBs placed with the same transform chain as the dashboard's robot view; see-through parts drawn back to front |
+| Renderer | `src/sim/renderer.*` | Full-detail GLBs placed with the same transform chain as the dashboard's robot view; even lighting (ambient + camera headlight) with each part's colour / metalness / roughness from the web view; procedural PETG layer lines, brushed aluminium, steel grain; see-through parts drawn back to front |
+| Grid + rulers | `src/sim/ruler.*` | Fading 50 mm floor grid, 100 mm back-wall grid, X / Y / Z rulers (10 mm ticks, 100 mm labels) in mm or cm |
 | Report | `src/sim/report.*` | Climb force (stall / rated), self-lock hold, fork force, load moment at full reach, swivel torque, cycle result |
 
 ## What the report checks

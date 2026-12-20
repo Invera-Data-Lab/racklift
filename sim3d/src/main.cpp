@@ -225,7 +225,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         renderer.prepare(sc);
         BeginMode3D(cam);
         renderer.draw(sc, cam.position);
-        if (show_ruler) ruler.draw_3d();
+        if (show_ruler) { ruler.draw_grid(); ruler.draw_3d(); }
         EndMode3D();
         if (show_ruler) ruler.draw_labels(cam, g_font.mono, units_cm);
 
@@ -273,7 +273,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         if (button({bx, float(y), 2 * bw + 6, 28}, orbit.mirror ? "Mouse: mirrored (M)" : "Mouse: like dashboard (M)", orbit.mirror)) orbit.mirror = !orbit.mirror;
         if (button({bx + 2 * (bw + 6), float(y), bw, 28}, units_cm ? "Units: cm (U)" : "Units: mm (U)")) units_cm = !units_cm;
         y += 34;
-        if (button({bx, float(y), bw, 28}, show_ruler ? "Rulers: on (R)" : "Rulers: off (R)", show_ruler)) show_ruler = !show_ruler;
+        if (button({bx, float(y), 2 * bw + 6, 28}, show_ruler ? "Grid + rulers: on (R)" : "Grid + rulers: off (R)", show_ruler)) show_ruler = !show_ruler;
         y += 38;
         line("left-drag orbit  ·  right-drag or Shift+drag pan", Color{100, 116, 139, 255}, 13);
         line("wheel / two fingers zoom  ·  +/- sim speed", Color{100, 116, 139, 255}, 13);
