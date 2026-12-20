@@ -23,7 +23,8 @@ A passive Center-Presence deadbolt locks every crossing turntable unless a pod i
 >   **H**ide and **◎** isolate, plus a search box. The crossing deadbolts show locked, and unlock where the robot parks.
 > * **Robot controls:** *Auto Full Loop*, *0 deg Home*, *90 deg Travel*, *Fork +240*, *Shelf 1-4* (0 / +173 / +346 / +519 mm);
 >   sliders for bay travel, climb, leg swivel, forklift tines and animation speed; exploded view.
->   **Full detail / Light models** switches between the builders' STLs and the low-poly GLBs (`pixi run light-models`).
+>   **Full detail / Light models** switches between the builders' STLs and the light GLBs (`pixi run light-models`: simplified only while each part
+>   stays within 2 % of its real volume).
 > * **Detail views** with exploded assembly steps: the swivel pod on a crossing, and the forklift Objects Compartment.
 > * **`Print & Build Parts (2D/3D)`** (or `/print-parts/`): every printed, lathe and shop-cut part with its STL, fabrication
 >   badge and ISO A3 2D drawing (`.svg` / `.dxf`).
@@ -285,8 +286,11 @@ PETG on the Ender 6, 0.2 mm layers. The full preset (walls, speeds, brim, tree s
 - [x] Print optimization + tear-off supports (27 of 35 parts, `support_opt/`)
 - [ ] One combined robot view in the dashboard with grouped show / ghost / hide (replaces the separate views)
 - [x] raylib + Jolt Physics C++ sim that runs the real control code and shows where the robot is in the rack
-- [x] Light (low-poly) models for the sim and the dashboard
+- [x] Light models for the dashboard (each part within 2 % of its real volume) and full-detail GLBs for the sim
+- [x] The C++ sim renders like the web robot view (same shading, lights and camera; matched by pixel sampling)
 - [ ] Measure the ESTIMATE values in `sim3d/config/robot.json` (motor torque, encoder counts, masses)
 - [ ] Climb motors run above their rated force with a 0.5 kg payload (sim-check WARN): confirm with a stall-torque test
+- [ ] H2 (lower, mirrored) pod's deadbolt cam sits on the opposite side of its pod: add the matching gantry-plate holes,
+      or turn the lower crossings' deadbolt 180 deg instead (decision open)
 - [ ] Close the open tear-off spots (P01 (17), P02 (7), P04 (5), P08 (35), R46A (10), R46B (13), R47 (3), R48 (1), R50 (19))
 - [ ] Decide which collision-free fill gussets become real material (P04, R44-FK have the most)
