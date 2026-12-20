@@ -15,24 +15,93 @@ const char* VS = R"(#version 330
 in vec3 vertexPosition;
 in vec3 vertexNormal;
 uniform mat4 mvp;
+uniform mat4 matModel;
 uniform mat4 matNormal;
+out vec3 fragPos;
 out vec3 fragNormal;
+out vec3 objPos;            // the part's own frame, mm: procedural textures move with the part
 void main() {
+    objPos = vertexPosition;
+    fragPos = vec3(matModel * vec4(vertexPosition, 1.0));
     fragNormal = normalize(vec3(matNormal * vec4(vertexNormal, 0.0)));
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 })";
 
+// Lighting modelled on the web robot view's (THREE.js MeshStandardMaterial; tuned by eye to look like it, not exact):
+//   HemisphereLight(sky #dbeafe, ground #1e293b, 1.35) + DirectionalLight(white, 1.5) from (350, 750, 520) in the
+//   view's y-up frame = (350, -520, 750) here (z up). Lambert diffuse + GGX specular with each part's metalness and
+//   roughness, lit in linear space and written as sRGB. No shadows (fast; the web view has none either).
+// Procedural surface textures from the part's own coordinates (no UVs needed), faded out once their features get
+// smaller than about a pixel so distant parts do not shimmer:
+//   matKind 0 PETG print: 0.2 mm layer lines + satin speckle     1 aluminium: brushed streaks along brushAxis
+//   matKind 2 steel: fine grain                                  3 Delrin / bought: smooth
 const char* FS = R"(#version 330
+in vec3 fragPos;
 in vec3 fragNormal;
+in vec3 objPos;
+uniform int matKind;
+uniform int brushAxis;
 uniform vec4 colDiffuse;
-uniform vec3 lightDir;
+uniform vec3 viewPos;
+uniform float metalness;
+uniform float roughness;
 out vec4 finalColor;
+
+const float PI = 3.14159265;
+const float EXPOSURE = 2.1;
+const vec3 SUN_DIR = normalize(vec3(350.0, -520.0, 750.0));          // towards the light
+const vec3 SKY = vec3(0.708, 0.823, 0.991), GROUND = vec3(0.0129, 0.0222, 0.0437);   // linear
+
+float hash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float vnoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float visible(float size_mm) { return clamp(1.5 - length(fwidth(objPos)) / size_mm, 0.0, 1.0); }
+
 void main() {
+    vec3 base = pow(colDiffuse.rgb, vec3(2.2));                      // sRGB -> linear
+    float rough = roughness;
+    if (matKind == 0) {                                              // FDM PETG: layer lines + satin speckle
+        float layer = 0.5 + 0.5 * cos(objPos.z * 6.2831853 / 0.2);
+        base *= 1.0 - 0.10 * layer * visible(0.2);
+        base *= 0.96 + 0.08 * vnoise(objPos * 3.0) * visible(0.35);
+    } else if (matKind == 1) {                                       // brushed aluminium: streaks along the part
+        vec3 q = brushAxis == 0 ? objPos.xyz : brushAxis == 1 ? objPos.yzx : objPos.zxy;
+        float streak = vnoise(vec3(q.x * 0.04, q.y * 7.0, q.z * 7.0)) * 0.65 + vnoise(vec3(q.x * 0.2, q.y * 25.0, q.z * 25.0)) * 0.35;
+        base *= 0.92 + 0.16 * streak * visible(0.15);
+        rough = clamp(rough + 0.12 * (streak - 0.5), 0.05, 1.0);
+    } else if (matKind == 2) {                                       // machined steel: fine grain
+        base *= 0.94 + 0.10 * vnoise(objPos * 12.0) * visible(0.08);
+    }
+
     vec3 n = normalize(fragNormal);
-    float key = max(dot(n, -lightDir), 0.0);
-    float sky = 0.5 + 0.5 * n.z;                 // hemisphere fill, z up
-    vec3 c = colDiffuse.rgb * (0.28 + 0.30 * sky + 0.62 * key);
-    finalColor = vec4(c, colDiffuse.a);
+    vec3 v = normalize(viewPos - fragPos);
+    if (dot(n, v) < 0.0) n = -n;                                     // open / thin surfaces: light the side we see
+    vec3 l = SUN_DIR, h = normalize(l + v);
+    float ndl = max(dot(n, l), 0.0), ndv = max(dot(n, v), 1e-4), ndh = max(dot(n, h), 0.0), vdh = max(dot(v, h), 0.0);
+
+    // matched to how the web view looks (not its exact maths): metals keep some colour (the web view's look comes
+    // partly from its environment), and the lights are brighter than THREE's 1/pi-scaled physical units
+    vec3 diffuse = base * (1.0 - 0.55 * metalness);
+    vec3 hemi = mix(GROUND, SKY, 0.5 * n.z + 0.5) * 1.35;
+    vec3 c = diffuse * EXPOSURE / PI * (hemi + vec3(1.5) * ndl);
+
+    float a = max(rough * rough, 0.002), a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    float D = a2 / (PI * d * d);
+    float Vis = 0.5 / (ndl * sqrt(ndv * ndv * (1.0 - a2) + a2) + ndv * sqrt(ndl * ndl * (1.0 - a2) + a2) + 1e-5);
+    vec3 F0 = mix(vec3(0.04), base, metalness);
+    vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+    c += D * Vis * F * 1.5 * ndl * EXPOSURE * 0.5;
+
+    finalColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), colDiffuse.a);
 })";
 
 // row-major 4x4 numbers -> raylib Matrix (its fields are listed row by row: m0 m4 m8 m12 / m1 m5 ...)
@@ -51,9 +120,12 @@ bool in(const std::string& g, const char* name) { return g == name; }
 Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : rig_(rig), light_(light) {
     shader_ = LoadShaderFromMemory(VS, FS);
     shader_.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(shader_, "matNormal");
-    light_loc_ = GetShaderLocation(shader_, "lightDir");
-    const Vector3 light_dir = Vector3Normalize({-0.35f, 0.55f, -0.75f});
-    SetShaderValue(shader_, light_loc_, &light_dir, SHADER_UNIFORM_VEC3);
+    shader_.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(shader_, "matModel");
+    shader_.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(shader_, "viewPos");
+    metal_loc_ = GetShaderLocation(shader_, "metalness");
+    rough_loc_ = GetShaderLocation(shader_, "roughness");
+    kind_loc_ = GetShaderLocation(shader_, "matKind");
+    axis_loc_ = GetShaderLocation(shader_, "brushAxis");
     for (const Part& p : rig.parts) {
         const std::string& mesh = mesh_of(p);
         if (models_.count(mesh)) continue;
@@ -63,6 +135,8 @@ Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : r
         for (int i = 0; i < m.materialCount; ++i) m.materials[i].shader = shader_;
         const BoundingBox bb = GetModelBoundingBox(m);
         centres_[mesh] = Vector3Scale(Vector3Add(bb.min, bb.max), 0.5f);
+        const Vector3 ext = Vector3Subtract(bb.max, bb.min);           // brushed along the longest dimension
+        brush_axis_[mesh] = ext.x >= ext.y && ext.x >= ext.z ? 0 : ext.y >= ext.z ? 1 : 2;
         models_[mesh] = m;
     }
 }
@@ -126,6 +200,12 @@ void Renderer::draw_part(const Part& p, const Matrix& m, bool ghost) {
     if (it == models_.end()) return;
     Model& model = it->second;
     Color c{p.rgba[0], p.rgba[1], p.rgba[2], ghost ? static_cast<unsigned char>(std::min<int>(p.rgba[3], 60)) : p.rgba[3]};
+    const int kind = p.material == "petg" ? 0 : p.material == "aluminium" ? 1 : p.material == "steel" ? 2 : 3;
+    const int axis = brush_axis_.count(mesh_of(p)) ? brush_axis_.at(mesh_of(p)) : 0;
+    SetShaderValue(shader_, kind_loc_, &kind, SHADER_UNIFORM_INT);
+    SetShaderValue(shader_, axis_loc_, &axis, SHADER_UNIFORM_INT);
+    SetShaderValue(shader_, metal_loc_, &p.metalness, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(shader_, rough_loc_, &p.roughness, SHADER_UNIFORM_FLOAT);
     const Matrix world = mul(MatrixScale(0.001f, 0.001f, 0.001f), m);                // mm -> m
     for (int i = 0; i < model.meshCount; ++i) {
         Material& mat = model.materials[model.meshMaterial[i]];
@@ -134,10 +214,27 @@ void Renderer::draw_part(const Part& p, const Matrix& m, bool ghost) {
     }
 }
 
+void Renderer::prepare(const SceneState& s) {
+    list_.clear();
+    list_.reserve(rig_.parts.size() * 4);
+    collect(s, list_);
+}
+
+void Renderer::draw_grid() const {
+    // the web view's GridHelper(1800, 36, #334155, #1e293b) at (220, 50, 0) mm, on the floor plane z = 0
+    const float half = 0.9f, step = 1.8f / 36.0f, cx = 0.22f, cy = 0.05f;
+    for (int i = 0; i <= 36; ++i) {
+        const float o = -half + i * step;
+        const Color c = i == 18 ? Color{51, 65, 85, 255} : Color{30, 41, 59, 255};
+        DrawLine3D({cx + o, cy - half, 0}, {cx + o, cy + half, 0}, c);
+        DrawLine3D({cx - half, cy + o, 0}, {cx + half, cy + o, 0}, c);
+    }
+}
+
 void Renderer::draw(const SceneState& s, Vector3 camera_m) {
-    std::vector<Draw> list;
-    list.reserve(rig_.parts.size() * 4);
-    collect(s, list);
+    const std::vector<Draw>& list = list_;
+    draw_grid();
+    SetShaderValue(shader_, shader_.locs[SHADER_LOC_VECTOR_VIEW], &camera_m, SHADER_UNIFORM_VEC3);
     std::vector<Draw> clear;
     for (const Draw& d : list) {
         const bool ghost = s.ghost_rack && d.part->key == "rack_bays";

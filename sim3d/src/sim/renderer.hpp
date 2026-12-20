@@ -15,6 +15,7 @@
 #include <vector>
 
 #include <raylib.h>
+#include <raymath.h>
 
 #include "sim/rig.hpp"
 
@@ -33,7 +34,8 @@ public:
     // needs an open raylib window; light = draw the light GLBs instead of the full-detail ones
     Renderer(const Rig& rig, const std::string& build_dir, bool light = false);
     ~Renderer();
-    void draw(const SceneState& s, Vector3 camera_m);   // camera position (metres): see-through parts are sorted by it
+    void prepare(const SceneState& s);                    // each frame, before BeginMode3D: places every part instance
+    void draw(const SceneState& s, Vector3 camera_m);   // inside BeginMode3D; camera in metres (see-through parts are sorted by it)
     int part_count() const { return static_cast<int>(rig_.parts.size()); }
 
 private:
@@ -47,7 +49,10 @@ private:
     std::unordered_map<std::string, Model> models_;
     std::unordered_map<std::string, Vector3> centres_;   // mesh bounding-box centre, mm (part frame)
     Shader shader_{};
-    int light_loc_ = -1;
+    int light_loc_ = -1, metal_loc_ = -1, rough_loc_ = -1, kind_loc_ = -1, axis_loc_ = -1;
+    std::unordered_map<std::string, int> brush_axis_;     // longest dimension of each mesh (aluminium brushing)
+    std::vector<Draw> list_;
+    void draw_grid() const;
 };
 
 }  // namespace rl::sim

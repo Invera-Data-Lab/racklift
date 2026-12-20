@@ -15,6 +15,8 @@ namespace rl::sim {
 
 struct Part {
     std::string key, group, mesh, mesh_light;   // full-detail GLB (default) / light GLB (--light)
+    std::string material;                       // petg / steel / aluminium / delrin / bought (sets the surface texture)
+    float metalness = 0.0f, roughness = 0.42f;  // from the web robot view's material (same look)
     unsigned char rgba[4]{154, 165, 180, 255};
     double mass_kg = 0;
     double pivot_x = 0, pivot_y = 0;   // fork pinions: own rotation centre (robot frame, mm)

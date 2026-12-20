@@ -55,7 +55,9 @@ Same as the dashboard's 3D views: left-drag orbit (the scene follows the mouse),
 (trackpad), wheel / two fingers zoom. **M** (or the *Mouse* button, or `--mirror-mouse`) mirrors the orbit direction.
 Buttons or keys: **A** auto cycle, **1-4** shelf on this bay, **B** other
 bay, **P** pick here, **L** place here, **H** home, **S** stop, **C** clear fault, **G** ghost racks, **+/-** speed,
-**Space** pause. `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
+**Space** pause, **U** mm / cm, **R** rulers on / off.
+The floor grid is 50 mm squares; the X (red), Y (green) and Z (blue) rulers start at the rack origin (bay 0, rail floor),
+with ticks every 10 mm and numbers every 100 mm (10 cm). `--screenshot FILE.png --at SECONDS` saves one frame at that sim time and exits (for docs).
 
 ## Model limits (read before trusting a number)
 * Masses are CAD volume x density (`cad/export_rig.py`); weigh the real parts.

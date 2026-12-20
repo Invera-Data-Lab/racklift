@@ -18,7 +18,7 @@ Groups (what moves together; the sim and the robot view place each group the sam
   leg.fixed / leg.servo / leg.carriage / leg.climb   one swivel leg (pod frame), instanced for H1 and H2
   load                 the reference load (skid)
 
-Colours come from sim/view_robot.py (its `mats` / `cpMats`), so a colour is set in one place.
+Colours, metalness and roughness come from sim/view_robot.py (its `mats` / `cpMats`), so the look is set in one place.
 Masses: volume of the full-detail STL x density of the part's material class (PETG parts at the print preset's
 effective fill), or a fixed value from MASS_OVERRIDES_KG for bought parts. All masses are ESTIMATES: weigh real parts.
 """
@@ -92,13 +92,14 @@ def material_of(key: str) -> str:
 
 
 def viewer_colours() -> dict:
-    """{part: (hex, opacity)} from the robot view's materials, so colours live in one place."""
+    """{part: (hex, opacity, metalness, roughness)} from the robot view's materials, so the look lives in one place."""
     src = open(os.path.join(ROOT, "sim", "view_robot.py")).read()
     out = {}
     for m in re.finditer(r"(\w+):\s*(?:mat\(|new THREE\.MeshStandardMaterial\(\{\s*color:\s*)0x([0-9a-fA-F]{6})([^)]*)\)", src):
-        op = re.search(r"opacity:\s*([0-9.]+)", m.group(3))
-        out[m.group(1)] = ("#" + m.group(2).lower(), float(op.group(1)) if op else 1.0)
-    out.setdefault("anti_crush_inserts", out.get("anti_crush", ("#f59e0b", 1.0)))
+        extra = m.group(3)
+        num = lambda key, default: float(g.group(1)) if (g := re.search(key + r":\s*([0-9.]+)", extra)) else default
+        out[m.group(1)] = ("#" + m.group(2).lower(), num("opacity", 1.0), num("metalness", 0.0), num("roughness", 0.42))
+    out.setdefault("anti_crush_inserts", out.get("anti_crush", ("#f59e0b", 1.0, 0.0, 0.42)))
     for k in ("cp_pin", "cp_rocker", "cp_roller"):
         if k in out:
             out[k + "_locked"] = out[k]
@@ -125,9 +126,9 @@ def main():
                 continue
             mat = material_of(key)
             mass = MASS_OVERRIDES_KG.get(key, volume_cm3(stl) * DENSITY[mat] / 1000.0)
-            hexc, opacity = colours.get(key, ("#9aa5b4", 1.0))
+            hexc, opacity, metalness, roughness = colours.get(key, ("#9aa5b4", 1.0, 0.0, 0.42))
             p = {"key": key, "group": group, "mesh": f"full/{folder}/{key}.glb", "mesh_light": f"light/{folder}/{key}.glb",
-                 "color": hexc, "opacity": opacity,
+                 "color": hexc, "opacity": opacity, "metalness": metalness, "roughness": roughness,
                  "material": mat if key not in MASS_OVERRIDES_KG else "bought", "mass_kg": round(mass, 4)}
             if key in PINION_CENTRES:
                 p["pivot_mm"] = PINION_CENTRES[key]
