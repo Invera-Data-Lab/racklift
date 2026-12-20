@@ -393,7 +393,7 @@ def check_full_clearances(col, plugs, body_parts: dict, env: dict, sensors: tupl
     turning_tpl = env["turning_tpl"]
 
     turn_keys = ("gantry_plate", "v_wheels", "motor_housing", "motor_shaft", "pinion", "retainer",
-                 "bearing_pinion", "carriage_pod", "motor_cap", "pinion_cover", "fasteners_turn", "screws_pcover", "screws_cap",
+                 "bearing_pinion", "carriage_pod", "motor_cap", "pinion_cover", "fasteners_turn", "screws_cap",
                  "screw_pinion")
     # (fasteners_fixed: the pods' own column bolts / nuts / washers - the body collar covered the mirrored lower pod's heads)
     fixed_keys = ("body_mount", "bearing_bot", "bearing_top", "m8_hardware", "servo_body", "fasteners_fixed", "gear_20t", "alum_horn",

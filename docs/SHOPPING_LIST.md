@@ -65,7 +65,7 @@ Take this page, the dimensioned shop blueprints in [`docs/drawings/`](./drawings
 | H17 | M3 × 12 socket cap | DIN 912 | 6 | 12 | 20T gear → aluminium horn (4) + `623ZZ` pinion outboard bearing → motor shaft tip (1) + `P08` corner pocket → `MT0134` slot (1) |
 | H18 | M3 × 14 pan head thread-forming ("PT", for plastic) | - | 4 | 8 | servo ears → body mount |
 | H19 | M3 × 12 pan head thread-forming ("PT") | - | 5 | 10 | motor cap → pod (4), pinion cover → arm post (1) |
-| H20 | M3 × 10 pan head thread-forming ("PT") | - | 2 | 4 | pinion cover → ear beside the front wall |
+| H20 | M3 × 10 pan head thread-forming ("PT") | - | 6 | 12 | pinion cover → ear beside the front wall (2) + P11 40T gear → P01 posts (4) |
 | H21 | M3 × 10 socket cap | DIN 912 | 3 | 6 | motor-can clamp: cap half ↔ P01 half |
 | H22 | M3 hex nut (or nyloc DIN 985) | DIN 934 | 4 | 8 | motor-can clamp (3; use M3 × 12 if substituting 4 mm nyloc) + `P08` captive bottom nut pocket (1) |
 | H24 | 623ZZ miniature ball bearing (`3 × 10 × 4`) | steel | 1 | 2 | `P06` outboard straddle support seated in `P03` front boss (replaces `H23`) |
@@ -97,9 +97,9 @@ Print settings: 0.2 mm layers, 4 walls, 40 % gyroid. Gears: 0.12 mm layers, 100 
 | ID | Part | Material | Size / work | Per crossing | Total |
 |---|---|---|---|---|---|
 | M10 | Rotor disc | 6 mm aluminium plate (laser / waterjet) | Ø42 × 6. Centre: Ø8.2 through + **hex pocket 13 mm AF × 5.6 deep** (M8 bolt head). 2 × Ø5.5 holes at ±14 mm on a diameter, counterbored Ø10 × 3 for M5 button heads | 1 | 24 |
-| M11 | Pivot housing | aluminium bar Ø45 (lathe) | spigot **Ø27 g6** × 9.5 · flange Ø45 × 5 · body Ø27 × 10 · bores **Ø22 H7** × 7 (both ends) with a Ø18 shoulder 8 mm long between · 4 × Ø4.5 on a 36 mm circle at 45° | 1 | 24 |
+| M11 | Pivot housing | aluminium bar Ø45 (lathe) | spigot **Ø27 g6** × 9.5 · flange Ø45 × 5 · body Ø27 × 10 · bores **Ø22 H7** × 8 (spigot end) and × 8.5 (body end) with a Ø18 shoulder 8 mm long between · 4 × Ø4.5 on a 36 mm circle at 45° | 1 | 24 |
 | M12 | Crossing bracket (existing part, new holes) | 3–10 mm aluminium plate | bore **Ø27.1 H7** at the pivot; 4 × M4 tapped on a 36 mm circle at 45° (tap drill Ø3.3) | 1 | 24 |
-| M13 | Front spacer | steel tube 12 × 8.2 | **2.5 mm** | 1 | 24 |
+| M13 | Front spacer | steel tube 12 × 8.2 | **3.5 mm** | 1 | 24 |
 | M14 | Inner-race spacer (sets the preload) | steel tube 12 × 8.2, faces ground | **7.95 mm** = 0.05 shorter than the housing shoulder. Measure the shoulder and make it 0.05 shorter. | 1 | 24 |
 | M15 | Preload collar | steel tube 12 × 8.2 | **2.0 mm** | 1 | 24 |
 | M16 | Stop-pin sleeve | steel tube 10 × 5.2 | **20 mm** | 1 | 24 |
@@ -167,9 +167,9 @@ Print settings: 0.2 mm layers, 4 walls, 40 % gyroid. Gears: 0.12 mm layers, 100 
 | 608ZZ bearings (H04) | 4 + 48 = **52** |
 | 623ZZ bearings (H24) | **2** |
 | 8 mm bright steel rod (M01) | 2 × 69 mm (one 300 mm length is plenty) |
-| 12 × 8.2 steel tube (M02–M04, M13–M15) | 2 × (12 + 4.5 + 1.5) + 24 × (2.5 + 7.95 + 2) ≈ 340 mm + cutting waste: buy **500 mm** |
+| 12 × 8.2 steel tube (M02–M04, M13–M15) | 2 × (12 + 4.5 + 1.5) + 24 × (3.5 + 7.95 + 2) ≈ 340 mm + cutting waste: buy **500 mm** |
 | 10 × 5.2 steel tube (M16) | 24 × 20 mm: buy **600 mm** |
-| M3 screws | H16 8 · H17 12 · H18 8 · H19 10 · H20 4 · H21 6 · H56 4 |
+| M3 screws | H16 8 · H17 12 · H18 8 · H19 10 · H20 12 · H21 6 · H56 4 |
 | M3 nuts (H22) | 12 (`DIN 934`) |
 | Hall sensors & magnets | E03 `4 × 49E` linear Hall · E04 `4 × A3144` digital Hall · H27 `2 × Ø3 × 1.8 mm` · H40 `48 × Ø5 × 1.2 mm` |
 | M4 screws | H10 4 · H13 12 (`M4×35`) · H36 96 · H50 4 · H52 4 · H54 2 · H55 4 |

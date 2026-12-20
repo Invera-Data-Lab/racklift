@@ -400,6 +400,9 @@ def export(pod, turning, fixed):
         elif k in ("cp_rocker", "cp_roller"):
             s_sim = _cp_rotate_rocker(s, CP_ROCKER_TILT_DEG)
         bd.export_stl(s_sim, os.path.join(SIM_MESH_DIR, f"{k}.stl"), tolerance=0.01, angular_tolerance=0.1)
+        # Full-robot viewers (stages 11/13/15) also need the LOCKED pose: a crossing with no pod parked on it
+        if k in ("cp_pin", "cp_rocker", "cp_roller"):
+            bd.export_stl(s, os.path.join(SIM_MESH_DIR, f"{k}_locked.stl"), tolerance=0.01, angular_tolerance=0.1)
     pod_parts = [s for k, s in pod.items() if k not in ("t_rail", "t_rack")]
     asm = bd.Compound(children=pod_parts + list(turning.values()) + list(fixed.values()), label="Option1_on_crossing")
     bd.export_step(asm, os.path.join(OUT_DIR, "opt1_on_crossing_assembly.step"))

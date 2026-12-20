@@ -10,6 +10,9 @@ The current design is **stage 15** in the dashboard; every earlier version is ke
 
 > ## Start here: the dashboard
 >
+> **The dashboard is the official documentation.** Stage 15 is the current design and its *Print & Build Parts* page is
+> the official parts list. If this README or any other file disagrees with it, the dashboard is right.
+>
 > ```bash
 > pixi run python sim/view_dashboard.py          # -> http://127.0.0.1:8860/   (Windows / macOS / Linux)
 > .pixi/envs/default/bin/python sim/view_dashboard.py    # macOS / Linux without `pixi run`
@@ -31,6 +34,7 @@ The current design is **stage 15** in the dashboard; every earlier version is ke
 > * **It refreshes itself:** the page checks the model files every few seconds and reloads when one changes
 >   (plain file-time polling, the same on macOS, Windows and Linux).
 > * The live MuJoCo sim: `pixi run -e sim sim` (on macOS it runs under `mjpython`, which the task does for you).
+>   **Legacy:** it shows the older compact Squid v3 design, not the current robot.
 > * The single studios (`sim/view_*.py`) still work on their own, but the dashboard shows them all.
 
 ## Repository layout
@@ -41,7 +45,7 @@ The current design is **stage 15** in the dashboard; every earlier version is ke
 | `cad/` | Exact CAD (build123d / OpenCascade): the `build_*.py` scripts that make every part of every stage, `export_brep.py`, `export_drawings.py` (ISO A3 `.svg` + `.dxf`). Stage 15 is `build_forklift_robot_full.py` + `build_objects_compartment.py` + `build_option1_full.py`. |
 | `models/components/<group>/` | The current STL / STEP of every part, one folder per group (`t_slot_option1`, `option1_body`, `objects_compartment`, `forklift_robot_full`, ...). The dashboard and the slicer files are built from these. |
 | `models/assembly/`, `models/print/`, `models/design/`, `models/v3/` | Earlier assembly poses, print-oriented STLs, design-frame STEP for FEA, and the v3 component set. |
-| `sim/` | The dashboard (`view_dashboard.py`), the per-stage 3D viewers (`view_*.py`) and the MuJoCo model + tasks (`run_v3.py`, `model_v3.py`). |
+| `sim/` | The dashboard (`view_dashboard.py`), the per-stage 3D viewers (`view_*.py`) and the legacy MuJoCo model + tasks of the old v3 design (`run_v3.py`, `model_v3.py`). |
 | `support_opt/` | Print optimization: before / after viewer, sculpt editor, tear-off support generator, OrcaSlicer checks, print 3MFs. See [Printing](#printing-with-orcaslicer-and-tear-off-supports). |
 | `docs/` | BOMs (`SHOPPING_LIST.md`, `OBJECTS_COMPARTMENT_FORKLIFT_BOM.md`), 61 dimensioned 2D blueprints (`docs/drawings/`), design notes (`docs/design/`), the stage 15 image. |
 | `archive/` | v1 and the original v2 mesh STLs, kept for reference. |
@@ -188,12 +192,13 @@ Every printed pod part has its ID and print batch engraved 0.6 mm deep (3 layers
 
 | ID | Part | Where the mark is | Colour in the viewer |
 |---|---|---|---|
-| P01 | Carriage pod: deck, bearing tower, 40T gear, front wall, arm + post, front half of the motor-can clamp | arm post, side facing the swivel axis | medium blue `#2E8EE6` |
+| P01 | Carriage pod: deck, bearing tower + 4 gear posts, front wall, arm + post, front half of the motor-can clamp | arm post, side facing the swivel axis | medium blue `#2E8EE6` |
 | P02 | Motor cap (back half: walls, lid, back half of the can clamp) - pulls off +Y | back face | navy `#1B4A99` |
 | P03 | Pinion cover (`623ZZ` outboard bearing housing) - pulls off -Y | front plate, above the bearing boss | sky blue `#8FD0FF` |
 | P04 | Body mount (fixed: servo cage, M8 cap, top-bearing boss) | servo cage side wall | green `#33B873` |
 | P05 | 20T swivel servo gear | underside, between the horn screws (ID only) | amber `#F59E0B` |
 | P06 | 14T climb pinion | outer face, outside the retainer (ID only) | orange `#EB7A24` |
+| P11 | 40T swivel gear (split off P01): print flat, no supports, 5 mm brim; 4 x H20 M3 x 10 PT into P01's posts | top face, between two screws (`P11-B01`) | amber `#D97706` |
 | P07 | Column anti-crush plug (top & bottom inside `40 × 25 × 2 mm` hollow alu column) | front face (`P07-B01`) | amber `#F29429` |
 | P08 | Crossing `49E` differential Hall bracket (gusseted `MT0134` corner pocket + dual-fang head, `opt1_crossing_sensor_bracket.stl`) | - | cyan `#06B6D4` |
 | P09 | Top swivel `A3144` dual-sensor bridge (`P04` underside) + `P01` hub magnet lug | - | cyan `#06B6D4` |
@@ -311,7 +316,7 @@ electronics / 3D-printer shops (e.g. tronic.lk). Take one part to the shop to ma
 |---|---|---|---|
 | 608ZZ bearing 8 x 22 x 7 (608-2RS = sealed, for dust) | 2 | 2 | pod: one in the tower + one in the top arm (55 mm apart); crossing: preloaded pair |
 | 623ZZ bearing 3 x 10 x 4 (`H24`) | 1 | - | pod: pinion outboard straddle support seated in `P03` front boss |
-| M8 x 40 hex bolt, DIN 933 (fully threaded), 8.8 | - | 1 | crossing: through the preloaded pair |
+| M8 x 45 hex bolt, DIN 933 (fully threaded), 8.8 | - | 1 | crossing: through the preloaded pair |
 | 8 mm steel rod, bright mild / silver steel (NOT a hardened linear rod), cut 69 mm, both ends drilled + tapped M4 x 10 (lathe shop) | 1 | - | pod: common swivel axle through both 608ZZ |
 | M4 x 10 socket cap DIN 912 + washer (bottom: DIN 9021 12 mm, top: DIN 125) | 2 | - | pod: axle end screws (bottom pushes the bearing stack up to the cap; top locks the rod, flush in the top plate) |
 | M8 nyloc nut, DIN 985 | - | 1 | crossing preload (do not use a plain nut + spring washer) |
@@ -326,7 +331,7 @@ electronics / 3D-printer shops (e.g. tronic.lk). Take one part to the shop to ma
 | M3 x 12 socket cap, DIN 912 | 6 | - | 20T gear -> aluminium horn (4) + `623ZZ` pinion outboard bearing -> motor shaft (1) + `P08` corner pocket -> `MT0134` slot (1) |
 | M3 x 14 pan head thread-forming ("PT" / self-tapping for plastic) | 4 | - | servo ears -> printed body mount (or M3 machine screw + heat-set insert) |
 | M3 x 12 pan head thread-forming ("PT" / self-tapping for plastic) | 5 | - | motor cap -> carriage pod (4) + pinion cover -> arm post (1) |
-| M3 x 10 pan head thread-forming ("PT" / self-tapping for plastic) | 2 | - | pinion cover -> `+X` ear |
+| M3 x 10 pan head thread-forming ("PT" / self-tapping for plastic) | 6 | - | pinion cover -> `+X` ear (2) + P11 40T gear -> P01 posts (4) |
 | M3 x 10 socket cap, DIN 912 + M3 DIN 934 hex nut | 3 + 4 (nut) | - | motor-can clamp flanges (`P01` <-> `P02`, 3+3; use M3 x 12 if substituting 4 mm DIN 985 nyloc) + `P08` captive bottom nut pocket (1 nut) |
 | M3 x 8 spline screw | 1 (comes with the servo) | - | horn -> servo spline |
 
@@ -475,7 +480,7 @@ Source: `generator/params_v3.py`, `generator/assembly_v3.py`.
 ```
 python3 sim/view_t_slot_option1.py     # Option 1 Dual-608ZZ Swivel Studio (http://127.0.0.1:8840/, interactive 3D + exploded view)
 python3 sim/view_option1_dual_legs.py  # Dual-Leg Option 1 + Complete 2-Bay 2020 Railing Studio (http://127.0.0.1:8845/)
-pixi run -e sim sim          # v3 in the MuJoCo viewer + task buttons in the browser
+pixi run -e sim sim          # legacy v3 (not the current design) in the MuJoCo viewer + task buttons in the browser
 pixi run -e sim sim-headless --task 1,4,5   # run tasks without a window, snapshots -> sim/build/snaps_v3/
 pixi run export-v3           # v3 STEP/STL -> models/v3/ (new parts + poses pick, swivel, travel, transfer, dock)
 pixi run export-components   # every unique component as its own STEP + STL + BOM -> models/v3/components/

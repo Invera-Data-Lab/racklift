@@ -316,7 +316,7 @@ def _build_carriage_pod_full() -> bd.Part:
         with bd.Locations((0, 0, BEAM_DEEP_Z0 - 1.0)):
             bd.Cylinder(radius=AXLE_COL_R + 1.5, height=ARM_Z[0] - BEAM_DEEP_Z0 + 1.05, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
         with bd.Locations((0, 0, B_TOP_Z0 - 3.0)):
-            bd.Cylinder(radius=ARM_HUB_R, height=ARM_Z[1] - (B_TOP_Z0 - 3.0), align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+            bd.Cylinder(radius=ARM_HUB_R, height=ARM_Z[1] - (B_TOP_Z0 - 3.0), align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))   # stays round: a square hub's corners hit the body mount at 45 deg
         with bd.Locations((0, 0, B_TOP_Z0)):           # top 608ZZ seat (light press fit), open to the top: the bearing floats
             bd.Cylinder(radius=B608_OD / 2.0 + 0.05, height=ARM_Z[1] - B_TOP_Z0 + 1.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
         with bd.Locations((0, 0, B_TOP_Z0 - 4.0)):     # lip under the outer race; the bolt head + spacer pass inside it
@@ -354,7 +354,7 @@ BATCH = "B01"
 PART_IDS = {
     "carriage_pod": "P01", "motor_cap": "P02", "pinion_cover": "P03", "body_mount": "P04",
     "axle_rod": "P04-AX1", "axle_spacer_bot": "P04-SP1", "axle_spacer_mid": "P04-SP2", "axle_spacer_top": "P04-SP3",
-    "gear_20t": "P05", "pinion": "P06",
+    "gear_20t": "P05", "pinion": "P06", "gear_40t": "P11",
 }   # (can clamp front half = part of P01; the 10 x 10 x 2.5 retainer is too small to mark)
 ENGRAVE_DEPTH = 0.6
 
@@ -380,10 +380,46 @@ def _ycyl(r, y0, y1, x, z):
     return bd.Cylinder(r, y1 - y0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((x, y0, z), (-90, 0, 0)))
 
 
+# 40T swivel gear printed SEPARATELY (flat on the bed, with a brim): it slides over the tower (r 15) and sits on 4 posts
+# on the deck, held by 4 x M3 x 10 PT pan head screws (heads sunk in the gear) - the screws also carry the servo torque.
+G40_BORE_R = 15.0 + 0.15                       # slip fit on the tower
+G40_POST_R = 19.5                              # posts / screws on this radius (inside the 40T root circle r 23.4)
+G40_POSTS = [(G40_POST_R * math.cos(math.radians(a)), G40_POST_R * math.sin(math.radians(a))) for a in (0, 90, 180, 270)]
+G40_POST_D = 8.0
+G40_CB_DEPTH = 2.6                             # pan head (2.4 high) sunk below the gear's top face
+
+
+def _gear40_zone():
+    """everything of the 40T gear outside the tower: removed from P01"""
+    return bd.Cylinder(30.0, GEAR_W + 0.02, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((0, 0, GEAR_Z0 - 0.01))) \
+        - bd.Cylinder(15.0, GEAR_W + 2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((0, 0, GEAR_Z0 - 1)))
+
+
+def build_gear_40t_option1() -> bd.Part:
+    """P11: the 40T swivel gear as its own print (was part of P01)"""
+    with bd.BuildPart() as g:
+        with bd.Locations((0, 0, GEAR_Z0)):
+            with bd.BuildSketch():
+                bd.Polygon(*involute_gear_pts(GEAR_40T_Z), align=None)
+            bd.extrude(amount=GEAR_W)
+    gear = g.part - _cz(G40_BORE_R, GEAR_Z0 - 1, GEAR_Z0 + GEAR_W + 1, 0, 0)
+    for x, y in G40_POSTS:
+        gear = gear - _cz(1.7, GEAR_Z0 - 1, GEAR_Z0 + GEAR_W + 1, x, y) \
+            - _cz(3.0, GEAR_Z0 + GEAR_W - G40_CB_DEPTH, GEAR_Z0 + GEAR_W + 1, x, y)
+    a = math.radians(45)
+    gear = engrave(gear, mark("gear_40t"), (G40_POST_R * math.cos(a), G40_POST_R * math.sin(a), GEAR_Z0 + GEAR_W),
+                   (-math.sin(a), math.cos(a), 0), (0, 0, 1), 2.5)
+    gear.label = "P11_40T_Swivel_Gear"
+    gear.color = bd.Color(0.851, 0.467, 0.024)   # amber #D97706
+    return gear
+
+
 def build_carriage_pod_option1() -> bd.Part:
     """the printed carriage pod (base): everything except the motor cap, with pilot holes for the cap screws"""
     full = _build_carriage_pod_full()
-    part = full - _cap_region()
+    part = full - _cap_region() - _gear40_zone()
+    for x, y in G40_POSTS:                                               # 40T gear posts (deck -> gear) + M3 PT pilots
+        part = part + _cz(G40_POST_D / 2, DECK_TOP_Z - 0.5, GEAR_Z0, x, y) - _cz(1.3, GEAR_Z0 - 9.0, GEAR_Z0 + 0.5, x, y)
     for x, z, yj in CAP_SCREWS:                                          # M3 thread-forming pilots, 10 deep
         part = part - _ycyl(1.3, yj - 10.0, yj + 0.5, x, z)
     for x, z, yf in PC_SCREWS:                                           # pinion cover screws: pilots into the post / ear
@@ -569,7 +605,7 @@ def _clamp_front_half() -> bd.Part:
     tree supports under the shell's lower edge (it spans the open gearbox space)."""
     mc_x, mc_y, r_in, r_out = _clamp_geom()
     z0 = T.GB_Z_CENTER + M.GB_L / 2 + 0.8 + 0.2                    # 41.8: 1 mm above the gearbox top (its cavity ends 41.6)
-    ring = bd.Cylinder(r_out, CLAMP_TOP_Z - z0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((mc_x, mc_y, z0))) \
+    ring = bd.Box(2 * r_out, 2 * r_out, CLAMP_TOP_Z - z0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((mc_x, mc_y, z0))) \
         - bd.Cylinder(r_in, CLAMP_TOP_Z - z0 + 2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((mc_x, mc_y, z0 - 1)))
     half = bd.Box(2 * r_out + 2, r_out + 1, CLAMP_TOP_Z - z0 + 2, align=(bd.Align.CENTER, bd.Align.MAX, bd.Align.MIN)).moved(
         bd.Location((mc_x, mc_y - 0.1, z0 - 1)))
@@ -695,6 +731,11 @@ def build_motor_cap_option1() -> bd.Part:
     cap = cap + ext
     for f in _clamp_flanges(cmy, cmy + CLAMP_FL_T):
         cap = cap + f
+    # flat-sided can sleeve: the back half's OUTSIDE is a plain box (flat back face = print bed), the bore stays round
+    sq_z0 = T.GB_Z_CENTER + M.GB_L / 2 + 0.8 + 2.4 - 0.5                   # from the gearbox block's top up to the clamp top
+    cap = cap + bd.Box(2 * r_out, r_out, CLAMP_TOP_Z - sq_z0, align=(bd.Align.MIN,) * 3).moved(bd.Location((cmx - r_out, cmy, sq_z0)))
+    cap = cap - bd.Cylinder(r_in, CLAMP_TOP_Z - sq_z0 + 2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(
+        bd.Location((cmx, cmy, sq_z0 - 1)))
     for x, z in CLAMP_BOLTS:
         cap = cap - _ycyl(1.7, cmy - 1.0, cmy + CLAMP_FL_T + 1.0, x, z)
     # Upper +X compliant PETG outer squeeze-release snap-clip (Z = 55.5..63.3, clicks into P01's +X clamp flange!)
@@ -915,7 +956,7 @@ FASTENERS = [   # (part with SHOPPING_LIST ID, qty per pod, where, buy as)
     ("[H16] M3 x 6 button head (ISO 7380)", 4, "4632-370 gearbox -> pod wall (head 1.65 high: 1.25 mm clear of the pinion)", "into the gearbox's tapped bosses; the 0.8 mm wall skin is clamped onto the boss"),
     ("[H18] M3 x 14 pan head thread-forming (for plastics, 'PT' / self-tapping)", 4, "TD-8125MG ears -> body mount", "or M3 x 14 machine screw + M3 heat-set insert"),
     ("[H19] M3 x 12 pan head thread-forming (for plastics, 'PT' / self-tapping)", 5, "motor cap -> carriage pod (4) + pinion cover -> arm post (1)", "or M3 x 12 + M3 heat-set insert"),
-    ("[H20] M3 x 10 pan head thread-forming (for plastics, 'PT' / self-tapping)", 2, "pinion cover -> ear beside the front wall", ""),
+    ("[H20] M3 x 10 pan head thread-forming (for plastics, 'PT' / self-tapping)", 6, "pinion cover -> ear beside the front wall (2) + P11 40T gear -> deck posts (4)", ""),
     ("[H21] M3 x 10 socket cap (DIN 912) + [H22] M3 hex nut (DIN 934, 5.5 AF x 2.4)", 3, "motor can clamp: P01's front half-shell <-> the cap's half (flanges)", "use M3 x 12 if substituting 4 mm thick DIN 985 nyloc"),
     ("[H17] M3 x 12 socket cap (DIN 912)", 5, "20T gear -> 25T aluminium horn (4) + 623ZZ pinion outboard bearing -> motor shaft (1)", ""),
     ("M3 x 8 servo spline screw", 1, "horn -> servo spline", "supplied with the servo"),
@@ -972,6 +1013,9 @@ def build_fasteners():
                   _cz(3.5, z_tube_front + 2.0, z_tube_front + 6.0, x, y),
                   _cz(2.0, z_tube_front + 2.0 - 35.0, z_tube_front + 2.0, x, y),
                   _hexz(4.04, TOP_PLATE_Z0 - 3.2, TOP_PLATE_Z0, x, y, rot=30.0)]
+    for x, y in G40_POSTS:                       # 40T gear -> deck posts: pan head sunk in the gear
+        turn += [_cz(2.75, GEAR_Z0 + GEAR_W - G40_CB_DEPTH, GEAR_Z0 + GEAR_W - G40_CB_DEPTH + 2.4, x, y),
+                 _cz(1.5, GEAR_Z0 + GEAR_W - G40_CB_DEPTH - 10.0, GEAR_Z0 + GEAR_W - G40_CB_DEPTH, x, y)]
     for x, y in HORN_SCREWS:                     # socket cap under the 20T gear, up into the horn
         gear += [_cz(2.75, GEAR_Z0 - 3.0, GEAR_Z0, x, y), _cz(1.5, GEAR_Z0, GEAR_Z0 + 12.0, x, y)]
     gear += [_cz(2.75, GEAR_Z0 - 2.0, GEAR_Z0, SERVO_PIVOT_X, 0), _cz(1.5, GEAR_Z0, SPLINE_TIP_Z + 3.0, SERVO_PIVOT_X, 0)]
@@ -988,6 +1032,7 @@ def build_assembled_parts():
     base = T.build_assembled_parts()
     # Replace carriage_pod, alum_horn, body_mount, servo_body, servo_spline with Option 1 versions
     carriage_pod = build_carriage_pod_option1()
+    gear_40t = build_gear_40t_option1()
     motor_cap = build_motor_cap_option1()
     pinion_cover = build_pinion_cover_option1()
     bearing_bot = build_608zz_bearing(B_BOT_Z0)
@@ -1018,6 +1063,7 @@ def build_assembled_parts():
         "retainer": retainer,
         "bearing_pinion": bearing_pinion,
         "carriage_pod": carriage_pod,
+        "gear_40t": gear_40t,
         "motor_cap": motor_cap,
         "pinion_cover": pinion_cover,
         "bearing_bot": bearing_bot,
@@ -1055,6 +1101,7 @@ def main():
     bot_ret = build_bot_bearing_retainer_option1()
     printable = {
         "opt1_carriage_pod_40t": parts["carriage_pod"],
+        f"{PART_IDS['gear_40t']}_40t_swivel_gear": parts["gear_40t"],
         "opt1_bot_bearing_retainer": bot_ret,
         "opt1_motor_cap": parts["motor_cap"],
         "opt1_pinion_cover": parts["pinion_cover"],

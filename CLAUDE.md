@@ -1,5 +1,16 @@
 # RackLift5 - project rules
 
+## Official docs: the dashboard
+- The dashboard (`sim/view_dashboard.py`, `pixi run python sim/view_dashboard.py` -> http://127.0.0.1:8860/) is the
+  official documentation. Its newest stage (stage 15, full robot + embedded forklift) is the current design, and its
+  **Print & Build Parts** page (`PRINT_PARTS_CATALOG`) is the official parts list.
+- When the README, older generator code or another file disagrees with the dashboard, the dashboard is right; fix the
+  other file. Earlier stages are kept only as history.
+- The MuJoCo sims (`sim/run_v3.py` = compact Squid v3, `sim/run.py` = v2) are legacy designs. They do not show the current
+  robot: never use them as the reference.
+- A part is not documented until the dashboard shows it: its STL in the stage's `models/components/<group>/` folder and
+  its row in `PRINT_PARTS_CATALOG` (ID, mark, group, process, quantity, colour), matching the builder.
+
 ## Every 3D-printed part: ID + batch + colour
 
 These rules apply to every part that is 3D printed (anything named "printed ..." or exported for printing), in every
@@ -58,6 +69,7 @@ come apart from each other (base vs. removable cap or cover) must never share a 
 - The builder's `PART_IDS` and its printable export list.
 - The README "Printed part IDs" table: ID, part, where the mark is, colour hex, print notes (orientation, supports).
 - The viewer: a layer row whose label starts with the ID, plus its group, material and exploded-view offset.
+- The dashboard's `PRINT_PARTS_CATALOG` (`sim/view_dashboard.py`): same ID, mark, colour and quantity as the builder.
 - `generator/pod_v3.py` `PARTS` (pod parts) or the v3 assembly, and the BOM via `cad/export_v3_components.py`.
 
 ## Bought and workshop parts: `docs/SHOPPING_LIST.md`
@@ -83,3 +95,19 @@ come apart from each other (base vs. removable cap or cover) must never share a 
 4. `pixi run python cad/build_option1_crossing.py` -> 0 collisions, both stops blocked.
 5. `pixi run clearance-v3` -> 157/157 poses clean.
 6. Re-export meshes (`cad/build_t_slot_option1.py`) so the viewer shows the change.
+
+## Print settings (OrcaSlicer, PETG, Ender 6) - defaults for every printed part
+The user preset is `Ender6 PETG 0.2 - RackLift` (`~/Library/Application Support/OrcaSlicer/user/default/process/`). Every
+print note (dashboard `sim/view_dashboard.py`, README, exported `.3mf`) uses these unless a part says otherwise. Do not add
+per-object overrides to `.3mf` files that undo them.
+- Layers 0.2 mm (do not drop the layer height for quality: slow down instead). 4 walls, 5 top / 5 bottom layers, gyroid
+  infill (40-50 %).
+- Speeds (mm/s): outer wall 35, inner wall 55, infill 70, top surface 40, first layer 20, bridges / overhangs 25;
+  acceleration 1800 mm/s2. Filament: 240-245 C nozzle, 70-80 C bed, fan 30-50 % (100 % on support interfaces).
+- Brim 5 mm, outer only, on every part (gears especially).
+- Supports: tree (auto), organic style, build plate only, threshold 40 deg; top / bottom Z distance 0.25, XY distance
+  0.8; 2 top interface layers, rectilinear interlaced, spacing 0.25; branch diameter 2.5, tip 0.8, branch angle 45;
+  base pattern angle 0.
+- Fuzzy skin: off (Orca default). Never on gears, bearing seats, bores, clips or mating faces.
+- Design for printing: flat outer faces where a part has a print face (e.g. P02's back, P01's clamp half); a large gear
+  is printed as its own part (e.g. P11 40T) and fixed with screws, not merged into a body.

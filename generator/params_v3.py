@@ -50,19 +50,19 @@ RAIL_TOP_V3 = 1080.0           # vertical rails 80 mm above the rack (upper hub 
 #     when the parts settle; the collar under it touches the inner race only.
 # TT_STACK: axisymmetric parts on the pivot, d = depth behind the rail piece's back face (mm), r_out / r_in (mm), turning?
 TT_STACK = [
-    ("turntable M8 x 40 hex bolt (DIN 933, 8.8) - head in the rotor's hex pocket", [(0.2, 5.5, 7.5, 0.0), (5.5, 45.5, 4.0, 0.0)], True),
-    ("turntable front spacer (steel, 12 x 8.2 x 2.5)", [(6.0, 8.5, 6.0, 4.1)], True),
-    ("turntable 608ZZ bearing (front)", [(8.5, 15.5, 11.0, 4.0)], True),
-    ("turntable inner-race spacer (steel, 12 x 8.2 x 7.95: 0.05 short = preload)", [(15.5, 23.5, 6.0, 4.1)], True),
-    ("turntable 608ZZ bearing (rear)", [(23.5, 30.5, 11.0, 4.0)], True),
-    ("turntable preload collar (steel, 12 x 8.2 x 2)", [(30.5, 32.5, 6.0, 4.1)], True),
-    ("turntable M8 disc spring (DIN 6796)", [(32.5, 34.5, 9.0, 4.2)], True),
-    ("turntable M8 washer (DIN 125)", [(34.5, 36.1, 8.0, 4.2)], True),
-    ("turntable M8 nyloc nut (DIN 985)", [(36.1, 44.1, 7.5, 4.0)], True),
+    ("turntable M8 x 45 hex bolt (DIN 933, 8.8) - head in the rotor's hex pocket", [(0.2, 5.5, 7.5, 0.0), (5.5, 50.5, 4.0, 0.0)], True),
+    ("turntable front spacer (steel, 12 x 8.2 x 3.5)", [(6.0, 9.5, 6.0, 4.1)], True),
+    ("turntable 608ZZ bearing (front)", [(9.5, 16.5, 11.0, 4.0)], True),
+    ("turntable inner-race spacer (steel, 12 x 8.2 x 7.95: 0.05 short = preload)", [(16.5, 24.5, 6.0, 4.1)], True),
+    ("turntable 608ZZ bearing (rear)", [(24.5, 31.5, 11.0, 4.0)], True),
+    ("turntable preload collar (steel, 12 x 8.2 x 2)", [(31.5, 33.5, 6.0, 4.1)], True),
+    ("turntable M8 disc spring (DIN 6796)", [(33.5, 35.5, 9.0, 4.2)], True),
+    ("turntable M8 washer (DIN 125)", [(35.5, 37.1, 8.0, 4.2)], True),
+    ("turntable M8 nyloc nut (DIN 985)", [(37.1, 45.1, 7.5, 4.0)], True),
 ]
 TT_ROTOR = (0.0, 6.0, 21.0)    # rotor disc (6 mm aluminium, laser cut + hex pocket): d 0..6, r 21
 TT_HOUSING = dict(spigot=(8.5, 18.0, 13.5), flange=(18.0, 23.0, 22.5), body=(23.0, 33.0, 13.5),
-                  bore=[(8.5, 15.5, 11.0), (15.5, 23.5, 9.0), (23.5, 33.0, 11.0)])   # (d0, d1, r)
+                  bore=[(8.5, 16.5, 11.0), (16.5, 24.5, 9.0), (24.5, 33.0, 11.0)])   # bearing pair centred on the flange (20.5)   # (d0, d1, r)
 TT_SPIGOT_HOLE_R = 13.55       # bored hole in the bracket for the housing's spigot (27 H7 / g6)
 TT_M4_R = 18.0                 # 4 x M4 x 12 socket cap (DIN 912) on a 36 mm circle at 45 deg, into tapped bracket holes
 TT_SCREW_Z = 14.0              # 2 x M5 x 10 button head (ISO 7380) + V-slot T-nut: rotor disc -> the piece's back slot

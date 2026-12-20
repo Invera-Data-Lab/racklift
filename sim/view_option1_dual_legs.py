@@ -303,6 +303,24 @@ function applyPodToHub(grp) {
 // 4x Crossing turntables (at (0, JZ_LO), (0, JZ_UP), (BAY_P, JZ_LO), (BAY_P, JZ_UP))
 const crossTurnGroup = new THREE.Group();
 worldRoot.add(crossTurnGroup);
+// Center-Presence deadbolt (crossing lock, v7.1) - same colours as stage 10 (view_t_slot_option1.py)
+const cpMats = {
+  cp_bracket:  new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.35 }),
+  cp_tnuts:    new THREE.MeshStandardMaterial({ color: 0xf43f5e, metalness: 0.55, roughness: 0.3 }),
+  cp_m5_bolts: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 }),
+  cp_piv_pin:  new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.92, roughness: 0.16 }),
+  cp_pin:      new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.92, roughness: 0.16 }),
+  cp_spring:   new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.22 }),
+  cp_rocker:   new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.3 }),
+  cp_roller:   new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.94, roughness: 0.14 }),
+  cp_pod_cam:  new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3 }),
+};
+const crossLocks = {};   // key "b0_lo" ... -> { locked: [holders], unlocked: [holders] }
+function setCrossLock(key, locked) {
+  const L = crossLocks[key]; if (!L) return;
+  L.locked.forEach(h => { h.visible = locked; });
+  L.unlocked.forEach(h => { h.visible = !locked; });
+}
 const crossingTurns = {}; // key: "b0_lo", "b0_up", "b1_lo", "b1_up"
 for (const [bIdx, bx] of [[0, 0], [1, BAY_P]]) {
   for (const [tag, zc] of [['lo', JZ_LO], ['up', JZ_UP]]) {
@@ -317,6 +335,14 @@ for (const [bIdx, bx] of [[0, 0], [1, BAY_P]]) {
     for (const k of ['xp_rail', 'xp_rack', 'xp_rotor', 'xp_pivot_608zz', 'xp_pivot_m8_stack', 'xp_rotor_screws', 'xp_stop_pin', 'xp_tnuts']) {
       addMesh('/meshes_pod/' + k + '.stl', rot, mats[k]);
     }
+    // deadbolt on the turning piece: pin DOWN (locked) unless a pod is parked on this crossing (its cam lifts the pin)
+    for (const k of ['cp_bracket', 'cp_tnuts', 'cp_m5_bolts', 'cp_piv_pin', 'cp_spring']) addMesh('/meshes_pod/' + k + '.stl', rot, cpMats[k]);
+    const lk = { locked: [], unlocked: [] };
+    for (const k of ['cp_pin', 'cp_rocker', 'cp_roller']) {
+      lk.locked.push(addMesh('/meshes_pod/' + k + '_locked.stl', rot, cpMats[k]));
+      lk.unlocked.push(addMesh('/meshes_pod/' + k + '.stl', rot, cpMats[k]));
+    }
+    crossLocks[`b${bIdx}_${tag}`] = lk;
     crossingTurns[`b${bIdx}_${tag}`] = rot;
   }
 }
@@ -356,13 +382,17 @@ function createHubLeg(zc, mirror) {
   for (const k of ['gear_20t', 'alum_horn', 'servo_spline', 'fasteners_gear']) {
     addMesh('/meshes_pod/' + k + '.stl', servoPivot, mats[k]);
   }
-  for (const k of ['carriage_pod', 'motor_cap', 'pinion_cover', 'bearing_pinion', 'motor_housing', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'screws_pcover', 'screws_cap']) {
+  for (const k of ['carriage_pod', 'motor_cap', 'pinion_cover', 'bearing_pinion', 'motor_housing', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'screws_cap']) {
     addMesh('/meshes_pod/' + k + '.stl', carriagePivot, mats[k]);
   }
   for (const k of ['motor_shaft', 'pinion', 'retainer', 'screw_pinion']) {
     addMesh('/meshes_pod/' + k + '.stl', climbPivot, mats[k]);
   }
   sensorPodHolders.push(addMesh('/meshes_env/sensors_pod_fixed.stl', fixedG, mats.sensors_pod_fixed));
+  // deadbolt trigger cam, one per pod (turns with the carriage). H2 is mounted turned 180 deg about its swivel axis, so
+  // its cam sits on the other side of the pod to reach the (unturned) lower crossings' rocker roller.
+  const podCam = addMesh('/meshes_pod/cp_pod_cam.stl', carriagePivot, cpMats.cp_pod_cam);
+  if (mirror) podCam.rotation.z = Math.PI;
   sensorPodHolders.push(addMesh('/meshes_env/sensors_pod_turn.stl', carriagePivot, mats.sensors_pod_turn));
   sensorPodHolders.push(addMesh('/meshes_env/sensors_hardware.stl', carriagePivot, mats.sensors_hardware));
   legMeshes.push(hubPos);
@@ -512,6 +542,10 @@ function animate() {
     if (Math.abs(poseX - bx) < 0.5 && poseZ < 0.05) { crossAng[`b${i}_lo`] = swL; crossAng[`b${i}_up`] = swU; }
   });
   for (const [k, g] of Object.entries(crossingTurns)) g.rotation.z = crossAng[k] * Math.PI / 180;
+  BAYS.forEach((bx, i) => {             // deadbolt: unlocked only where the robot is parked on the crossings
+    const parked = Math.abs(poseX - bx) < 0.5 && poseZ < 0.05;
+    setCrossLock(`b${i}_lo`, !parked); setCrossLock(`b${i}_up`, !parked);
+  });
 
   // pinions roll with the distance travelled (pitch radius 10.5 mm); the mirrored lower pinion turns the other way
   const climbAng = (poseZ + poseX) / 10.5;
