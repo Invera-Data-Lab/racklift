@@ -15,7 +15,8 @@ namespace rl::sim {
 
 struct Part {
     std::string key, group, mesh, mesh_light;   // full-detail GLB (default) / light GLB (--light)
-    std::string material;                       // petg / steel / aluminium / delrin / bought (sets the surface texture)
+    std::string material;                       // petg / steel / aluminium / delrin / bought (mass estimate)
+    std::string label;                          // parts-tree row in the robot view (hover name), e.g. "P02 motor cap"
     float metalness = 0.0f, roughness = 0.42f;  // from the web robot view's material (same look)
     unsigned char rgba[4]{154, 165, 180, 255};
     double mass_kg = 0;
@@ -51,7 +52,15 @@ struct RobotParams {
     // devices (REALISTIC model)
     double worm_eff = 0.5, motor_ratio = 90, encoder_ppr = 11, rotor_j = 6e-8, servo_deadband = 0.2, stepper_half_rps = 8;
     double h2_k = 1.04, h2_r = 0.97, h2_pitch = 1.0008, h2_servo = 0.96, h1_hall_off = 0.2, h2_hall_off = -0.25;
-    double lc_rate = 10, lc_noise = 0.6, lc_counts_per_g = 105, hall_on = 1.5, hall_off = 1.9;
+    double lc_rate = 10, lc_noise = 0.6, lc_counts_per_g = 105;
+    double hall_peak_v = 1.5, hall_sigma_mm = 6.0, hall_spacing_mm = 8.0, hall_noise_v = 0.005;   // P08 49E pair
+    double switch_window_deg = 3.0, switch_hyst_deg = 0.5;                                       // P09 A3144
+    double motor_rth = 20.0, motor_cth = 15.0, ambient_c = 25.0;                                  // motor can thermal
+    double supply_v = 12.2, supply_sag_v_a = 0.15;
+    double servo_us0 = 600.0, servo_us_per_deg = 20.0;          // pulse width for pod 0 deg, us per pod deg (horn fitted true)
+    // assembly spread (--assembly-seed): the largest random error of each kind, see sim/sim_hal.hpp Assembly
+    double spread_horn_deg = 4.0, spread_hall_mm = 1.5, spread_magnet_mm = 0.2, spread_hall_zero_v = 0.08;
+    double spread_pinion = 0.004, spread_fork = 0.01, spread_lc_offset_g = 300.0, spread_lc_gain = 0.1, spread_reversed = 0.5;
     double sw_trip = 0.5, sw_hyst = 0.15, sw_bounce_s = 0.003;
     // misc
     double payload_kg = 0.5, deadbolt_tol_mm = 1.0, hall_window_mm = 1.5, wheel_span_mm = 240.33;

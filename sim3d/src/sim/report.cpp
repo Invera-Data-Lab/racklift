@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 
 namespace rl::sim {
 
@@ -92,6 +94,104 @@ std::string Report::text() const {
                                               : level == 1 ? ": works, but outside a rating - see WARN lines\n"
                                                            : ": cannot do this cycle - see FAIL lines\n");
     return s;
+}
+
+// ------------------------------------------------------------------ diagnostics
+bool CalTruth::ok() const {
+    for (int i = 0; i < n; ++i)
+        if (std::abs(found[i] - truth[i]) > tol) return false;
+    return true;
+}
+
+std::vector<CalTruth> calibration_truth(const RobotParams& p, const control::Config& cfg, const SimHal& hal, const control::Calibration& cal) {
+    const Assembly& a = hal.assembly();
+    std::vector<CalTruth> v;
+    auto two = [&](const char* name, double t0, double t1, double f0, double f1, double tol) {
+        CalTruth c; c.name = name; c.truth[0] = t0; c.truth[1] = t1; c.found[0] = f0; c.found[1] = f1; c.tol = tol; v.push_back(c);
+    };
+    auto one = [&](const char* name, double t, double f, double tol) {
+        CalTruth c; c.name = name; c.truth[0] = t; c.found[0] = f; c.n = 1; c.tol = tol; v.push_back(c);
+    };
+    two("motor direction", a.motor_pol[0], a.motor_pol[1], cal.motor_pol[0], cal.motor_pol[1], 0.0);
+    two("encoder direction", a.enc_pol[0], a.enc_pol[1], cal.enc_pol[0], cal.enc_pol[1], 0.0);
+    const double us0[2] = {p.servo_us0 - a.horn_deg[0] * p.servo_us_per_deg, p.servo_us0 - a.horn_deg[1] * p.servo_us_per_deg};
+    two("servo us at 0 deg", us0[0], us0[1], cal.servo_us0[0], cal.servo_us0[1], 1.0 * p.servo_us_per_deg);        // 1 deg
+    two("servo us at 90 deg", us0[0] + 90 * p.servo_us_per_deg, us0[1] + 90 * p.servo_us_per_deg, cal.servo_us90[0], cal.servo_us90[1],
+        1.0 * p.servo_us_per_deg);
+    const bool real = hal.fidelity() == Fidelity::Realistic;
+    const double cpm = cfg.drive.counts_per_mm();
+    two("encoder counts / mm", cpm * (real ? hal.motor(control::H1).pitch_tol : a.pinion_scale[0]),
+        cpm * (real ? hal.motor(control::H2).pitch_tol : a.pinion_scale[1]), cal.counts_per_mm[0], cal.counts_per_mm[1], 0.002 * cpm);
+    one("fork steps / mm", cfg.fork.steps_per_mm() * a.fork_scale, cal.fork_steps_per_mm, 0.003 * cfg.fork.steps_per_mm());
+    one("load cell tare (g)", a.lc_offset_g, cal.lc_tare_g, 3.0);
+    one("load cell gain", 1.0 / a.lc_gain, cal.lc_gain, 0.01);
+    return v;
+}
+
+namespace {
+std::string jnum(double v) { char b[32]; std::snprintf(b, sizeof b, "%.5g", v); return b; }
+std::string jesc(const std::string& s) {
+    std::string o;
+    for (char c : s) { if (c == '"' || c == '\\') o += '\\'; if (c == '\n') { o += "\\n"; continue; } o += c; }
+    return o;
+}
+}  // namespace
+
+std::string diag_json(const control::Controller& ctl, const RobotParams& p, const SimHal& hal, const std::string& source) {
+    std::string o = ctl.report_json(source);
+    const size_t end = o.rfind('}');
+    if (end == std::string::npos) return o;
+    std::string sim = ",\n  \"sim\": {\"fidelity\": \"" + std::string(hal.fidelity() == Fidelity::Realistic ? "realistic" : "ideal") +
+                      "\", \"t\": " + jnum(hal.now_s()) + ", \"assembly\": \"" + jesc(hal.assembly().describe()) + "\", \"truth\": [";
+    const auto truth = calibration_truth(p, ctl.config(), hal, ctl.calibration());
+    for (size_t i = 0; i < truth.size(); ++i) {
+        const auto& c = truth[i];
+        sim += std::string(i ? ", " : "") + "{\"name\": \"" + c.name + "\", \"truth\": [" + jnum(c.truth[0]) + (c.n > 1 ? ", " + jnum(c.truth[1]) : "") +
+               "], \"found\": [" + jnum(c.found[0]) + (c.n > 1 ? ", " + jnum(c.found[1]) : "") + "], \"ok\": " + (c.ok() ? "true" : "false") + "}";
+    }
+    sim += "]}\n";
+    size_t cut = end;
+    while (cut > 0 && (o[cut - 1] == '\n' || o[cut - 1] == ' ')) --cut;
+    return o.substr(0, cut) + sim + "}\n";
+}
+
+std::string diag_text(const control::Controller& ctl, const RobotParams& p, const SimHal& hal) {
+    std::string o;
+    const auto& st = ctl.self_test_result();
+    o += std::string("SELF-TEST  ") + (st.ran ? (st.pass() ? "PASS" : "FAIL") : "not run") + "\n";
+    for (const auto& it : st.items) o += std::string("  ") + (it.pass ? "PASS  " : "FAIL  ") + it.name + ": " + it.detail + "\n";
+    const auto& cal = ctl.calibration();
+    o += std::string("\nCALIBRATION CERTIFICATE  ") + (cal.valid ? "VALID" : "NOT VALID") + "\n";
+    for (const auto& it : cal.items) o += std::string("  ") + (it.pass ? "PASS  " : "FAIL  ") + it.name + ": " + it.detail + "\n";
+    o += "\nSIM CHECK: calibration vs how this robot was assembled\n";
+    std::string as = hal.assembly().describe();
+    for (size_t b = 0, e; b < as.size(); b = e + 1) { e = as.find('\n', b); if (e == std::string::npos) e = as.size(); o += "  assembled  " + as.substr(b, e - b) + "\n"; }
+    for (const auto& c : calibration_truth(p, ctl.config(), hal, cal)) {
+        o += std::string("  ") + (c.ok() ? "OK    " : "OFF   ") + c.name + ": found " + jnum(c.found[0]) + (c.n > 1 ? " / " + jnum(c.found[1]) : "") +
+             ", true " + jnum(c.truth[0]) + (c.n > 1 ? " / " + jnum(c.truth[1]) : "") + "\n";
+    }
+    o += "\nTROUBLE CODES\n";
+    if (ctl.dtcs().empty()) o += "  none\n";
+    for (const auto& d : ctl.dtcs()) {
+        const auto* info = control::dtc_info(d.code);
+        o += "  " + d.code + (d.active ? "  ACTIVE  " : "  stored  ") + (info ? info->text : "") + " - " + d.detail + fmt("  (x%.0f, t = %.1f s)\n", d.count, d.first_t);
+    }
+    return o;
+}
+
+bool write_file(const std::string& path, const std::string& text) {
+    std::error_code ec;
+    const auto dir = std::filesystem::path(path).parent_path();
+    if (!dir.empty()) std::filesystem::create_directories(dir, ec);
+    const std::string tmp = path + ".tmp";
+    {
+        std::ofstream f(tmp, std::ios::binary);
+        if (!f) return false;
+        f << text;
+        if (!f) return false;
+    }
+    std::filesystem::rename(tmp, path, ec);                      // atomic swap: a reader never sees half a file
+    return !ec;
 }
 
 }  // namespace rl::sim

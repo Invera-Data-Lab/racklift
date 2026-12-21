@@ -5,10 +5,18 @@
 //   options: --payload KG   --cycles N   --no-self-lock   --mirror-mouse   --light (light models)   --rig PATH   --config PATH
 //            --screenshot FILE.png --at SECONDS   (window: run to that sim time, save the frame, exit)
 //            --cam YAW,PITCH,DIST,TX,TY,TZ        (start camera: radians, metres; e.g. for documentation shots)
+//            --hover X,Y          (pretend the mouse is at this window point: screenshots of the hover label)
+//   diagnostics (docs/plans/calibration-diagnostics.md):
+//            --assembly-seed N   build the robot as if freshly assembled: random wiring, servo horns, sensor offsets
+//                                (config/robot.json "assembly_spread"); without it the robot is exactly as designed
+//            --self-test         power-on self-test first      --calibrate   CALIBRATE first (then the demo)
+//            --diag              headless: self-test -> CALIBRATE -> self-test, print the report, no demo (exit 1 = fault)
+//            the report (schema racklift5.diag/1) is written to sim/build/diag/report.json: the dashboard's DIAGNOSTICS
+//            page reads it. In the window the robot runs self-test + CALIBRATE by itself when --assembly-seed is given.
 //
 // Window controls (like the dashboard): left-drag orbit, right-drag or Shift+left-drag pan, wheel zoom, M mirror orbit.  A auto cycle (loop) · 1-4 go to shelf on this bay ·
 // B other bay · P pick here · L place here · H home · S stop · C clear fault · G ghost racks · +/- sim speed · Space pause
-// U mm / cm · R rulers on / off · F floor grid on / off · E edge outlines on / off · T material textures on / off
+// U mm / cm · R rulers on / off · F floor grid on / off
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -30,8 +38,10 @@ using namespace rl;
 
 namespace {
 
+Vector2 g_hover_override{-1, -1};      // --hover X,Y: pretend the mouse is there (screenshots of the hover label)
+
 struct Args {
-    bool headless = false, no_self_lock = false, mirror_mouse = false, light = false, outlines = false, rulers = true, grid = true, realistic = true;
+    bool headless = false, no_self_lock = false, mirror_mouse = false, light = false, rulers = true, grid = true, realistic = true;
     double payload = -1, shot_at = 8.0;
     float cam[6] = {0, 0, 0, 0, 0, 0};
     std::string hide;
@@ -41,6 +51,8 @@ struct Args {
     bool has_cam = false;
     std::string shot;
     int cycles = 1;
+    long seed = -1;                                 // --assembly-seed
+    bool self_test = false, calibrate = false, diag = false;
     std::string rig = "sim/build/rig/robot_rig.json", config = "sim3d/config/robot.json", build = "sim/build";
 };
 
@@ -54,16 +66,19 @@ Args parse(int argc, char** argv) {
         else if (is("--light")) a.light = true;
         else if (is("--ideal")) a.realistic = false;              // device model (default REALISTIC)
         else if (is("--realistic")) a.realistic = true;
-        else if (is("--tab") && i + 1 < argc) a.tab = std::atoi(argv[++i]);      // start tab: 0 OPERATE, 1 DEVICES, 2 SETTINGS
+        else if (is("--tab") && i + 1 < argc) a.tab = std::atoi(argv[++i]);      // start tab: 0 OPERATE, 1 DEVICES, 2 DIAG, 3 SETTINGS
         else if (is("--scale") && i + 1 < argc) a.scale = float(std::atof(argv[++i]));   // 3D render scale (0.25 .. 1)
-        else if (is("--no-outlines")) a.outlines = false;
-        else if (is("--outlines")) a.outlines = true;
         else if (is("--no-rulers")) a.rulers = false;
         else if (is("--no-grid")) a.grid = false;
         else if (is("--bench") && i + 1 < argc) a.bench = std::atoi(argv[++i]);   // time N frames: simulation vs drawing
         else if (is("--hide") && i + 1 < argc) a.hide = argv[++i];      // comma-separated part keys
         else if (is("--payload") && i + 1 < argc) a.payload = std::atof(argv[++i]);
         else if (is("--cycles") && i + 1 < argc) a.cycles = std::atoi(argv[++i]);
+        else if (is("--assembly-seed") && i + 1 < argc) a.seed = std::atol(argv[++i]);
+        else if (is("--hover") && i + 1 < argc) std::sscanf(argv[++i], "%f,%f", &g_hover_override.x, &g_hover_override.y);
+        else if (is("--self-test")) a.self_test = true;
+        else if (is("--calibrate")) a.calibrate = true;
+        else if (is("--diag")) a.diag = true;
         else if (is("--rig") && i + 1 < argc) a.rig = argv[++i];
         else if (is("--config") && i + 1 < argc) a.config = argv[++i];
         else if (is("--screenshot") && i + 1 < argc) a.shot = argv[++i];
@@ -77,20 +92,37 @@ Args parse(int argc, char** argv) {
 }
 
 // ------------------------------------------------------------------ headless feasibility run
-int run_headless(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, int cycles, sim::Fidelity fid) {
-    sim::SimHal hal(rig, p, cfg, fid);
-    control::Controller ctl(hal, cfg);
-    ctl.home();
-    for (int i = 0; i < cycles; ++i) ctl.run_demo_cycle(false);
-    const int expected = 1 + 4 * cycles;
-    const double dt = 1.0 / p.physics_hz;
+struct Session { bool self_test = false, calibrate = false; std::string report; };   // what runs before the demo
+
+// run the controller until it is idle, faulted or out of time; returns the sim time used
+double run_until_idle(sim::SimHal& hal, control::Controller& ctl, double dt, double limit) {
     double t = 0;
-    while (t < 120.0 * cycles + 30.0) {
+    while (t < limit) {
         hal.tick(dt);
         ctl.step();
         t += dt;
         if (ctl.idle() || ctl.status().mode == "fault") break;
     }
+    return t;
+}
+
+int run_headless(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, int cycles, sim::Fidelity fid,
+                 const sim::Assembly& as, const Session& ses) {
+    sim::SimHal hal(rig, p, cfg, fid, as);
+    control::Controller ctl(hal, cfg);
+    const double dt = 1.0 / p.physics_hz;
+    if (ses.self_test) ctl.self_test();
+    if (ses.calibrate) ctl.calibrate();
+    if (ses.self_test || ses.calibrate) {
+        run_until_idle(hal, ctl, dt, 300.0);
+        std::printf("%s\n", sim::diag_text(ctl, p, hal).c_str());
+        if (ctl.status().mode == "fault") std::printf("controller fault before the demo: %s\n\n", ctl.status().fault.c_str());
+    }
+    ctl.home();
+    for (int i = 0; i < cycles; ++i) ctl.run_demo_cycle(false);
+    const int expected = 1 + 4 * cycles + int(ses.self_test) + int(ses.calibrate);
+    const double t = run_until_idle(hal, ctl, dt, 120.0 * cycles + 30.0);
+    if (!ses.report.empty()) sim::write_file(ses.report, sim::diag_json(ctl, p, hal, "racklift_sim --headless"));
     const auto st = ctl.status();
     std::printf("RackLift5 feasibility run: demo cycle x%d (pick bay 0 shelf 1 -> place bay 1 shelf 2 -> back)\n", cycles);
     std::printf("  robot %.2f kg (CAD estimate) + payload %.2f kg; drives: 2x %.2f N.m stall, %.0f rpm; self-locking: %s; devices: %s\n\n",
@@ -99,6 +131,31 @@ int run_headless(const sim::Rig& rig, const sim::RobotParams& p, const control::
     const sim::Report r = sim::make_report(rig, p, hal, st, t, expected);
     std::printf("%s", r.text().c_str());
     return r.level >= 2 ? 1 : 0;
+}
+
+// headless diagnostic session, like plugging the laptop into a freshly built robot: self-test, CALIBRATE, self-test
+int run_diag(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, sim::Fidelity fid, const sim::Assembly& as,
+             const std::string& report) {
+    sim::SimHal hal(rig, p, cfg, fid, as);
+    control::Controller ctl(hal, cfg);
+    const double dt = 1.0 / p.physics_hz;
+    ctl.self_test();
+    ctl.calibrate();
+    run_until_idle(hal, ctl, dt, 300.0);
+    if (ctl.status().mode != "fault") {                  // power-on self-test again, now on the calibrated values
+        ctl.clear_fault();
+        ctl.self_test();
+        run_until_idle(hal, ctl, dt, 30.0);
+    }
+    std::printf("RackLift5 diagnostic session (%s devices, %.1f s robot time)\n\n%s", fid == sim::Fidelity::Realistic ? "REALISTIC" : "IDEAL",
+                hal.now_s(), sim::diag_text(ctl, p, hal).c_str());
+    const bool wrote = sim::write_file(report, sim::diag_json(ctl, p, hal, "racklift_sim --diag"));
+    std::printf("\nreport: %s%s\n", report.c_str(), wrote ? "" : " (could not write)");
+    bool all_ok = ctl.status().mode != "fault" && ctl.calibration().valid;
+    for (const auto& c : sim::calibration_truth(p, cfg, hal, ctl.calibration())) all_ok = all_ok && c.ok();
+    std::printf("=> %s\n", all_ok ? "PASS: calibrated, no active fault, every value within tolerance of the true assembly"
+                                   : ctl.status().mode == "fault" ? ("FAIL: " + ctl.status().fault).c_str() : "FAIL: see OFF / FAIL lines");
+    return all_ok ? 0 : 1;
 }
 
 // ------------------------------------------------------------------ window
@@ -265,8 +322,9 @@ void draw_rack_map(Rectangle area, const sim::Rig& rig, const sim::SimHal& hal, 
 }
 
 int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Config& cfg, const std::string& build,
-               const std::string& shot, double shot_at, bool mirror_mouse, bool light, const float* cam0, bool outlines,
-               const std::string& hide, bool rulers, bool grid, int bench, float scale, int tab0, sim::Fidelity fid) {
+               const std::string& shot, double shot_at, bool mirror_mouse, bool light, const float* cam0,
+               const std::string& hide, bool rulers, bool grid, int bench, float scale, int tab0, sim::Fidelity fid,
+               const sim::Assembly& as, const Session& ses) {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
     InitWindow(1440, 900, "RackLift5 sim - controller + Jolt physics");
     g_font = {load_font("IBMPlexSans-Medium.ttf"), load_font("IBMPlexSans-SemiBold.ttf"), load_font("IBMPlexMono-Medium.ttf")};
@@ -275,23 +333,30 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
     double t_sim = 0, t_draw = 0;
     int frames = 0;
     sim::Renderer renderer(rig, build, light);
-    renderer.outlines = outlines;
     renderer.render_scale = scale;
     for (size_t b = 0; b < hide.size();) {
         size_t e = hide.find(',', b);
         renderer.hidden.insert(hide.substr(b, e == std::string::npos ? std::string::npos : e - b));
         b = e == std::string::npos ? hide.size() : e + 1;
     }
-    sim::SimHal hal(rig, p, cfg, fid);
+    sim::SimHal hal(rig, p, cfg, fid, as);
     control::Controller ctl(hal, cfg);
+    if (ses.self_test) ctl.self_test();                 // a freshly assembled robot checks and calibrates itself first
+    if (ses.calibrate) ctl.calibrate();
     ctl.home();
     ctl.run_demo_cycle(true);
+    int report_ver = -1;
+    sim::PickHit hover;                                        // part under the mouse (hover label)
+    bool hovering = false;
+    Vector2 hover_at{-1, -1};
+    double hover_t = 0;
+    double report_t = -1;
     Orbit orbit;
     orbit.mirror = mirror_mouse;
     if (cam0) { orbit.yaw = cam0[0]; orbit.pitch = cam0[1]; orbit.dist = cam0[2]; orbit.target = {cam0[3], cam0[4], cam0[5]}; }
     double speed = 1.0, acc = 0;
     bool paused = false, ghost = true, units_cm = false, show_rulers = rulers, show_grid = grid;
-    int sel_bay = 0, sel_shelf = 0, fps_cap = 60, tab = std::clamp(tab0, 0, 2);     // tab: 0 OPERATE, 1 DEVICES, 2 SETTINGS
+    int sel_bay = 0, sel_shelf = 0, fps_cap = 60, tab = std::clamp(tab0, 0, 3);     // tab: 0 OPERATE, 1 DEVICES, 2 DIAG, 3 SETTINGS
     double sim_ms = 0;                                         // physics + controller time of the last frame              // operator panel: command target, frame-rate cap
     const sim::Ruler ruler = sim::Ruler::for_rack(rig);
     int physics_hz = p.physics_hz;                             // SETTINGS: 250 / 500 / 1000 Hz
@@ -313,8 +378,6 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         if (IsKeyPressed(KEY_G)) ghost = !ghost;
         if (IsKeyPressed(KEY_M)) orbit.mirror = !orbit.mirror;
         if (IsKeyPressed(KEY_U)) units_cm = !units_cm;
-        if (IsKeyPressed(KEY_E)) renderer.outlines = !renderer.outlines;
-        if (IsKeyPressed(KEY_T)) renderer.textures = !renderer.textures;
         if (IsKeyPressed(KEY_R)) show_rulers = !show_rulers;
         if (IsKeyPressed(KEY_F)) show_grid = !show_grid;
         if (IsKeyPressed(KEY_SPACE)) paused = !paused;
@@ -331,6 +394,12 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
             t_sim += GetTime() - t0;
             sim_ms = 1000.0 * (GetTime() - t0);
         }
+        // diagnostics report for the dashboard: rewritten when its content changes (at most once a second)
+        if (!ses.report.empty() && ctl.report_version() != report_ver && hal.now_s() - report_t >= 1.0) {
+            sim::write_file(ses.report, sim::diag_json(ctl, p, hal, "racklift_sim"));
+            report_ver = ctl.report_version();
+            report_t = hal.now_s();
+        }
         panel.height = float(GetScreenHeight() - 24);
         orbit.update(!CheckCollisionPointRec(GetMousePosition(), panel));
         const auto now = ctl.status();                  // after this frame's simulation (the HUD shows the present)
@@ -345,12 +414,40 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
         ClearBackground(Color{16, 21, 31, 255});
         const Camera3D cam = orbit.cam();
         renderer.prepare(sc);
+        // hover label: which part is under the mouse (not over the panel, no button held, at most every 60 ms)
+        {
+            const bool forced = g_hover_override.x >= 0;
+            const Vector2 mp = forced ? g_hover_override : GetMousePosition();
+            const bool free = forced || !CheckCollisionPointRec(mp, panel) && !IsMouseButtonDown(MOUSE_BUTTON_LEFT) &&
+                              !IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && !IsMouseButtonDown(MOUSE_BUTTON_MIDDLE) && IsCursorOnScreen();
+            if (!free) { hovering = false; renderer.highlight_key.clear(); }
+            else if ((mp.x != hover_at.x || mp.y != hover_at.y) && GetTime() - hover_t > 0.06) {
+                hovering = renderer.pick(cam, mp, hover, ghost);
+                renderer.highlight_key = hovering ? hover.key : "";
+                renderer.highlight_where = hovering ? hover.where : "";
+                hover_at = mp;
+                hover_t = GetTime();
+            }
+        }
         renderer.begin(cam, Color{16, 21, 31, 255});
         renderer.draw(sc, cam);
         if (show_grid) ruler.draw_grid();
         if (show_rulers) ruler.draw_3d();
         renderer.end();
         if (show_rulers) ruler.draw_labels(cam, g_font.mono, units_cm);
+        if (hovering) {                                        // part name next to the cursor (same names as the web view)
+            const Vector2 mp = g_hover_override.x >= 0 ? g_hover_override : GetMousePosition();
+            const float fs = 13, fs2 = 11;
+            const Vector2 a = MeasureTextEx(g_font.bold, hover.label.c_str(), fs, 0.5f);
+            const std::string sub = hover.where.empty() ? hover.key : hover.where + "  ·  " + hover.key;
+            const Vector2 b = MeasureTextEx(g_font.mono, sub.c_str(), fs2, 0);
+            const float w = std::max(a.x, b.x) + 16, h = 40;
+            const float x = std::min(mp.x + 16, float(GetScreenWidth()) - w - 6), yy = std::min(mp.y + 18, float(GetScreenHeight()) - h - 6);
+            DrawRectangleRounded({x, yy, w, h}, 0.18f, 6, Color{15, 20, 27, 235});
+            DrawRectangleRoundedLinesEx({x, yy, w, h}, 0.18f, 6, 1.0f, Color{255, 255, 255, 40});
+            DrawTextEx(g_font.bold, hover.label.c_str(), {x + 8, yy + 5}, fs, 0.5f, Color{226, 232, 240, 255});
+            DrawTextEx(g_font.mono, sub.c_str(), {x + 8, yy + 22}, fs2, 0, Color{148, 163, 184, 255});
+        }
 
         // ---- operator panel (ISA-101 style: grey, colour = state): header, tabs, 2D rack view at the bottom
         namespace HM = sim::hmi;
@@ -375,7 +472,7 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
             if (ui.alarm({IX, y, IW, 56}, now.fault)) ctl.clear_fault();
             y += 62;
         }
-        if (int t = ui.tabs({IX, y, IW, 30}, {"OPERATE", "DEVICES", "SETTINGS"}, tab); t >= 0) tab = t;
+        if (int t = ui.tabs({IX, y, IW, 30}, {"OPERATE", "DEVICES", "DIAG", "SETTINGS"}, tab); t >= 0) tab = t;
         y += 38;
         const float map_h = 330, map_y = panel.y + panel.height - map_h - 10;      // 2D rack view, always visible
         const float tw = (IW - 28) / 3, th = 44;
@@ -462,12 +559,21 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
             ui.label("REACH SWITCH", IX + IW / 2 + 20, by + 43, 11, reach ? HM::TEXT : HM::MUTED);
             y += 94;
             // sensors
-            by = ui.section({IX, y, IW, 92}, "SENSORS");
-            for (int i = 0; i < 2; ++i) {
-                const bool on = hal.crossing_hall(i == 0 ? H1 : H2);
-                ui.lamp({IX + 18 + i * 120.f, by + 7}, 4.5f, HM::RUN_C, on);
-                ui.label(TextFormat("HALL %s %s", i == 0 ? "H1" : "H2", on ? "ON" : "off"), IX + 28 + i * 120.f, by, 11, on ? HM::TEXT : HM::MUTED);
+            by = ui.section({IX, y, IW, 110}, "SENSORS");
+            for (int i = 0; i < 2; ++i) {                                     // P08 49E pair + P09 A3144 switches per leg
+                const auto leg = i == 0 ? H1 : H2;
+                const double va = hal.hall_v(leg, 0), vb = hal.hall_v(leg, 1);
+                const bool near = 0.5 * (va + vb) > 2.5 + cfg.hall_present_v;
+                const bool s0 = hal.swivel_switch(leg, 0), s90 = hal.swivel_switch(leg, 1);
+                const float cx = IX + 10 + i * (IW / 2);
+                ui.lamp({cx + 8, by + 7}, 4.5f, HM::RUN_C, near);
+                ui.label(TextFormat("%s 49E %.2f / %.2f V", i == 0 ? "H1" : "H2", va, vb), cx + 18, by, 11, near ? HM::TEXT : HM::MUTED);
+                ui.lamp({cx + 8, by + 25}, 4.5f, HM::RUN_C, s0);
+                ui.label("0 DEG", cx + 18, by + 18, 10, s0 ? HM::TEXT : HM::MUTED);
+                ui.lamp({cx + 68, by + 25}, 4.5f, HM::RUN_C, s90);
+                ui.label("90 DEG", cx + 78, by + 18, 10, s90 ? HM::TEXT : HM::MUTED);
             }
+            by += 18;
             const auto& lc = hal.load_cell();
             ui.label("LOAD CELL", IX + 10, by + 22, 11);
             ui.value(TextFormat("%.1f g", lc.value_g), IX + 90, by + 20, 13, hal.carrying() ? HM::WARN_C : HM::TEXT);
@@ -478,18 +584,55 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
                 ui.label(TextFormat("BAY %d %s", b, lk ? "LOCKED" : "OPEN"), IX + 28 + b * 120.f, by + 44, 11, HM::TEXT);
             }
             if (!hal.faults().empty()) { ui.lamp({IX + 258, by + 51}, 4.5f, HM::WARN_C, true); ui.label("RACK WARN", IX + 268, by + 44, 11, HM::WARN_C); }
+        } else if (tab == 2) {                                            // ---------------- DIAG
+            const bool busy = now.mode == "running";
+            float by = ui.section({IX, y, IW, 64}, "DIAGNOSTIC SESSION");
+            const float bw3 = (IW - 28) / 3;
+            if (ui.button({IX + 10, by, bw3, 30}, "SELF-TEST", HM::Kind::Select, !busy)) ctl.self_test();
+            if (ui.button({IX + 14 + bw3, by, bw3, 30}, "CALIBRATE", HM::Kind::Select, !busy)) { ctl.stop(); ctl.calibrate(); }
+            if (ui.button({IX + 18 + 2 * bw3, by, bw3, 30}, "CLEAR CODES")) ctl.clear_fault();
+            y += 72;
+            const auto& stt = ctl.self_test_result();
+            int npass = 0;
+            for (const auto& it : stt.items) npass += it.pass;
+            by = ui.section({IX, y, IW, 44}, "SELF-TEST");
+            ui.lamp({IX + IW - 18, by + 6}, 4.5f, stt.pass() ? HM::RUN_C : HM::ALARM_C, stt.ran);
+            ui.label(stt.ran ? TextFormat("%d / %d checks pass  ·  t = %.0f s", npass, int(stt.items.size()), stt.time_s) : "not run yet", IX + 10, by, 11,
+                     stt.ran && !stt.pass() ? HM::ALARM_C : HM::TEXT);
+            y += 52;
+            const auto& cal = ctl.calibration();
+            const int ncal = int(cal.items.size());
+            by = ui.section({IX, y, IW, 24.f + 15.f * std::max(1, ncal)}, cal.valid ? "CALIBRATION  ·  VALID" : "CALIBRATION  ·  NOMINAL VALUES");
+            if (ncal == 0) ui.label(busy && now.task == "calibrate" ? now.step.c_str() : "run CALIBRATE after assembly", IX + 10, by - 2, 11);
+            for (int i = 0; i < ncal; ++i) {
+                const auto& it = cal.items[i];
+                ui.lamp({IX + 16, by + 5 + 15.f * i}, 3.5f, it.pass ? HM::RUN_C : HM::ALARM_C, true);
+                ui.label(it.name.c_str(), IX + 26, by - 2 + 15.f * i, 11, HM::TEXT);
+            }
+            y += 32 + 15.f * std::max(1, ncal);
+            const auto& codes = ctl.dtcs();
+            const int nshow = std::min<int>(int(codes.size()), 6);
+            by = ui.section({IX, y, IW, 24.f + 15.f * std::max(1, nshow)}, TextFormat("TROUBLE CODES  ·  %d", int(codes.size())));
+            if (codes.empty()) ui.label("none", IX + 10, by - 2, 11);
+            for (int i = 0; i < nshow; ++i) {
+                const auto& d = codes[codes.size() - 1 - i];                     // newest first
+                const auto* info = control::dtc_info(d.code);
+                const Color c = !d.active ? HM::MUTED : info && info->severity == control::Severity::Fault ? HM::ALARM_C : HM::WARN_C;
+                ui.value(d.code.c_str(), IX + 10, by - 3 + 15.f * i, 12, c);
+                ui.label(info ? info->text : "", IX + 76, by - 2 + 15.f * i, 10, d.active ? HM::TEXT : HM::MUTED);
+            }
+            y += 32 + 15.f * std::max(1, nshow);
+            ui.label(ses.report.empty() ? "report: off" : ("report -> " + ses.report + "  (dashboard: DIAGNOSTICS)").c_str(), IX + 4, y, 10, HM::DIM);
         } else {                                                          // ---------------- SETTINGS
-            float by = ui.section({IX, y, IW, 124}, "DISPLAY");
+            float by = ui.section({IX, y, IW, 96}, "DISPLAY");
             const float t3 = (IW - 28) / 3;
             auto tog = [&](int i, int row, const char* n, bool v) { return ui.toggle({IX + 10 + i * (t3 + 4), by + row * 28.f, t3, 24}, n, v); };
             if (tog(0, 0, "GHOST RACKS", ghost)) ghost = !ghost;
             if (tog(1, 0, "GRID", show_grid)) show_grid = !show_grid;
             if (tog(2, 0, "RULERS", show_rulers)) show_rulers = !show_rulers;
             if (tog(0, 1, "UNITS CM", units_cm)) units_cm = !units_cm;
-            if (tog(1, 1, "OUTLINES", renderer.outlines)) renderer.outlines = !renderer.outlines;
-            if (tog(2, 1, "TEXTURES", renderer.textures)) renderer.textures = !renderer.textures;
-            if (tog(0, 2, "MIRROR MOUSE", orbit.mirror)) orbit.mirror = !orbit.mirror;
-            y += 132;
+            if (tog(1, 1, "MIRROR MOUSE", orbit.mirror)) orbit.mirror = !orbit.mirror;
+            y += 104;
             by = ui.section({IX, y, IW, 218}, "PERFORMANCE  ·  SIMULATION");
             const float lw = 90, sw = IW - 20 - lw;
             ui.label("3D RESOLUTION", IX + 10, by + 6, 11);
@@ -546,9 +689,14 @@ int main(int argc, char** argv) {
         if (a.no_self_lock) p.self_locking = false;
         control::Config cfg = sim::make_control_config(rig, p);
         const sim::Fidelity fid = a.realistic ? sim::Fidelity::Realistic : sim::Fidelity::Ideal;
-        if (a.headless) return run_headless(rig, p, cfg, a.cycles, fid);
+        const sim::Assembly as = a.seed >= 0 ? sim::Assembly::random(uint64_t(a.seed), p, rig.bays) : sim::Assembly{};
+        const std::string report = a.build + "/diag/report.json";
+        if (a.diag) return run_diag(rig, p, cfg, fid, as, report);
+        Session ses{a.self_test, a.calibrate, report};
+        if (a.headless) return run_headless(rig, p, cfg, a.cycles, fid, as, ses);
+        if (a.seed >= 0) ses.self_test = ses.calibrate = true;
         SetTraceLogLevel(LOG_WARNING);
-        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light, a.has_cam ? a.cam : nullptr, a.outlines, a.hide, a.rulers, a.grid, a.bench, a.scale, a.tab, fid);
+        return run_window(rig, p, cfg, a.build, a.shot, a.shot_at, a.mirror_mouse, a.light, a.has_cam ? a.cam : nullptr, a.hide, a.rulers, a.grid, a.bench, a.scale, a.tab, fid, as, ses);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "racklift_sim: %s\n", e.what());
         return 2;

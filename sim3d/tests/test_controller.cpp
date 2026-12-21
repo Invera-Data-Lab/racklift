@@ -12,38 +12,47 @@ using namespace rl::control;
 namespace {
 
 // Kinematic robot: the drive moves at duty x 110 mm/s (minus a sag factor), swivel and fork follow their commands.
+// Wired and assembled exactly as designed (polarities +1, horns true, sensors centred); faults are switched in by flag.
 class FakeHal : public Hal {
 public:
     explicit FakeHal(const Config& c) : cfg(c) {}
     double t = 0, x = 0, z = 0, swivel = 0, swivel_cmd = 0, fork_steps_now = 0, fork_target = 0, fork_rate = 0;
-    double duty = 0, enc = 0, drive_scale = 1.0, h2_slip = 1.0;   // h2_slip < 1: H2's pinion slips
-    bool load_on = false, fork_max_broken = false, h2_hall_broken = false;
+    double duty[2] = {0, 0}, enc = 0, drive_scale = 1.0, h2_slip = 1.0;   // h2_slip < 1: H2's pinion slips
+    bool load_on = false, fork_max_broken = false, h2_hall_broken = false, node2_down = false;
+    double supply = 12.1, motor_temp = 30.0;
     int load_bay = 0; double load_z = 0;                // where the load rests when not carried
     Config cfg;
 
     double now_s() const override { return t; }
-    void set_drive(double d) override { duty = d; }
+    void set_drive(Leg leg, double d) override { duty[leg] = d; }
     long drive_encoder(Leg leg) const override { return std::lround(leg == H1 ? enc : enc * h2_slip); }
-    void set_swivel_deg(double d) override { swivel_cmd = d; }
+    double motor_current_a(Leg leg) const override { return std::abs(duty[leg]) * 0.6; }
+    double motor_temp_c(Leg) const override { return motor_temp; }
+    void set_servo_us(Leg, double us) override { if (us > 0) swivel_cmd = (us - cfg.servo_us_at_0) / cfg.servo_us_per_pod_deg; }
+    bool swivel_switch(Leg, int pos) const override { return std::abs(swivel - (pos ? 90.0 : 0.0)) < 3.0; }
+    double hall_v(Leg leg, int ic) const override {     // 49E pair over the nearest crossing's magnet
+        if (leg == H2 && h2_hall_broken) return 2.5;
+        int b = int(std::lround(x / cfg.rack.bay_pitch));
+        const double dx = x - cfg.rack.bay_x(b) + (ic == 0 ? -4.0 : 4.0);
+        return 2.5 + 1.5 * std::exp(-(dx * dx + z * z) / 36.0);
+    }
     void fork_move_to_steps(long s, double rate) override { fork_target = double(s); fork_rate = rate; }
     long fork_steps() const override { return std::lround(fork_steps_now); }
     void fork_set_zero() override { fork_target -= fork_steps_now; fork_steps_now = 0; }
     double fork_mm() const { return fork_steps_now / cfg.fork.steps_per_mm(); }
     bool fork_home_switch() const override { return fork_mm() <= 0.5; }
     bool fork_max_switch() const override { return !fork_max_broken && fork_mm() >= cfg.rack.fork_reach - 0.5; }
-    bool parked() const {
-        for (int b = 0; b < cfg.rack.bays; ++b)
-            if (std::abs(x - cfg.rack.bay_x(b)) < 1.5 && std::abs(z) < 1.5) return true;
-        return false;
-    }
-    bool crossing_hall(Leg leg) const override { return parked() && !(leg == H2 && h2_hall_broken); }
-    double load_cell_g() const override { return load_on ? 500.0 : 0.0; }
+    double load_cell_raw_g() const override { return load_on ? 500.0 : 0.0; }
+    double supply_v() const override { return supply; }
+    bool node_ok(int n) const override { return !(n == 2 && node2_down); }
 
     void tick(double dt) {
         t += dt;
-        double v = duty * 110.0 * drive_scale;
+        const double d = duty[0] * duty[1] > 0 ? 0.5 * (duty[0] + duty[1]) : 0.0;   // opposed / idle worms bind
+        double v = d * 110.0 * drive_scale;
         bool horiz = swivel > 45;
         if (std::abs(swivel - swivel_cmd) < 0.01) {
+            if (!horiz && z + v * dt < 0) v = -z / dt;    // rail bottom
             if (horiz) x += v * dt; else z += v * dt;
             enc += v * dt * cfg.drive.counts_per_mm();
         }
@@ -100,7 +109,7 @@ int main() {
         Controller c(h, cfg);
         c.go_to(0, 2);
         run(c, h, 30, [&] { return c.status().mode == "fault"; });
-        check(c.status().fault.find("stall") != std::string::npos, "stalled drive raises a fault: " + c.status().fault);
+        check(c.status().fault.find("DRV-101") != std::string::npos, "stalled drive raises a fault: " + c.status().fault);
     }
     {   // 3. a fork that loses steps (reach switch never made) raises a fault instead of lifting blind
         FakeHal h(cfg);
@@ -108,7 +117,7 @@ int main() {
         Controller c(h, cfg);
         c.pick(0, 0);
         run(c, h, 60, [&] { return c.status().mode == "fault"; });
-        check(c.status().fault.find("reach switch") != std::string::npos, "missing reach switch raises a fault: " + c.status().fault);
+        check(c.status().fault.find("FRK-402") != std::string::npos, "missing reach switch raises a fault: " + c.status().fault);
     }
     {   // 4. travelling to the other bay swivels only on the crossings, and leaves crossing angles consistent
         FakeHal h(cfg);
@@ -126,7 +135,7 @@ int main() {
         Controller c(h, cfg);
         c.go_to(0, 3);
         run(c, h, 60, [&] { return c.status().mode == "fault"; });
-        check(c.status().fault.find("encoders disagree") != std::string::npos, "H1 / H2 encoder mismatch raises a fault: " + c.status().fault);
+        check(c.status().fault.find("DRV-102") != std::string::npos, "H1 / H2 encoder mismatch raises a fault: " + c.status().fault);
     }
     {   // 6. a swivel needs both legs parked: with H2's Hall sensor dead the controller refuses
         FakeHal h(cfg);
@@ -134,7 +143,45 @@ int main() {
         Controller c(h, cfg);
         c.go_to(1, 0);
         run(c, h, 60, [&] { return c.status().mode == "fault"; });
-        check(c.status().fault.find("only H1") != std::string::npos, "missing H2 Hall sensor is named in the fault: " + c.status().fault);
+        check(c.status().fault.find("H2 does not see") != std::string::npos, "missing H2 Hall sensor is named in the fault: " + c.status().fault);
+    }
+    {   // 7. power-on self-test passes on a healthy robot, and its report says so
+        FakeHal h(cfg);
+        Controller c(h, cfg);
+        c.self_test();
+        run(c, h, 10, [&] { return c.idle() || c.status().mode == "fault"; });
+        const auto& st = c.self_test_result();
+        bool all = st.ran;
+        std::string bad;
+        for (const auto& it : st.items) if (!it.pass && it.name != "calibration") { all = false; bad += it.name + "; "; }
+        check(all && c.status().mode == "idle", "self-test passes on a healthy robot (" + bad + c.status().fault + ")");
+        const std::string js = c.report_json("test");
+        check(js.find("\"racklift5.diag/1\"") != std::string::npos && js.find("CAL-801") != std::string::npos,
+              "report JSON has the schema and the not-calibrated warning");
+    }
+    {   // 8. self-test names a missing bus node and a low supply
+        FakeHal h(cfg);
+        h.node2_down = true;
+        h.supply = 10.2;
+        Controller c(h, cfg);
+        c.self_test();
+        run(c, h, 10, [&] { return c.idle() || c.status().mode == "fault"; });
+        bool bus = false, pwr = false;
+        for (const auto& d : c.dtcs()) { bus = bus || d.code == "BUS-501"; pwr = pwr || d.code == "PWR-601"; }
+        check(bus && pwr && c.status().fault.find("BUS-501") != std::string::npos, "self-test raises BUS-501 (fault) + PWR-601: " + c.status().fault);
+    }
+    {   // 9. a hot motor pauses the next drive (DRV-140) instead of cooking it
+        FakeHal h(cfg);
+        h.motor_temp = 80.0;
+        Controller c(h, cfg);
+        c.go_to(0, 1);
+        run(c, h, 3, [&] { return false; });
+        bool hot = false;
+        for (const auto& d : c.dtcs()) hot = hot || d.code == "DRV-140";
+        check(hot && std::abs(h.z) < 1.0, "hot motor: DRV-140 and the robot waits");
+        h.motor_temp = 50.0;
+        bool done = run(c, h, 60, [&] { return c.idle() || c.status().mode == "fault"; });
+        check(done && std::abs(h.z - cfg.rack.shelves_z[1]) < 1.0, "cooled down: the move finishes");
     }
     std::printf("\n%s (%d failed)\n", failures ? "TESTS FAILED" : "ALL TESTS PASSED", failures);
     return failures ? 1 : 0;

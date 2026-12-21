@@ -3,6 +3,7 @@
 --   xmake                      # build
 --   xmake run racklift_sim     # window;  xmake run racklift_sim --headless  -> feasibility report
 --   xmake run control_tests    # controller unit tests (no graphics, no physics)
+--   xmake run sim_tests        # calibration + diagnostics on randomly assembled sim robots (physics, no graphics)
 set_project("racklift5_sim")
 set_version("0.1.0")
 set_languages("c++20")
@@ -32,4 +33,12 @@ target("control_tests")
     set_kind("binary")
     add_deps("racklift_control")
     add_files("tests/*.cpp")
+    set_rundir("$(projectdir)/..")
+
+-- the controller on the Jolt sim without graphics: CALIBRATE over random assemblies, fault injection
+target("sim_tests")
+    set_kind("binary")
+    add_deps("racklift_control")
+    add_files("tests/sim/*.cpp", "src/sim/sim_hal.cpp", "src/sim/physics.cpp", "src/sim/devices.cpp", "src/sim/rig.cpp", "src/sim/report.cpp")
+    add_packages("joltphysics", "nlohmann_json")
     set_rundir("$(projectdir)/..")

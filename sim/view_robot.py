@@ -4,6 +4,7 @@ Dual Option 1 swivel legs (H1 upper, H2 lower, mirrored) with the deadbolt trigg
 collar + battery pod, load-cell tray, the embedded CNC4759-A two-stage forklift, and the rack: 2020 rails + in-slot
 racks, 4 crossing turntables with the Center-Presence deadbolt, mounts and the 2-bay shelf racks.
 
+Hovering a part shows its tree label next to the cursor (sim/web/hover_label.js).
 Every part is listed in a parts tree (sim/web/part_tree.js) grouped as Robot > Legs > H1 > ... and Rack > Crossings
 > ...; each group can be shown solid, ghosted, hidden or isolated. The auto cycle (pick at bay 0, swivel, place at
 bay 1) and the sliders drive the same kinematics as the builders' collision checks.
@@ -64,7 +65,22 @@ HTML = r"""<!doctype html>
   .layers .row button { width: 100%; padding: 4px 0; text-align: center; }
   .layers .row .btn-group button:last-child { grid-column: 4; }   /* Hide always in the last column; Show-only rows leave Ghost empty */
   .layers .row > span { line-height: 1.3; padding-right: 4px; }
+  /* compact controls: icon buttons with tooltips, one line per slider (icon | label | slider | value) */
+  .ph { font-size: 14px; vertical-align: -2px; }
+  .tools { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .tools button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; }
+  .tools .grow { flex: 1; justify-content: center; }
+  .tools .sep { width: 1px; align-self: stretch; background: rgba(255,255,255,0.12); margin: 0 2px; }
+  .seg { display: inline-flex; border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 5px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .seg button + button { border-left: 1px solid rgba(255,255,255,0.10); }
+  .seg .lbl { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; color: #94a3b8; font-size: 11px; background: #1b2230; }
+  .sl { display: grid; grid-template-columns: 16px 52px minmax(0, 1fr) 74px; gap: 6px; align-items: center; margin: 6px 0; }
+  .sl .ph { color: #94a3b8; }
+  .sl label { color: #cbd5e1; font-size: 11px; white-space: nowrap; }
+  .sl span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: #e2e8f0; font-size: 11px; white-space: nowrap; }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"/>  <!-- Phosphor Icons (regular) -->
 <script type="importmap">
 {
   "imports": {
@@ -84,48 +100,43 @@ HTML = r"""<!doctype html>
   <div class="sec">
     <div class="sec-title">1. Robot &amp; Forklift Cycle</div>
     <div id="phase-lbl" style="font-size:11px;color:#38bdf8;font-weight:600;margin-bottom:6px;min-height:15px">Auto Loop · Initializing…</div>
-    <div class="btn-group" style="width:100%">
-      <button id="m-auto" class="active ok" style="flex:1.3" onclick="setMode('auto')">Auto Full Loop</button>
-      <button id="m-vert" style="flex:1" onclick="setMode('vert')">0° Home</button>
-      <button id="m-horiz" style="flex:1" onclick="setMode('horiz')">90° Travel</button>
-      <button id="m-reach" style="flex:1" onclick="setMode('reach')">Fork +240</button>
+    <div class="tools">
+      <button id="m-auto" class="active ok grow" onclick="setMode('auto')" title="Auto full loop: pick, travel, place, repeat"><i class="ph ph-repeat"></i> Auto</button>
+      <button id="m-vert" class="grow" onclick="setMode('vert')" title="0° vertical home"><i class="ph ph-house"></i> 0°</button>
+      <button id="m-horiz" class="grow" onclick="setMode('horiz')" title="90° horizontal travel"><i class="ph ph-arrows-left-right"></i> 90°</button>
+      <button id="m-reach" class="grow" onclick="setMode('reach')" title="Fork out to +240 mm"><i class="ph ph-arrow-line-right"></i> Fork</button>
     </div>
-    <div class="btn-group" style="width:100%; margin-top:5px">
-      <button style="flex:1" onclick="goShelf(0)">Shelf 1 (0)</button>
-      <button style="flex:1" onclick="goShelf(173)">Shelf 2 (+173)</button>
-      <button style="flex:1" onclick="goShelf(346)">Shelf 3 (+346)</button>
-      <button style="flex:1" onclick="goShelf(519)">Shelf 4 (+519)</button>
+    <div class="tools" style="margin-top:5px">
+      <div class="seg" style="flex:1">
+        <span class="lbl" title="Climb to a shelf"><i class="ph ph-stack"></i> Shelf</span>
+        <button style="flex:1" onclick="goShelf(0)" title="Shelf 1 (dZ 0)">1</button>
+        <button style="flex:1" onclick="goShelf(173)" title="Shelf 2 (dZ +173 mm)">2</button>
+        <button style="flex:1" onclick="goShelf(346)" title="Shelf 3 (dZ +346 mm)">3</button>
+        <button style="flex:1" onclick="goShelf(519)" title="Shelf 4 (dZ +519 mm)">4</button>
+      </div>
     </div>
-    <div class="row" style="margin-top:8px">
-      <span>Bay Travel X (0 .. 358.14 mm)</span><span id="x-val">0.0 mm</span>
-    </div>
-    <input id="x-sl" type="range" min="0" max="358.14" step="1" value="0" oninput="setPose('x', Number(this.value))"/>
-    <div class="row">
-      <span>Climb / Leg Z-Lift dZ (0 .. 535 mm)</span><span id="z-val">0.0 mm</span>
-    </div>
-    <input id="z-sl" type="range" min="0" max="535" step="1" value="0" oninput="setPose('z', Number(this.value))"/>
-    <div class="row">
-      <span>Legs Swivel (0° .. 90°)</span><span id="sw-val">L 0° / U 0°</span>
-    </div>
-    <input id="sw-sl" type="range" min="0" max="90" step="1" value="0" oninput="setPose('sw', Number(this.value))"/>
-    <div class="row">
-      <span>Forklift Tines Y (0 .. 240 mm)</span><span id="arm-val">0.0 mm</span>
-    </div>
-    <input id="arm-sl" type="range" min="0" max="240" step="1" value="0" oninput="setPose('arm', Number(this.value))"/>
-    <div class="row">
-      <span>Animation Speed (0× Pause .. 3×)</span><span id="spd-val">1.0×</span>
-    </div>
-    <input id="spd-sl" type="range" min="0" max="3" step="0.1" value="1" oninput="setSpeed(Number(this.value))"/>
+    <div class="sl" title="Bay travel X: 0 .. 358.14 mm"><i class="ph ph-arrows-horizontal"></i><label for="x-sl">Travel X</label>
+      <input id="x-sl" type="range" min="0" max="358.14" step="1" value="0" oninput="setPose('x', Number(this.value))"/><span id="x-val">0.0 mm</span></div>
+    <div class="sl" title="Climb / leg Z-lift dZ: 0 .. 535 mm"><i class="ph ph-arrows-vertical"></i><label for="z-sl">Climb Z</label>
+      <input id="z-sl" type="range" min="0" max="535" step="1" value="0" oninput="setPose('z', Number(this.value))"/><span id="z-val">0.0 mm</span></div>
+    <div class="sl" title="Legs swivel: 0° .. 90° (L lower / U upper)"><i class="ph ph-arrows-clockwise"></i><label for="sw-sl">Swivel</label>
+      <input id="sw-sl" type="range" min="0" max="90" step="1" value="0" oninput="setPose('sw', Number(this.value))"/><span id="sw-val">L 0° / U 0°</span></div>
+    <div class="sl" title="Forklift tines Y: 0 .. 240 mm"><i class="ph ph-arrow-line-right"></i><label for="arm-sl">Fork Y</label>
+      <input id="arm-sl" type="range" min="0" max="240" step="1" value="0" oninput="setPose('arm', Number(this.value))"/><span id="arm-val">0.0 mm</span></div>
+    <div class="sl" title="Animation speed: 0 (pause) .. 3×"><i class="ph ph-gauge"></i><label for="spd-sl">Speed</label>
+      <input id="spd-sl" type="range" min="0" max="3" step="0.1" value="1" oninput="setSpeed(Number(this.value))"/><span id="spd-val">1.0×</span></div>
   </div>
 
   <div class="sec">
     <div class="sec-title">2. Exploded Assembly View</div>
-    <div class="row"><span>Exploded View</span><span id="exp-val">0%</span></div>
-    <input id="exp-sl" type="range" min="0" max="100" step="1" value="0" oninput="setExplode(Number(this.value))"/>
-    <div class="btn-group" style="width:100%; margin-top:4px">
-      <button id="e-0" class="active" style="flex:1" onclick="setExplode(0)">Assembled (0%)</button>
-      <button id="e-50" style="flex:1" onclick="setExplode(50)">Half (50%)</button>
-      <button id="e-100" style="flex:1" onclick="setExplode(100)">Exploded (100%)</button>
+    <div class="sl" title="Exploded view: 0 .. 100 %"><i class="ph ph-arrows-out-cardinal"></i><label for="exp-sl">Explode</label>
+      <input id="exp-sl" type="range" min="0" max="100" step="1" value="0" oninput="setExplode(Number(this.value))"/><span id="exp-val">0%</span></div>
+    <div class="tools">
+      <div class="seg" style="flex:1">
+        <button id="e-0" class="active" style="flex:1" onclick="setExplode(0)" title="Assembled (0 %)"><i class="ph ph-cube"></i> 0%</button>
+        <button id="e-50" style="flex:1" onclick="setExplode(50)" title="Half exploded (50 %)"><i class="ph ph-circle-half"></i> 50%</button>
+        <button id="e-100" style="flex:1" onclick="setExplode(100)" title="Fully exploded (100 %)"><i class="ph ph-arrows-out"></i> 100%</button>
+      </div>
     </div>
   </div>
 
@@ -135,14 +146,15 @@ HTML = r"""<!doctype html>
   </div>
 
   <div class="sec">
-    <div class="btn-group" style="width:100%">
-      <button style="flex:1" onclick="resetCam()">Reset View</button>
-      <button style="flex:1" onclick="focusForklift()">Zoom Forklift</button>
-      <button style="flex:1" onclick="focusLegs()">Zoom Legs</button>
-    </div>
-    <div class="btn-group" style="width:100%; margin-top:5px">
-      <button id="q-full" style="flex:1" onclick="setDetail(false)">Full detail</button>
-      <button id="q-light" style="flex:1" onclick="setDetail(true)">Light models</button>
+    <div class="tools">
+      <button onclick="resetCam()" title="Reset view"><i class="ph ph-arrow-counter-clockwise"></i></button>
+      <button onclick="focusForklift()" title="Zoom to the forklift"><i class="ph ph-package"></i> Forklift</button>
+      <button onclick="focusLegs()" title="Zoom to the legs"><i class="ph ph-robot"></i> Legs</button>
+      <span class="sep"></span>
+      <div class="seg" style="margin-left:auto">
+        <button id="q-full" onclick="setDetail(false)" title="Full detail: 100 % of the CAD triangles"><i class="ph ph-cube"></i> Full</button>
+        <button id="q-light" onclick="setDetail(true)" title="Light models: simplified meshes, each within 2 % of its volume"><i class="ph ph-feather"></i> Light</button>
+      </div>
     </div>
   </div>
 </div>
@@ -154,6 +166,7 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PartTree } from '/web/part_tree.js';
+import { HoverLabel, labelsFromTree } from '/web/hover_label.js';
 
 const BAY_P = 76 * Math.PI * 1.5; // 358.14 mm
 const JZ_LO = 90.0;
@@ -226,7 +239,8 @@ const mats = {
   rails_vert: mat(0x94a3b8, { metalness: 0.70 }), rails_horiz: mat(0x94a3b8, { metalness: 0.70 }),
   racks_vert: mat(0xd97706), racks_horiz: mat(0xd97706), crossings_fixed: mat(0x7c8a9c, { metalness: 0.60 }),
   rack_bays: mat(0x64748b, { transparent: true, opacity: 0.22, depthWrite: false }),
-  rack_mounts: mat(0xfb7185, { metalness: 0.55 }), rack_mount_hw: mat(0xcbd5e1, { metalness: 0.90 }),
+  rack_mounts_cross: mat(0xfb7185, { metalness: 0.55 }), rack_mounts_vert: mat(0xf43f5e, { metalness: 0.55 }),
+  rack_mounts_horiz: mat(0xfda4af, { metalness: 0.55 }), rack_mount_hw: mat(0xcbd5e1, { metalness: 0.90 }),
   sensors_pod_fixed: mat(0x06b6d4), sensors_pod_turn: mat(0x06b6d4), sensors_hardware: mat(0xcbd5e1, { metalness: 0.90 }),
   leg_hood_upper: mat(0xa855f7, { transparent: true, opacity: 0.38, depthWrite: false }),
   leg_hood_lower: mat(0x9333ea, { transparent: true, opacity: 0.38, depthWrite: false }),
@@ -273,7 +287,9 @@ addMesh('/meshes_full/rails_horiz.stl', railsGroup, mats.rails_horiz);
 addMesh('/meshes_full/racks_horiz.stl', railsGroup, mats.racks_horiz);
 addMesh('/meshes_full/crossings_fixed.stl', crossFixedGroup, mats.crossings_fixed);
 addMesh('/meshes_full/rack_bays.stl', racksRefGroup, mats.rack_bays);
-addMesh('/meshes_full/rack_mounts.stl', rackMountsGroup, mats.rack_mounts);
+addMesh('/meshes_full/rack_mounts_cross.stl', rackMountsGroup, mats.rack_mounts_cross);
+addMesh('/meshes_full/rack_mounts_vert.stl', rackMountsGroup, mats.rack_mounts_vert);
+addMesh('/meshes_full/rack_mounts_horiz.stl', rackMountsGroup, mats.rack_mounts_horiz);
 addMesh('/meshes_full/rack_mount_hw.stl', rackMountsGroup, mats.rack_mount_hw);
 addMesh('/meshes_full/crossing_magnets.stl', sensorsEnvGroup, mats.crossing_magnets);
 
@@ -595,7 +611,12 @@ const TREE = { label: 'Everything', open: true, children: [
       crossSpec('X_b1_lo', 'Bay 1 lower crossing'), crossSpec('X_b1_up', 'Bay 1 upper crossing'),
       { label: 'Alignment magnets', color: '#e11d48', parts: ['crossing_magnets'] },
     ] },
-    { label: 'Rail + crossing mounts', color: '#fb7185', parts: ['rack_mounts', 'rack_mount_hw'] },
+    { label: 'Rail + crossing mounts', color: '#fb7185', children: [
+      { label: 'Crossing plate standoff brackets (L / R)', color: '#fb7185', parts: ['rack_mounts_cross'] },
+      { label: 'Vertical rail bridge + tie-arms', color: '#f43f5e', parts: ['rack_mounts_vert'] },
+      { label: 'Horizontal rail standoffs', color: '#fda4af', parts: ['rack_mounts_horiz'] },
+      { label: 'Mount bolts, nuts + T-nuts (M6 / M5)', color: '#cbd5e1', parts: ['rack_mount_hw'] },
+    ] },
     { label: '2-bay shelf racks', color: '#64748b', state: 'ghost', parts: ['rack_bays'] },
     { label: 'Load (skid)', color: '#eab308', parts: ['ref_load'] },
   ] },
@@ -604,6 +625,33 @@ const tree = new PartTree(document.getElementById('part-tree'), (key) => HOLDERS
 tree.build(TREE);
 const unlisted = Object.keys(HOLDERS).filter(k => !JSON.stringify(TREE).includes('"' + k + '"') && !/\/(cp_|deadbolt)/.test(k));
 if (unlisted.length) console.warn('parts not in the tree:', unlisted);
+// hover a part: its tree label next to the cursor (sim/web/hover_label.js)
+for (const [key, holders] of Object.entries(HOLDERS)) holders.forEach((h) => { h.userData.partKey = key; });
+const PART_LABELS = labelsFromTree(TREE);
+// viewer part -> its rows in the dashboard's Print & Build Parts catalog (PRINT_PARTS_CATALOG ids); click opens the first
+const PART_CATALOG = {
+  carriage_pod: ['P01', 'P11'], motor_cap: ['P02'], pinion_cover: ['P03'], body_mount: ['P04'], gear_20t: ['P05'],
+  pinion: ['P06'], retainer: ['RET'], sensors_pod_turn: ['P08'], sensors_pod_fixed: ['P09'], cp_pod_cam: ['XP-LCM'],
+  leg_hood_upper: ['P10-UP'], leg_hood_lower: ['P10-LO'], column_bar: ['M-COL'], anti_crush_inserts: ['P07', 'P07B'],
+  body_collar: ['R40'], tray_boom: ['R41'], battery_pod: ['R42'], battery_lid: ['R43'], live_wishbone: ['R45'],
+  compartment_deck: ['R46A'], fork_rear_cradle: ['R46B'], fork_under_tie: ['R53'], fork_base_rails: ['R47', 'R48'],
+  fork_mid_stage: ['R50'], fork_tines: ['R51', 'R52'], fork_pinion_left: ['R54'], fork_pinion_right: ['R55'],
+  fork_top_cover: ['R56'], fork_hold_rails: ['R57'], fork_bay_cover: ['R58'], fork_drive: ['M-T8', 'M-ROD'],
+  crossings_fixed: ['FX-BKT', 'M11'], xp_rail: ['XP-RAIL'], xp_rack: ['XP-RCK'], xp_rotor: ['XP-ROT'],
+  xp_pivot_m8_stack: ['M13', 'M14', 'M15'], xp_stop_pin: ['M16'], cp_bracket: ['XP-LBK'], cp_rocker: ['XP-LRC'],
+  cp_rocker_locked: ['XP-LRC'], cp_pin: ['M17'], cp_pin_locked: ['M17'],
+  racks_vert: ['RK-VUP-1', 'RK-VUP-2', 'RK-VUP-3', 'RK-VMB'], racks_horiz: ['RK-HL', 'RK-HB', 'RK-HR-1', 'RK-HR-2'],
+  rails_vert: ['M-VUP', 'M-VMB'], rails_horiz: ['M-HL', 'M-HB', 'M-HR'],
+};
+function openInCatalog(id) {                      // inside the dashboard: ask it to switch pages; on its own: go to the dashboard
+  if (window.parent !== window) window.parent.postMessage({ type: 'rl5-open-part', id }, location.origin);
+  else location.href = '/#print-parts&part=' + encodeURIComponent(id);
+}
+const catalogLink = (key) => {
+  const ids = PART_CATALOG[key.split('/').pop()];
+  return ids ? { text: `open ${ids.join(', ')} in Print & Build Parts`, go: () => openInCatalog(ids[0]) } : null;
+};
+new HoverLabel(renderer.domElement, camera, scene, (key) => PART_LABELS[key], catalogLink);
 
 window.setDetail = (light) => { if (light !== LIGHT) location.search = light ? '?light=1' : ''; };
 document.getElementById(LIGHT ? 'q-light' : 'q-full').classList.add('active');

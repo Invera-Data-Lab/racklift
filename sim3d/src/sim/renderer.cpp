@@ -19,68 +19,30 @@ uniform mat4 matModel;
 uniform mat4 matNormal;
 out vec3 fragPos;
 out vec3 fragNormal;
-out vec3 objPos;            // the part's own frame, mm: procedural textures move with the part
 void main() {
-    objPos = vertexPosition;
     fragPos = vec3(matModel * vec4(vertexPosition, 1.0));
     fragNormal = normalize(vec3(matNormal * vec4(vertexNormal, 0.0)));
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 })";
 
-// Lighting = the web robot view's exactly (three.js r160 MeshStandardMaterial, see the shader); optional procedural
-// textures and CAD-style outlines (EDGE_FS) are off by default so the sim matches the web view.
-// Procedural surface textures from the part's own coordinates (no UVs needed), faded out once their features get
-// smaller than about a pixel so distant parts do not shimmer:
-//   matKind 0 PETG print: 0.2 mm layer lines + satin speckle     1 aluminium: brushed streaks along brushAxis
-//   matKind 2 steel: fine grain                                  3 Delrin / bought: smooth
+// Lighting = the web robot view's exactly (three.js r160 MeshStandardMaterial, see the shader): plain part colours,
+// no textures, no outlines, so the sim looks like the web view.
 const char* FS = R"(#version 330
 in vec3 fragPos;
 in vec3 fragNormal;
-in vec3 objPos;
-uniform int matKind;
-uniform int textures;       // 0: plain colours like the web view (default), 1: procedural material textures
-uniform int brushAxis;
 uniform vec4 colDiffuse;
 uniform vec3 viewPos;
 uniform float metalness;
 uniform float roughness;
-uniform float objectId;     // per part instance, for the outline pass (borders between touching parts)
-layout(location = 0) out vec4 finalColor;
-layout(location = 1) out vec4 outNormalId;
+out vec4 finalColor;
 
 const float PI = 3.14159265;
 const vec3 SUN_DIR = normalize(vec3(350.0, -520.0, 750.0));
 const vec3 SKY = vec3(0.7084, 0.8228, 0.9911), GROUND = vec3(0.0129, 0.0222, 0.0437);   // #dbeafe / #1e293b, linear
 
-float hash(vec3 p) {
-    p = fract(p * 0.3183099 + 0.1);
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-float vnoise(vec3 x) {
-    vec3 i = floor(x), f = fract(x);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-               mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-float visible(float size_mm) { return clamp(1.5 - length(fwidth(objPos)) / size_mm, 0.0, 1.0); }
-
 void main() {
     vec3 base = pow(colDiffuse.rgb, vec3(2.2));                      // sRGB -> linear
     float rough = roughness;
-    if (textures == 0) {
-    } else if (matKind == 0) {                                       // FDM PETG: layer lines + satin speckle
-        float layer = 0.5 + 0.5 * cos(objPos.z * 6.2831853 / 0.2);
-        base *= 1.0 - 0.05 * layer * visible(0.2);                 // subtle: never hide engraved IDs or edges
-        base *= 0.98 + 0.04 * vnoise(objPos * 3.0) * visible(0.35);
-    } else if (matKind == 1) {                                       // brushed aluminium: streaks along the part
-        vec3 q = brushAxis == 0 ? objPos.xyz : brushAxis == 1 ? objPos.yzx : objPos.zxy;
-        float streak = vnoise(vec3(q.x * 0.04, q.y * 7.0, q.z * 7.0)) * 0.65 + vnoise(vec3(q.x * 0.2, q.y * 25.0, q.z * 25.0)) * 0.35;
-        base *= 0.95 + 0.10 * streak * visible(0.15);
-        rough = clamp(rough + 0.12 * (streak - 0.5), 0.05, 1.0);
-    } else if (matKind == 2) {                                       // machined steel: fine grain
-        base *= 0.96 + 0.06 * vnoise(objPos * 12.0) * visible(0.08);
-    }
 
     // three.js r160 MeshStandardMaterial with the web view's lights (physical units, no tone mapping):
     //   HemisphereLight(#dbeafe, #1e293b, 1.35) + DirectionalLight(white, 1.5) at (350, 750, 520) in the web view's
@@ -102,45 +64,6 @@ void main() {
     vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
     c += F * (Vis * D) * 1.5 * ndl;
     finalColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), colDiffuse.a);
-    outNormalId = vec4(n * 0.5 + 0.5, objectId);
-})";
-
-// Outline pass ("shaded with edges"): darkens pixels where the depth steps (silhouettes), the surface turns (creases)
-// or the part changes (two touching parts of the same colour still get a border).
-const char* EDGE_FS = R"(#version 330
-in vec2 fragTexCoord;
-uniform sampler2D texture0;     // scene colour
-uniform sampler2D normalTex;    // rgb normal, a part id
-uniform sampler2D depthTex;
-uniform vec2 texel;
-uniform float nearP;
-uniform float farP;
-uniform float strength;
-out vec4 finalColor;
-float lin(float d) { return nearP * farP / (farP - d * (farP - nearP)); }
-void main() {
-    vec2 uv = fragTexCoord;
-    vec4 c = texture(texture0, uv);
-    float d0 = texture(depthTex, uv).r;
-    vec4 n0 = texture(normalTex, uv);
-    vec2 off[4] = vec2[](vec2(texel.x, 0.0), vec2(-texel.x, 0.0), vec2(0.0, texel.y), vec2(0.0, -texel.y));
-    // depth steps are tested on 1 - depth (proportional to 1/z): it changes linearly across any flat face on screen,
-    // so tilted faces give no false edges and only real steps between surfaces show
-    float edge = 0.0, w0 = 1.0 - d0, wsum = 0.0;
-    bool bg0 = d0 >= 1.0;
-    for (int i = 0; i < 4; ++i) {
-        vec2 q = uv + off[i];
-        float d1 = texture(depthTex, q).r;
-        vec4 n1 = texture(normalTex, q);
-        bool bg1 = d1 >= 1.0;
-        if (bg0 != bg1) { edge = 1.0; continue; }                                  // silhouette against the background
-        if (bg0) continue;
-        wsum += 1.0 - d1;
-        edge = max(edge, smoothstep(0.10, 0.45, 1.0 - dot(n0.xyz * 2.0 - 1.0, n1.xyz * 2.0 - 1.0)));   // crease
-        if (abs(n1.a - n0.a) > 0.002) edge = max(edge, 0.75);                    // another part
-    }
-    if (!bg0) edge = max(edge, smoothstep(0.004, 0.02, abs(wsum - 4.0 * w0) / max(w0, 1e-7)));   // depth step
-    finalColor = vec4(mix(c.rgb, vec3(0.03, 0.04, 0.06), edge * strength), 1.0);
 })";
 
 // row-major 4x4 numbers -> raylib Matrix (its fields are listed row by row: m0 m4 m8 m12 / m1 m5 ...)
@@ -153,6 +76,11 @@ Matrix T(double x, double y, double z) { return MatrixTranslate(float(x), float(
 Matrix Rz(double deg) { return MatrixRotateZ(float(deg * DEG2RAD)); }
 
 bool in(const std::string& g, const char* name) { return g == name; }
+
+const char* crossing_name(int bay, int level) {           // level 0 = lower rail, 1 = upper rail
+    static const char* names[4] = {"Bay 0 lower crossing", "Bay 0 upper crossing", "Bay 1 lower crossing", "Bay 1 upper crossing"};
+    return bay >= 0 && bay < 2 ? names[bay * 2 + level] : "crossing";
+}
 
 // raylib allocates depth textures "unsized" and macOS then picks 16 bits, which cannot separate a part's front and
 // back faces at 1 m. Re-specify the texture as 24-bit through the OpenGL entry points GLFW already resolved.
@@ -181,15 +109,8 @@ Renderer::Renderer(const Rig& rig, const std::string& build_dir, bool light) : r
     shader_.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(shader_, "matNormal");
     shader_.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(shader_, "matModel");
     shader_.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(shader_, "viewPos");
-    id_loc_ = GetShaderLocation(shader_, "objectId");
-    edge_ = LoadShaderFromMemory(nullptr, EDGE_FS);
-    edge_normal_loc_ = GetShaderLocation(edge_, "normalTex");
-    edge_depth_loc_ = GetShaderLocation(edge_, "depthTex");
     metal_loc_ = GetShaderLocation(shader_, "metalness");
     rough_loc_ = GetShaderLocation(shader_, "roughness");
-    kind_loc_ = GetShaderLocation(shader_, "matKind");
-    tex_loc_ = GetShaderLocation(shader_, "textures");
-    axis_loc_ = GetShaderLocation(shader_, "brushAxis");
     build_dir_ = build_dir;
     load_models();
 }
@@ -210,8 +131,6 @@ void Renderer::load_models() {
         for (int i = 0; i < m.materialCount; ++i) m.materials[i].shader = shader_;
         const BoundingBox bb = GetModelBoundingBox(m);
         centres_[mesh] = Vector3Scale(Vector3Add(bb.min, bb.max), 0.5f);
-        const Vector3 ext = Vector3Subtract(bb.max, bb.min);           // brushed along the longest dimension
-        brush_axis_[mesh] = ext.x >= ext.y && ext.x >= ext.z ? 0 : ext.y >= ext.z ? 1 : 2;
         models_[mesh] = m;
     }
 }
@@ -222,13 +141,12 @@ Renderer::~Renderer() {
         UnloadModel(m);
     }
     free_target();
-    UnloadShader(edge_);
     UnloadShader(shader_);
 }
 
 void Renderer::free_target() {
-    if (fbo_) { rlUnloadFramebuffer(fbo_); rlUnloadTexture(color_tex_); rlUnloadTexture(normal_tex_); rlUnloadTexture(depth_tex_); }
-    fbo_ = color_tex_ = normal_tex_ = depth_tex_ = 0;
+    if (fbo_) { rlUnloadFramebuffer(fbo_); rlUnloadTexture(color_tex_); rlUnloadTexture(depth_tex_); }
+    fbo_ = color_tex_ = depth_tex_ = 0;
 }
 
 void Renderer::ensure_target(int w, int h) {
@@ -237,15 +155,13 @@ void Renderer::ensure_target(int w, int h) {
     tw_ = w; th_ = h;
     fbo_ = rlLoadFramebuffer();
     color_tex_ = rlLoadTexture(nullptr, w, h, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1);
-    normal_tex_ = rlLoadTexture(nullptr, w, h, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1);
     depth_tex_ = rlLoadTextureDepth(w, h, false);
     depth_texture_24bit(depth_tex_, w, h);
     rlTextureParameters(color_tex_, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_LINEAR);   // smooth when scaled up
     rlEnableFramebuffer(fbo_);
     rlFramebufferAttach(fbo_, color_tex_, RL_ATTACHMENT_COLOR_CHANNEL0, RL_ATTACHMENT_TEXTURE2D, 0);
-    rlFramebufferAttach(fbo_, normal_tex_, RL_ATTACHMENT_COLOR_CHANNEL1, RL_ATTACHMENT_TEXTURE2D, 0);
     rlFramebufferAttach(fbo_, depth_tex_, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_TEXTURE2D, 0);
-    if (!rlFramebufferComplete(fbo_)) std::fprintf(stderr, "renderer: outline framebuffer incomplete\n");
+    if (!rlFramebufferComplete(fbo_)) std::fprintf(stderr, "renderer: 3D framebuffer incomplete\n");
     rlDisableFramebuffer();
 }
 
@@ -255,7 +171,6 @@ void Renderer::begin(const Camera3D& cam, Color background) {
     rlDrawRenderBatchActive();
     rlEnableFramebuffer(fbo_);
     rlViewport(0, 0, tw_, th_);
-    rlActiveDrawBuffers(2);
     rlClearColor(background.r, background.g, background.b, background.a);
     rlClearScreenBuffers();
     BeginMode3D(cam);
@@ -264,24 +179,11 @@ void Renderer::begin(const Camera3D& cam, Color background) {
 void Renderer::end() {
     EndMode3D();
     rlDrawRenderBatchActive();
-    rlActiveDrawBuffers(1);
     rlDisableFramebuffer();
     rlViewport(0, 0, GetRenderWidth(), GetRenderHeight());
-    // composite to the screen through the outline shader (the target is stored upside down)
+    // scale the 3D image to the screen (the target is stored upside down)
     const Texture2D colour{color_tex_, tw_, th_, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
-    const Texture2D normal{normal_tex_, tw_, th_, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
-    const Texture2D depth{depth_tex_, tw_, th_, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
-    const Vector2 texel{1.0f / tw_, 1.0f / th_};
-    const float nearp = float(rlGetCullDistanceNear()), farp = float(rlGetCullDistanceFar()), strength = outlines ? 0.85f : 0.0f;
-    BeginShaderMode(edge_);
-    SetShaderValueTexture(edge_, edge_normal_loc_, normal);
-    SetShaderValueTexture(edge_, edge_depth_loc_, depth);
-    SetShaderValue(edge_, GetShaderLocation(edge_, "texel"), &texel, SHADER_UNIFORM_VEC2);
-    SetShaderValue(edge_, GetShaderLocation(edge_, "nearP"), &nearp, SHADER_UNIFORM_FLOAT);
-    SetShaderValue(edge_, GetShaderLocation(edge_, "farP"), &farp, SHADER_UNIFORM_FLOAT);
-    SetShaderValue(edge_, GetShaderLocation(edge_, "strength"), &strength, SHADER_UNIFORM_FLOAT);
     DrawTexturePro(colour, {0, 0, float(tw_), -float(th_)}, {0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, {0, 0}, 0, WHITE);
-    EndShaderMode();
 }
 
 void Renderer::collect(const SceneState& s, std::vector<Draw>& out) const {
@@ -298,8 +200,8 @@ void Renderer::collect(const SceneState& s, std::vector<Draw>& out) const {
             for (int b = 0; b < rig_.bays; ++b) {
                 const bool locked = b < int(s.crossing_locked.size()) ? s.crossing_locked[b] : true;
                 if ((in(g, "crossing.locked") && !locked) || (in(g, "crossing.unlocked") && locked)) continue;
-                for (double rz : rail_z)
-                    out.push_back({&p, mul(mul(T(rig_.bay_pitch * b, 0, rz), P2H), Rz(s.crossing_deg[b]))});
+                for (int lv = 0; lv < 2; ++lv)
+                    out.push_back({&p, mul(mul(T(rig_.bay_pitch * b, 0, rail_z[lv]), P2H), Rz(s.crossing_deg[b])), crossing_name(b, lv)});
             }
         } else if (in(g, "robot")) {
             out.push_back({&p, robot});
@@ -323,7 +225,7 @@ void Renderer::collect(const SceneState& s, std::vector<Draw>& out) const {
                 else if (in(g, "leg.carriage")) m = (p.key == "cp_pod_cam" && mirrored) ? mul(carriage, Rz(180)) : carriage;
                 else if (in(g, "leg.climb")) m = mul(mul(carriage, T(rig_.climb_pivot[0], rig_.climb_pivot[1], rig_.climb_pivot[2])),
                                                     MatrixRotateY(float(leg == 1 ? -climb_ang : climb_ang)));
-                out.push_back({&p, m});
+                out.push_back({&p, m, leg == 1 ? "H1 upper leg" : "H2 lower leg"});
             }
         } else if (in(g, "load")) {
             out.push_back({&p, T(s.load_x, s.load_y, s.load_z)});
@@ -331,25 +233,53 @@ void Renderer::collect(const SceneState& s, std::vector<Draw>& out) const {
     }
 }
 
-void Renderer::draw_part(const Part& p, const Matrix& m, bool ghost, int instance) {
+void Renderer::draw_part(const Part& p, const Matrix& m, bool ghost, bool lit) {
     auto it = models_.find(mesh_of(p));
     if (it == models_.end()) return;
     Model& model = it->second;
     Color c{p.rgba[0], p.rgba[1], p.rgba[2], ghost ? static_cast<unsigned char>(std::min<int>(p.rgba[3], 60)) : p.rgba[3]};
-    const int kind = p.material == "petg" ? 0 : p.material == "aluminium" ? 1 : p.material == "steel" ? 2 : 3;
-    const int axis = brush_axis_.count(mesh_of(p)) ? brush_axis_.at(mesh_of(p)) : 0;
-    SetShaderValue(shader_, kind_loc_, &kind, SHADER_UNIFORM_INT);
-    SetShaderValue(shader_, axis_loc_, &axis, SHADER_UNIFORM_INT);
+    if (lit)                                                                        // hovered: 30 % towards white
+        for (unsigned char* ch : {&c.r, &c.g, &c.b}) *ch = static_cast<unsigned char>(*ch + (255 - *ch) * 0.3f);
     SetShaderValue(shader_, metal_loc_, &p.metalness, SHADER_UNIFORM_FLOAT);
     SetShaderValue(shader_, rough_loc_, &p.roughness, SHADER_UNIFORM_FLOAT);
-    const float id = std::fmod(float(instance) * 0.61803398f, 1.0f);                // spread ids over 0..1 (8-bit target)
-    SetShaderValue(shader_, id_loc_, &id, SHADER_UNIFORM_FLOAT);
     const Matrix world = mul(MatrixScale(0.001f, 0.001f, 0.001f), m);                // mm -> m
     for (int i = 0; i < model.meshCount; ++i) {
         Material& mat = model.materials[model.meshMaterial[i]];
         mat.maps[MATERIAL_MAP_DIFFUSE].color = c;
         DrawMesh(model.meshes[i], mat, world);
     }
+}
+
+bool Renderer::pick(const Camera3D& cam, Vector2 screen, PickHit& out, bool ghost_rack) const {
+    const Ray ray = GetScreenToWorldRay(screen, cam);
+    float best = 1e9f;
+    const Draw* hit = nullptr;
+    for (const Draw& d : list_) {
+        if (d.part->rgba[3] < 128 || (ghost_rack && d.part->key == "rack_bays")) continue;   // see-through: point through it
+        auto it = models_.find(mesh_of(*d.part));
+        if (it == models_.end()) continue;
+        const Model& model = it->second;
+        const Matrix world = mul(MatrixScale(0.001f, 0.001f, 0.001f), d.m);
+        // bounding box of the placed part (its 8 corners through the transform), then the triangles
+        const BoundingBox lb = GetModelBoundingBox(model);
+        BoundingBox wb{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+        for (int c = 0; c < 8; ++c) {
+            const Vector3 v = Vector3Transform({c & 1 ? lb.max.x : lb.min.x, c & 2 ? lb.max.y : lb.min.y, c & 4 ? lb.max.z : lb.min.z}, world);
+            wb.min = Vector3Min(wb.min, v); wb.max = Vector3Max(wb.max, v);
+        }
+        const RayCollision box = GetRayCollisionBox(ray, wb);
+        if (!box.hit || box.distance > best) continue;
+        for (int i = 0; i < model.meshCount; ++i) {
+            const RayCollision rc = GetRayCollisionMesh(ray, model.meshes[i], world);
+            if (rc.hit && rc.distance < best) { best = rc.distance; hit = &d; }
+        }
+    }
+    if (!hit) return false;
+    out.label = hit->part->label.empty() ? hit->part->key : hit->part->label;
+    out.where = hit->where;
+    out.key = hit->part->key;
+    out.distance = best;
+    return true;
 }
 
 void Renderer::prepare(const SceneState& s) {
@@ -362,20 +292,12 @@ void Renderer::draw(const SceneState& s, const Camera3D& cam) {
     const std::vector<Draw>& list = list_;
     const Vector3 camera_m = cam.position;
     SetShaderValue(shader_, shader_.locs[SHADER_LOC_VECTOR_VIEW], &camera_m, SHADER_UNIFORM_VEC3);
-    const int tex = textures ? 1 : 0;
-    SetShaderValue(shader_, tex_loc_, &tex, SHADER_UNIFORM_INT);
     std::vector<Draw> clear;
-    int instance = 0;
-    rlDrawRenderBatchActive();
-    rlDisableColorBlend();          // opaque: write normal + part id exactly (blending would mix hidden parts in)
     for (const Draw& d : list) {
         const bool ghost = s.ghost_rack && d.part->key == "rack_bays";
         if (d.part->rgba[3] < 255 || ghost) { clear.push_back(d); continue; }
-        draw_part(*d.part, d.m, false, ++instance);
+        draw_part(*d.part, d.m, false, !highlight_key.empty() && d.part->key == highlight_key && highlight_where == d.where);
     }
-    rlDrawRenderBatchActive();
-    rlEnableColorBlend();
-    rlActiveDrawBuffers(1);                                     // see-through parts and overlays: colour only, no outlines
     // see-through parts last, farthest first: blending only looks right when each one is laid over what is behind it
     const Vector3 cam_mm = Vector3Scale(camera_m, 1000.0f);
     auto dist = [&](const Draw& d) {
@@ -385,7 +307,7 @@ void Renderer::draw(const SceneState& s, const Camera3D& cam) {
     };
     std::sort(clear.begin(), clear.end(), [&](const Draw& a, const Draw& b) { return dist(a) > dist(b); });
     rlDisableDepthMask();
-    for (const Draw& d : clear) draw_part(*d.part, d.m, s.ghost_rack && d.part->key == "rack_bays", 0);
+    for (const Draw& d : clear) draw_part(*d.part, d.m, s.ghost_rack && d.part->key == "rack_bays");
     rlEnableDepthMask();
 }
 

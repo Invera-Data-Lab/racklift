@@ -8,7 +8,9 @@
 //   Servo       TD-8125MG hobby servo: speed limit, deadband, no position feedback to the controller
 //   Stepper     NEMA 17 pull-out torque curve: force available at the tines falls with step rate
 //   LoadCell    TAL220 bar + HX711: samples at 10 Hz, ~0.6 g noise, 24-bit counts
-//   HallSensor  P08 / P09 crossing sensor: switches on / off at different distances (hysteresis)
+//   LinearHall  P08 pair of 49E linear Hall ICs (8 mm apart) over a crossing magnet: two analog voltages
+//   HallSwitch  P09 A3144 Hall switch: closed while the pod's magnet is within a few degrees of it (hysteresis)
+//   Thermal     motor can temperature: one thermal resistance + capacity, heated by I^2 R
 //   LimitSwitch KW4-3Z-3: trips near its end of travel with hysteresis and a few ms of contact bounce
 // Parameters come from sim3d/config/robot.json ("devices"); values there marked ESTIMATE need measuring.
 #pragma once
@@ -62,10 +64,24 @@ struct LoadCell {
     void update(double t, double true_g, Fidelity f, Rng& rng);
 };
 
-struct HallSensor {
-    double on_mm = 1.5, off_mm = 1.9, offset_mm = 0.0;           // magnet placement tolerance shifts the window
+struct LinearHall {
+    double peak_v = 1.5, sigma_mm = 6.0, spacing_mm = 8.0, noise_v = 0.005;
+    double zero_v[2] = {0, 0};               // each IC's quiescent offset from 2.5 V (part spread)
+    double v[2] = {2.5, 2.5};                // output voltages, IC A (-x side) and B (+x side)
+    // dx_mm: sensor-pair centre minus magnet along the rail (+x), dz_mm: height above the magnet
+    void update(double dx_mm, double dz_mm, Fidelity f, Rng& rng);
+};
+
+struct HallSwitch {
+    double at_deg = 0.0, window_deg = 3.0, hyst_deg = 0.5;   // closes within window, opens beyond window + hyst
     bool state = false;
-    void update(double dx_mm, double dz_mm, Fidelity f);   // offset from the crossing along the rail / up
+    void update(double pod_deg, Fidelity f);
+};
+
+struct Thermal {
+    double rth_k_w = 20.0, cth_j_k = 15.0, ambient_c = 25.0;   // ESTIMATE: 370 can motor
+    double temp_c = 25.0;
+    void update(double watts, double dt);
 };
 
 struct LimitSwitch {

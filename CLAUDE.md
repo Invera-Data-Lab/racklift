@@ -3,7 +3,8 @@
 ## Official docs: the dashboard
 - The dashboard (`sim/view_dashboard.py`, `pixi run dashboard` -> http://127.0.0.1:8860/) is the official
   documentation. Its robot view (`robot`, `sim/view_robot.py`) is the current design, and its
-  **Print & Build Parts** page (`PRINT_PARTS_CATALOG`) is the official parts list.
+  **Print & Build Parts** page (`PRINT_PARTS_CATALOG`) is the official parts list. Its **Diagnostics** page
+  (`sim/view_diagnostics.py`) shows the robot's diagnostic report (`sim/build/diag/report.json`).
 - When the README or another file disagrees with the dashboard, the dashboard is right; fix the other file.
 - Older designs (v1/v2/v3, the MuJoCo sims, FEM, the v2/v3 generator) were removed from `main`; they are on the `legacy`
   branch. Never bring them back as a reference for the current robot.
@@ -15,7 +16,7 @@
   `build_td8125mg.py`, `build_openbuilds_gantry.py`, ...) that assemblies import; never copy geometry between builders.
 - Shared dimensions live in `cad/params.py` / `cad/params_v3.py`, never as repeated literals.
 - Viewer code that more than one view needs goes in `sim/web/*.js` as an ES module (served at `/web/`), e.g.
-  `part_tree.js` (Solid / Ghost / Hide / Isolate parts tree). Describe repeated sub-assemblies as data built by one
+  `part_tree.js` (Solid / Ghost / Hide / Isolate parts tree) and `hover_label.js` (hover a part: its tree label). Describe repeated sub-assemblies as data built by one
   function (the robot view's `podSpec()` for H1 / H2 and `crossSpec()` for the 4 crossings).
 - Every reusable component starts with a header comment: what it is, how to use it, what it expects.
 
@@ -37,8 +38,13 @@
   sensor or actuator is added there, modelled in `sim3d/src/sim/devices.*` (IDEAL + REALISTIC) and shown on the DEVICES tab.
 - A new moving part: add it to a group in `cad/export_rig.py` (`GROUPS`), give it a colour in `sim/view_robot.py`, and
   place its group in `sim/renderer.cpp` the same way the robot view does.
-- After a change to the controller, the drive model or the robot's mass: `pixi run sim-test` passes and `pixi run sim-check`
-  does not FAIL. Mention any WARN in the commit message.
+- Diagnostics (`docs/plans/calibration-diagnostics.md`): every way a device can fail raises a trouble code from the table in
+  `control/diag.cpp` (never a bare text fault), and every per-unit value the controller relies on (polarity, end point,
+  offset, scale) is measured by CALIBRATE (`control/calibration.cpp`) and randomised by the sim's `Assembly`
+  (`--assembly-seed`, `assembly_spread` in `config/robot.json`). A new device also gets a self-test check and a line on the
+  DIAG tab; `make diag-test` must pass.
+- After a change to the controller, the drive model or the robot's mass: `pixi run sim-test` and `pixi run diag-test` pass and
+  `pixi run sim-check` does not FAIL. Mention any WARN in the commit message.
 
 ## Every 3D-printed part: ID + batch + colour
 

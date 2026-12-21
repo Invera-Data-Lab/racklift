@@ -57,6 +57,7 @@ Rig load_rig(const std::string& path) {
         part.mesh = p.at("mesh");
         part.mesh_light = p.value("mesh_light", part.mesh);
         part.material = p.value("material", "petg");
+        part.label = p.value("label", part.key);
         part.metalness = p.value("metalness", 0.0f);
         part.roughness = p.value("roughness", 0.42f);
         part.mass_kg = p.at("mass_kg");
@@ -119,11 +120,41 @@ RobotParams load_params(const std::string& path) {
             const json& l = d2["load_cell"];
             p.lc_rate = l.value("rate_hz", p.lc_rate); p.lc_noise = l.value("noise_g", p.lc_noise); p.lc_counts_per_g = l.value("counts_per_g", p.lc_counts_per_g);
         }
-        if (d2.contains("hall")) { p.hall_on = d2["hall"].value("on_mm", p.hall_on); p.hall_off = d2["hall"].value("off_mm", p.hall_off); }
+        if (d2.contains("crossing_sensor")) {
+            const json& h = d2["crossing_sensor"];
+            p.hall_peak_v = h.value("peak_v", p.hall_peak_v); p.hall_sigma_mm = h.value("sigma_mm", p.hall_sigma_mm);
+            p.hall_spacing_mm = h.value("spacing_mm", p.hall_spacing_mm); p.hall_noise_v = h.value("noise_v", p.hall_noise_v);
+            p.h1_hall_off = h.value("h1_offset_mm", p.h1_hall_off);
+        }
+        if (d2.contains("swivel_switch")) {
+            p.switch_window_deg = d2["swivel_switch"].value("window_deg", p.switch_window_deg);
+            p.switch_hyst_deg = d2["swivel_switch"].value("hysteresis_deg", p.switch_hyst_deg);
+        }
+        if (d2.contains("motor_thermal")) {
+            const json& m = d2["motor_thermal"];
+            p.motor_rth = m.value("rth_k_per_w", p.motor_rth); p.motor_cth = m.value("cth_j_per_k", p.motor_cth); p.ambient_c = m.value("ambient_c", p.ambient_c);
+        }
+        if (d2.contains("supply")) { p.supply_v = d2["supply"].value("nominal_v", p.supply_v); p.supply_sag_v_a = d2["supply"].value("sag_v_per_a", p.supply_sag_v_a); }
+        if (d2.contains("servo_pulse")) {
+            p.servo_us0 = d2["servo_pulse"].value("us_at_0deg", p.servo_us0);
+            p.servo_us_per_deg = d2["servo_pulse"].value("us_per_pod_deg", p.servo_us_per_deg);
+        }
         if (d2.contains("limit_switch")) {
             const json& w = d2["limit_switch"];
             p.sw_trip = w.value("trip_mm", p.sw_trip); p.sw_hyst = w.value("hysteresis_mm", p.sw_hyst); p.sw_bounce_s = w.value("bounce_ms", 3.0) / 1000.0;
         }
+    }
+    if (j.contains("assembly_spread")) {
+        const json& a = j["assembly_spread"];
+        p.spread_horn_deg = a.value("servo_horn_deg", p.spread_horn_deg);
+        p.spread_hall_mm = a.value("hall_sensor_mm", p.spread_hall_mm);
+        p.spread_magnet_mm = a.value("magnet_mm", p.spread_magnet_mm);
+        p.spread_hall_zero_v = a.value("hall_zero_v", p.spread_hall_zero_v);
+        p.spread_pinion = a.value("pinion_scale", p.spread_pinion);
+        p.spread_fork = a.value("fork_scale", p.spread_fork);
+        p.spread_lc_offset_g = a.value("load_cell_offset_g", p.spread_lc_offset_g);
+        p.spread_lc_gain = a.value("load_cell_gain", p.spread_lc_gain);
+        p.spread_reversed = a.value("wiring_reversed_chance", p.spread_reversed);
     }
     p.payload_kg = j.value("payload_kg", p.payload_kg);
     p.deadbolt_tol_mm = j.value("deadbolt_tolerance_mm", p.deadbolt_tol_mm);
@@ -150,6 +181,9 @@ control::Config make_control_config(const Rig& rig, const RobotParams& p) {
     c.fork.stage_ratio = p.stage_ratio;
     c.fork.max_speed = p.fork_speed;
     c.load_present_g = std::max(20.0, 0.3 * p.payload_kg * 1000.0);
+    c.cal_ref_load_g = p.payload_kg * 1000.0;               // the sim's load is the calibration reference
+    c.servo_us_per_pod_deg = p.servo_us_per_deg;
+    c.servo_us_at_0 = p.servo_us0;
     return c;
 }
 

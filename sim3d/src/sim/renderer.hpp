@@ -22,6 +22,13 @@
 
 namespace rl::sim {
 
+struct PickHit {                                          // the part under the mouse
+    std::string label;          // parts-tree name, e.g. "P01 carriage pod + 40T + arm"
+    std::string where;          // instance: "H1 upper leg", "Bay 1 lower crossing", "" for single parts
+    std::string key;            // rig part key
+    float distance = 0;         // m from the camera
+};
+
 struct SceneState {
     double x = 0, z = 0, swivel = 0, fork = 0;
     std::vector<double> crossing_deg;
@@ -36,22 +43,24 @@ public:
     Renderer(const Rig& rig, const std::string& build_dir, bool light = false);
     ~Renderer();
     void prepare(const SceneState& s);                    // each frame, before BeginMode3D: places every part instance
-    // per frame: prepare(); begin(); draw(); [grid / rulers]; end()  - end() composites to the screen with outlines
+    // per frame: prepare(); begin(); draw(); [grid / rulers]; end()  - end() scales the 3D image to the screen
     void begin(const Camera3D& cam, Color background);
     void draw(const SceneState& s, const Camera3D& cam);   // opaque parts, then see-through parts far to near
     void end();
+    // the nearest drawn, opaque part under a screen point (after prepare()); false if none. Ray-tests each candidate's
+    // bounding box first, then its triangles: call it only when the mouse moved
+    bool pick(const Camera3D& cam, Vector2 screen, PickHit& out, bool ghost_rack) const;
+    std::string highlight_key, highlight_where;            // this part instance is drawn slightly lighter (hover)
     void set_light(bool light);                            // switch FULL / LIGHT detail while running
     bool light() const { return light_; }
     float render_scale = 1.0f;                             // 3D resolution vs the screen's (0.5 = half: much faster)
-    bool outlines = false;                                 // CAD-style edges: silhouettes, creases, part borders (E)
     std::set<std::string> hidden;                         // part keys not drawn (--hide, for checking views)
-    bool textures = false;                                 // procedural PETG / aluminium / steel textures (T)
     int part_count() const { return static_cast<int>(rig_.parts.size()); }
 
 private:
-    struct Draw { const Part* part; Matrix m; };
+    struct Draw { const Part* part; Matrix m; const char* where = ""; };
     void collect(const SceneState& s, std::vector<Draw>& out) const;
-    void draw_part(const Part& p, const Matrix& m, bool ghost, int instance);
+    void draw_part(const Part& p, const Matrix& m, bool ghost, bool lit = false);
     void ensure_target(int w, int h);
     void load_models();
     std::string build_dir_;
@@ -63,12 +72,9 @@ private:
     std::unordered_map<std::string, Model> models_;
     std::unordered_map<std::string, Vector3> centres_;   // mesh bounding-box centre, mm (part frame)
     Shader shader_{};
-    Shader edge_{};
-    int edge_normal_loc_ = -1, edge_depth_loc_ = -1, id_loc_ = -1;
-    unsigned int fbo_ = 0, color_tex_ = 0, normal_tex_ = 0, depth_tex_ = 0;
+    unsigned int fbo_ = 0, color_tex_ = 0, depth_tex_ = 0;     // off-screen 3D target (render_scale, 24-bit depth)
     int tw_ = 0, th_ = 0;
-    int light_loc_ = -1, tex_loc_ = -1, metal_loc_ = -1, rough_loc_ = -1, kind_loc_ = -1, axis_loc_ = -1;
-    std::unordered_map<std::string, int> brush_axis_;     // longest dimension of each mesh (aluminium brushing)
+    int metal_loc_ = -1, rough_loc_ = -1;
     std::vector<Draw> list_;
 };
 

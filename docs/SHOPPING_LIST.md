@@ -4,7 +4,7 @@ Every part that is bought, cut or machined gets a number, the same way printed p
 
 | Prefix | Meaning |
 |---|---|
-| `E` | motors and servos |
+| `E` | motors, servos and electronics (sensors, boards, drivers) |
 | `H` | hardware bought as-is (bearings, screws, nuts, washers, T-nuts, kits) |
 | `M` | workshop parts cut or machined from stock (lathe / cutting shop) |
 | `P` | 3D-printed parts (engraved ID + batch, see `CLAUDE.md`) |
@@ -158,7 +158,31 @@ Print settings: 0.2 mm layers, 4 walls, 40 % gyroid. Gears: 0.12 mm layers, 100 
 
 ---
 
-## 4. Totals to buy (pods + crossings + body)
+## 4. Electronics: controllers + CAN bus (×1 robot, [`docs/hardware/electronics.md`](./hardware/electronics.md))
+
+Main ESP32-S3 on the body, one Blue Pill I/O node per leg on a CAN bus, ESP-NOW radio dongle for the laptop. Prices are
+the shops' listed prices in December 2026: check stock before buying.
+
+| ID | Part | Spec | Qty | Used for | Where (listed price) |
+|---|---|---|---|---|---|
+| E07 | ESP32-S3-DevKitC-1 **N16R8** | dual-core 240 MHz, FPU, Wi-Fi / BLE / ESP-NOW, native USB-C, CAN (TWAI) | 1 | body: main controller, diagnostic port, radio link | tronic.lk MD0656 (Rs 1,850) |
+| E08 | STM32F103C8T6 "Blue Pill" (genuine STM32, **not** the HK32 / CS32 clone) | Cortex-M3 72 MHz, CAN, timer encoder mode, 12-bit ADC | 2 | H1 / H2 leg I/O nodes | tronic.lk DB0043 (Rs 650) |
+| E09 | SN65HVD230 CAN transceiver module, 3.3 V | ISO 11898, 1 Mbit/s, 120 ohm on board (remove it on the middle node) | 3 | one per CAN node | Alphatronic (Rs 550-690) |
+| E10 | ESP32-C3 SuperMini | USB-C, ESP-NOW | 1 | laptop USB radio dongle | Alphatronic (Rs 840) |
+| E11 | L298N dual H-bridge module | 2 A continuous per channel, 1.7 V + 1.1 V/A loss | 2 | one per leg worm motor (one channel used) | already bought |
+| E12 | Buck converter 12 V -> 5 V (Mini-360 or LM2596 module) | 1 A or more | 3 | 5 V for each board and the A3144 / encoder | tronic.lk |
+| E13 | Buck converter, adjustable, set to 6.0 V (LM2596 module) | 3 A | 2 | TD-8125MG servo supply, one per leg | tronic.lk |
+| H60 | 4-core cable: one twisted pair (CAN-H / CAN-L) + 2 power cores, 0.5 mm² for power | | 2 m | bus: body -> H1 -> H2, cable loop through each swivel | Pettah electrical shops |
+| H61 | JST-XH 4-pin plug + socket pair | 2.54 mm | 6 | bus connections at each board | tronic.lk |
+| H62 | ST-Link V2 programmer (clone) | SWD | 1 (tool) | programming the Blue Pills | already bought |
+
+Not used in this design (already bought): TB6612FNG ×3 (1.2 A continuous, too weak for the worm motors' ~1.4 A stall),
+PCA9665 / PCA9685 ×1 (part number unconfirmed; the Blue Pills drive the servos). Still to choose: the forklift stepper
+driver and the 12 V supply.
+
+---
+
+## 5. Totals to buy (pods + crossings + body + electronics)
 
 > **Objects Compartment (2-Stage Forklift):** See [`docs/OBJECTS_COMPARTMENT_FORKLIFT_BOM.md`](./OBJECTS_COMPARTMENT_FORKLIFT_BOM.md) for the exact `N20` leadscrew, `8 mm` Tronic.lk (`MT0092`) smooth shafts, `F683ZZ` / `684ZZ` bearings, `GT2` belt, printed STLs, and skipped rails/brackets list.
 
@@ -183,5 +207,7 @@ Print settings: 0.2 mm layers, 4 walls, 40 % gyroid. Gears: 0.12 mm layers, 100 
 | M5 washers | H38 24 · H39 48 |
 | M5 T-nuts (H35) | 72 |
 | M8 × 40 bolts (H30) / nyloc (H31) / washers (H32) / disc springs (H33) | 24 each |
+| Controllers | E07 1 × ESP32-S3 N16R8 · E08 2 × Blue Pill · E09 3 × SN65HVD230 · E10 1 × ESP32-C3 SuperMini |
+| Power + bus | E12 3 × 5 V buck · E13 2 × 6 V buck · H60 2 m 4-core cable · H61 6 × JST-XH 4-pin pairs · H62 ST-Link V2 |
 
 Buy roughly 10 % extra of every screw, nut and washer: small screws get lost.

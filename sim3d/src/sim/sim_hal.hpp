@@ -1,13 +1,20 @@
 // sim::SimHal - control::Hal backed by the Jolt model (physics.hpp), the rack's mechanics and the device models
 // (devices.hpp). Two device models, switchable at run time (set_fidelity):
-//   IDEAL      both drive motors as one force line, shared exact encoder, instant servos / sensors - cheapest
-//   REALISTIC  every device on its own: H1 / H2 motors (current, back-EMF, tolerances, reflected rotor inertia, worm
-//              self-locking), one quadrature encoder per motor, one servo per leg (speed limit, deadband), stepper
-//              pull-out curve, HX711 sampling + noise, per-leg Hall sensors with hysteresis, bouncing limit switches
-// Per tick it also enforces what the rack itself enforces: the Center-Presence deadbolt (swivel only when parked on a
-// crossing), rail gaps at turned crossings, rail ends; it picks / places the load and records the report metrics.
+//   IDEAL      cheapest: both legs as one force line, exact encoders, instant servos, noiseless sensors
+//   REALISTIC  every device on its own: H1 / H2 motors (current, back-EMF, L298N loss, tolerances, reflected rotor
+//              inertia, worm self-locking, can temperature), one quadrature encoder per motor, one servo per leg (speed
+//              limit, deadband), stepper pull-out curve, HX711 sampling + noise, 49E noise, A3144 hysteresis, switch bounce
+// The robot is wired and assembled as Assembly says: nominal by default, or random (--assembly-seed N) like a robot
+// fresh off the bench - reversed motor / encoder leads, servo horns a spline off, Hall mounts and magnets off, pinions
+// and the lead screw slightly off size, load-cell offset and gain. CALIBRATE (control/calibration.cpp) has to find it.
+// Per tick it also enforces what the rack itself enforces: the Center-Presence deadbolt (pods turn only when parked
+// on a crossing), the servo hard stops (-0.5 / 90.5 deg), legs that are not lined up with a rail bind, opposed or idle
+// worm motors bind (a self-locking worm cannot be back-driven), the rail ends; it picks / places the load and records
+// the report metrics.
 #pragma once
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -19,6 +26,21 @@
 #include "sim/rig.hpp"
 
 namespace rl::sim {
+
+// How this robot was put together (what CALIBRATE has to find out). Default: exactly as designed.
+struct Assembly {
+    int motor_pol[2] = {1, 1};             // -1: motor leads swapped (positive duty drives down / -x)
+    int enc_pol[2] = {1, 1};               // -1: encoder A / B swapped (counts down going up)
+    double horn_deg[2] = {0, 0};           // servo horn off by this at the pod (spline + fitting)
+    double hall_mm[2] = {0, 0};            // P08 mount off along the rail (adds to the H1 / H2 nominal offsets)
+    double hall_zero_v[2][2] = {{0, 0}, {0, 0}};   // each 49E IC's quiescent offset
+    double pinion_scale[2] = {1, 1};       // printed pinion off size: encoder counts per mm of travel
+    double fork_scale = 1;                 // real / nominal fork steps per mm (lead screw, rack)
+    double lc_offset_g = 0, lc_gain = 1;   // load cell: raw = true x gain + offset
+    std::vector<double> magnet_mm;         // [bay * 2 + leg]: crossing magnet off along the rail
+    static Assembly random(uint64_t seed, const RobotParams& p, int bays);
+    std::string describe() const;          // one line per value, for logs and the DIAGNOSTICS tab
+};
 
 struct Metrics {
     double climb_force_max_n = 0;      // peak drive force while climbing
@@ -37,30 +59,40 @@ struct Metrics {
 
 class SimHal final : public control::Hal {
 public:
-    SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg, Fidelity f = Fidelity::Realistic);
+    SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg, Fidelity f = Fidelity::Realistic,
+           Assembly as = Assembly{});
 
     // control::Hal
     double now_s() const override { return t_; }
-    void set_drive(double duty) override { duty_ = duty; }
+    void set_drive(control::Leg leg, double duty) override { duty_[leg] = std::clamp(duty, -1.0, 1.0); }
     long drive_encoder(control::Leg leg) const override;
-    void set_swivel_deg(double deg) override;
+    double motor_current_a(control::Leg leg) const override { return std::abs(mot_[leg].current); }
+    double motor_temp_c(control::Leg leg) const override { return heat_[leg].temp_c; }
+    void set_servo_us(control::Leg leg, double us) override;
+    bool swivel_switch(control::Leg leg, int pos) const override { return sw_pod_[leg][pos ? 1 : 0].state; }
+    double hall_v(control::Leg leg, int ic) const override { return hall_[leg].v[ic ? 1 : 0]; }
     void fork_move_to_steps(long steps, double max_steps_per_s) override;
     long fork_steps() const override { return static_cast<long>(std::floor(fork_cmd_steps_)); }
     void fork_set_zero() override;
     bool fork_home_switch() const override { return sw_home_.state; }
     bool fork_max_switch() const override { return sw_max_.state; }
-    bool crossing_hall(control::Leg leg) const override { return hall_[leg].state; }
-    double load_cell_g() const override { return lc_.value_g; }
+    double load_cell_raw_g() const override { return lc_.value_g * as_.lc_gain + as_.lc_offset_g; }
+    double supply_v() const override { return supply_v_; }
+    bool node_ok(int node) const override { return node >= 1 && node <= 3 && node_ok_[node - 1]; }
 
     void tick(double dt);              // advance the world one physics step
     void set_fidelity(Fidelity f) { fid_ = f; }
     Fidelity fidelity() const { return fid_; }
+    void set_node_ok(int node, bool ok) { if (node >= 1 && node <= 3) node_ok_[node - 1] = ok; }   // unplug a node (tests)
+    const Assembly& assembly() const { return as_; }
 
     // state for the renderer / panel
     double x() const { return phys_->robot_x_mm(); }
     double z() const { return phys_->robot_z_mm(); }
     double swivel() const { return 0.5 * (srv_[0].angle + srv_[1].angle); }
-    double swivel_cmd() const { return srv_[0].cmd; }
+    double swivel_cmd() const { return 0.5 * (srv_[0].cmd + srv_[1].cmd); }
+    double servo_us(control::Leg leg) const { return servo_us_[leg]; }
+    bool servo_limp(control::Leg leg) const { return servo_us_[leg] <= 0; }
     const Servo& servo(control::Leg leg) const { return srv_[leg]; }
     const WormMotor& motor(control::Leg leg) const { return mot_[leg]; }
     const LoadCell& load_cell() const { return lc_; }
@@ -69,11 +101,12 @@ public:
     double fork_force() const { return phys_->fork_force_n(); }
     double fork_force_available() const { return fork_force_now_; }
     double fork_step_rate() const { return fork_rate_cur_; }
-    double fork_cmd_mm() const { return (fork_cmd_steps_ + fork_zero_) / cfg_.fork.steps_per_mm(); }
+    double fork_cmd_mm() const { return (fork_cmd_steps_ + fork_zero_) / fork_spm_; }
     bool horizontal() const { return phys_->horizontal(); }
     double drive_force() const { return drive_force_; }
     double drive_available() const;    // force the motors can give at the current duty and speed
-    double duty() const { return duty_; }
+    double duty() const { return 0.5 * (duty_[0] * as_.motor_pol[0] + duty_[1] * as_.motor_pol[1]); }   // up / +x
+    const char* drive_block() const { return block_; }   // why the drive cannot move now, or ""
     bool carrying() const { return phys_->load_attached(); }
     bool crossing_locked(int bay) const { return !parked_at(bay); }
     double crossing_deg(int bay) const { return crossing_deg_[bay]; }
@@ -91,30 +124,40 @@ private:
     bool parked_at(int bay) const;
     int parked_bay() const;            // -1 if not parked
     void fault(const std::string& f);
-    void drive_ideal(bool swivelling, bool horiz);
-    void drive_realistic(bool swivelling, bool horiz, double dt);
+    void drive_ideal(double u, bool hold);
+    void drive_realistic(const double u[2], bool hold, double dt);
+    void update_servos(double dt);
+    void update_sensors();
 
     const Rig& rig_;
     RobotParams p_;
     control::Config cfg_;
     Fidelity fid_;
+    Assembly as_;
     std::unique_ptr<Physics> phys_;
-    double t_ = 0, duty_ = 0, enc_ = 0;
+    double t_ = 0, duty_[2] = {0, 0}, enc_[2] = {0, 0};
+    double servo_us_[2] = {0, 0};      // last pulse width (0 = limp)
+    double servo_target_[2] = {0, 0};  // pod angle the pulse asks for
     int swivel_bay_ = -1;
+    const char* block_ = "";
+    double fork_spm_ = 100;            // real steps per mm at the tines
     double fork_cmd_steps_ = 0, fork_target_steps_ = 0, fork_rate_ = 0, fork_zero_ = 0, fork_force_now_ = 0;
     double v0_ = 0, stall_force_ = 0, rated_force_ = 0, fork_force_limit_ = 0;
-    double drive_force_ = 0, v_cmd_ = 0, m_eff_kg_ = 0;
+    double drive_force_ = 0, v_cmd_ = 0, m_eff_kg_ = 0, supply_v_ = 12.2;
     std::vector<double> crossing_deg_;
     int load_bay_ = 0, load_shelf_ = 0;
     double carry_dz_ = 0;
     double up_dist_ = 0, up_time_ = 0, down_dist_ = 0, down_time_ = 0;
     double fork_sat_t_ = 0, fork_rate_cur_ = 0;
+    bool node_ok_[3] = {true, true, true};
     // devices
     WormMotor mot_[2];
+    Thermal heat_[2];
     Servo srv_[2];
     Stepper stp_;
     LoadCell lc_;
-    HallSensor hall_[2];
+    LinearHall hall_[2];
+    HallSwitch sw_pod_[2][2];          // [leg][0 deg, 90 deg]
     LimitSwitch sw_home_, sw_max_;
     Rng rng_;
     std::string last_fault_;

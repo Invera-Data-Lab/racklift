@@ -98,6 +98,8 @@ def build_compact_railing_and_magnets():
     # Rigid steel/aluminium Rack Mounting Brackets tying fx_bracket + V/H 2020 rails to rack front posts (Y = 0)
     box = OB._box
     mounts, mount_hw = [], []
+    # the three mount types are exported as separate meshes (each gets its own name in the viewers); `mounts` = all of them
+    mounts_cross, mounts_vert, mounts_horiz = [], [], []
     holes_cross, holes_post = [], []
 
     def _hex_y(af_mm, cx, cz, y0, y1):
@@ -154,6 +156,7 @@ def build_compact_railing_and_magnets():
             holes_post.append(OB._cyl_axis(3.25, -1.0, 4.0, "y", bx + 59.0, zc + 36.0))
             add_m6_hex_bolt_nut_y(bx + 59.0, zc + 36.0, -7.2, 2.5)
             mounts.extend([br_l, br_r])
+            mounts_cross.extend([br_l, br_r])
 
     # 2. Vertical 2020 Middle Bridge (Z=210) & Upper Climb Rail Tie-Arms (Z=505, 680, 855, 960 - clear of shelf ledges)
     for bx in BAY_XS_FULL:
@@ -175,6 +178,7 @@ def build_compact_railing_and_magnets():
                 holes_post.append(OB._cyl_axis(3.25, -1.0, 4.0, "y", cx, zt))
                 add_m6_hex_bolt_nut_y(cx, zt, -7.2, 2.5)
             mounts.append(v_br)
+            mounts_vert.append(v_br)
 
     # 3. Horizontal 2020 Rail Standoffs (dual M5 T-nut flange ears + rear M6 post bolts)
     for zc in (DL.JZ_LO, DL.JZ_UP):
@@ -200,6 +204,7 @@ def build_compact_railing_and_magnets():
             holes_post.append(OB._cyl_axis(3.25, -1.0, 4.0, "y", fx_c, zc))
             add_m6_hex_bolt_nut_y(fx_c, zc, -7.2, 2.5)
             mounts.append(h_br)
+            mounts_horiz.append(h_br)
 
     # Drill matching M6 thru-holes in fx_bracket plates and rack front L-angle posts so hardware has 0 interference
     hole_cross_cmp = bd.Compound(children=holes_cross)
@@ -214,7 +219,10 @@ def build_compact_railing_and_magnets():
         "racks_horiz": bd.Compound(children=h_racks, label="Horizontal_InSlot_Racks"),
         "crossings_fixed": bd.Compound(children=fx_cross, label="Crossings_Fixed_Brackets_Housings"),
         "rack_bays": bd.Compound(children=rack_solids, label="Compact_2Bay_Rack_Frames"),
-        "rack_mounts": bd.Compound(children=mounts, label="Rack_Rail_And_Crossing_Standoffs"),
+        "rack_mounts": bd.Compound(children=mounts, label="Rack_Rail_And_Crossing_Standoffs"),        # all three (collision checks)
+        "rack_mounts_cross": bd.Compound(children=mounts_cross, label="Crossing_Plate_Standoff_Brackets"),
+        "rack_mounts_vert": bd.Compound(children=mounts_vert, label="Vertical_Rail_Bridge_And_Tie_Arms"),
+        "rack_mounts_horiz": bd.Compound(children=mounts_horiz, label="Horizontal_Rail_Standoffs"),
         "rack_mount_hw": bd.Compound(children=mount_hw, label="Rack_Mounting_Hardware"),
         "turning_tpl": turning_tpl,
     }
@@ -655,7 +663,9 @@ def main():
         "racks_horiz": env["racks_horiz"],
         "crossings_fixed": env["crossings_fixed"],
         "rack_bays": env["rack_bays"],
-        "rack_mounts": env["rack_mounts"],
+        "rack_mounts_cross": env["rack_mounts_cross"],
+        "rack_mounts_vert": env["rack_mounts_vert"],
+        "rack_mounts_horiz": env["rack_mounts_horiz"],
         "rack_mount_hw": env["rack_mount_hw"],
         **body_parts,
     }

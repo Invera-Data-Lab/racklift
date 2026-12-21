@@ -6,7 +6,7 @@
 PIXI ?= pixi
 .DEFAULT_GOAL := help
 .PHONY: help setup dashboard build-all build-pod build-crossing build-legs build-body build-full build-compartment \
-        build-forklift check-pod drawings machining-drawings light-models rig sim sim-check sim-test sim-build check clean
+        build-forklift check-pod drawings machining-drawings light-models rig sim sim-check sim-test sim-build diag diag-test check clean
 
 help:  ## list the commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -57,7 +57,13 @@ sim-test:  ## controller unit tests
 sim-build:  ## build the sim only
 	$(PIXI) run sim-build
 
-check: check-pod build-crossing sim-test sim-check  ## the quick pre-commit checks (see CLAUDE.md for the full list)
+# ---- diagnostics (docs/plans/calibration-diagnostics.md); the dashboard's Diagnostics page shows the report
+diag:  ## self-test + CALIBRATE + self-test on the sim robot (SEED=N: randomly assembled robot)
+	$(PIXI) run diag $(if $(SEED),--assembly-seed $(SEED))
+diag-test:  ## CALIBRATE must recover random assemblies; injected faults raise the right codes
+	$(PIXI) run diag-test
+
+check: check-pod build-crossing sim-test sim-check diag-test  ## the quick pre-commit checks (see CLAUDE.md for the full list)
 
 clean:  ## delete generated build output (sim meshes, light models, rig, C++ build) - rebuild with make build-all
 	rm -rf sim/build sim3d/build build .xmake sim3d/.xmake

@@ -25,6 +25,9 @@ import webbrowser
 
 _BOOT_TAG = int(time.time())
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from view_diagnostics import DIAG_HTML, read_report  # noqa: E402  (sim/ is not a package)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 BUILD_DIR = os.path.join(HERE, "build")
@@ -605,15 +608,9 @@ PRINT_PARTS_HTML = r"""<!doctype html>
   .count-pill{font-size:10.5px;padding:2px 8px;border-radius:999px;background:#1e293b;color:#7dd3fc;border:1px solid var(--border);font-weight:600}
   .search{width:100%;background:#0b1222;border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:#f8fafc;font-size:12px;outline:none}
   .search:focus{border-color:var(--accent)}
-  .chips{display:flex;flex-wrap:wrap;gap:4px}
-  .chip{background:#152036;color:#cbd5e1;border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:10.5px;cursor:pointer}
-  .chip.active{background:#0284c7;border-color:#38bdf8;color:#fff;font-weight:600}
   .parts-list{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:7px}
   .parts-list::-webkit-scrollbar{width:6px}
   .parts-list::-webkit-scrollbar-thumb{background:#293752;border-radius:3px}
-  .pcard{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:9px 10px;cursor:pointer;transition:.12s}
-  .pcard:hover{border-color:#4b648f}
-  .pcard.active{background:#172542;border-color:#38bdf8;box-shadow:0 0 0 1px rgba(56,189,248,.28)}
   .prow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;flex-wrap:wrap}
   .pid-wrap{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
   .swatch{width:10px;height:10px;border-radius:50%;flex-shrink:0;border:1px solid rgba(255,255,255,.35)}
@@ -626,7 +623,6 @@ PRINT_PARTS_HTML = r"""<!doctype html>
   .proc-cut{background:#1e293b;color:#cbd5e1;border:1px solid #64748b}
   .dim-badge{font-size:10px;color:#fbbf24;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
   .bed-pill{display:none;font-size:10px;padding:2px 7px;border-radius:4px;margin-bottom:4px;font-weight:700;background:rgba(14,165,233,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.32)}
-  .pcard.active .bed-pill{display:inline-block}
   .bed-pill.diag{background:rgba(249,115,22,.18);color:#fdba74;border-color:#f97316}
   .pname{font-size:12.5px;font-weight:600;color:#f8fafc;margin-bottom:2px}
   .pmeta{font-size:10.5px;color:var(--muted);margin-bottom:5px}
@@ -652,6 +648,57 @@ PRINT_PARTS_HTML = r"""<!doctype html>
   #svgImg{display:block;margin:auto;max-width:100%;max-height:100%;object-fit:contain;background:#ffffff;border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.45);flex-shrink:0}
   #svgImg.custom-zoom{max-width:none;max-height:none}
   #noStlNote{display:none;flex:1;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--muted);font-size:13px;padding:24px;text-align:center}
+
+  /* simplified layout: compact one-line list on the left, every detail of the selected part on the right */
+  .ph{font-size:1.1em;vertical-align:-0.12em}
+  .list-pane{width:430px}
+  .filter-row{display:flex;gap:6px}
+  .filter-row .search{flex:1}
+  .grp-sel{background:#0b1222;border:1px solid var(--border);border-radius:6px;color:#e2e8f0;padding:6px 8px;font-size:12px;cursor:pointer}
+  .parts-list{padding:6px;gap:2px}
+  .prow2{display:grid;grid-template-columns:40px 74px 1fr auto auto 18px;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;
+         cursor:pointer;border:1px solid transparent}
+  .prow2:hover{background:#131d33}
+  .prow2.active{background:#172542;border-color:#38bdf8}
+  .thumb{position:relative;width:40px;height:40px;border-radius:6px;background:#0b1222;border:1px solid #1e2d47;display:grid;place-items:center;
+         overflow:hidden;color:#475569;font-size:16px}
+  .thumb img{width:100%;height:100%;object-fit:contain}
+  .thumb .swatch{position:absolute;right:2px;bottom:2px;width:8px;height:8px}
+  .prow2 .pname2{font-size:12.5px;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .prow2 .dim2{font-size:10.5px;color:#fbbf24;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+  .prow2 .qty2{font-size:10.5px;color:#34d399;white-space:nowrap}
+  .proc-ic{font-size:15px}
+  .proc-ic.proc-fdm{color:#6ee7b7}.proc-ic.proc-cnc{color:#fbbf24}.proc-ic.proc-lathe{color:#c4b5fd}.proc-ic.proc-cut{color:#cbd5e1}
+  .prow2 .proc-ic{background:none;border:none;padding:0}
+  .view-bar{align-items:flex-start;flex-wrap:nowrap}
+  .vinfo{min-width:0;flex:1}
+  .vhead{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:4px}
+  .vhead h3{font-size:14px}
+  .vtags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 4px}
+  .vinfo p{font-size:11.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+  .vinfo p.open{display:block}
+  .vpath{display:flex;gap:14px;color:#7f9cc4;margin-top:3px;min-width:0}
+  .vpath span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .vpath .ph{color:#475569;margin-right:3px}
+  .vtags .bed-pill{font-size:10px;padding:1px 6px}
+  .view-bar{padding:8px 14px}
+  .vhead{margin-bottom:2px}
+  .vtools{flex-wrap:nowrap}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+  .seg .sbtn{border:none;border-radius:0;padding:6px 11px;font-size:11.5px}
+  .tbtn{padding:6px 10px !important;font-size:11.5px !important}
+  .dl-menu{position:relative}
+  .dl-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:190px;background:#0f172a;border:1px solid #273449;border-radius:9px;
+          padding:4px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+  .dl-pop[hidden]{display:none}
+  .dl-pop a{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:6px;color:#e2e8f0;text-decoration:none;font-size:12px}
+  .dl-pop a:hover{background:rgba(148,163,184,.12)}
+  .dl-pop a small{margin-left:auto;color:#64748b}
+  .corner-tools{position:absolute;right:12px;top:12px;z-index:5;display:flex;gap:4px;background:rgba(15,23,42,.85);border:1px solid var(--border);
+                border-radius:8px;padding:3px}
+  .corner-tools .sbtn{border:none;background:none;padding:5px 7px;font-size:14px}
+  .corner-tools .sbtn:hover{background:rgba(148,163,184,.14)}
+  .corner-tools .sbtn.on{color:#38bdf8}
 </style>
 <script type="importmap">
 {
@@ -661,24 +708,27 @@ PRINT_PARTS_HTML = r"""<!doctype html>
   }
 }
 </script>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"/>  <!-- Phosphor Icons (regular) -->
 </head>
 <body>
 <div class="layout">
   <div class="list-pane">
     <div class="list-head">
       <div class="head-top">
-        <h2>Print &amp; Fabrication Parts (3D + 2D)</h2>
+        <h2><i class="ph ph-printer"></i> Print &amp; Fabrication Parts</h2>
         <span id="cntPill" class="count-pill">0 Parts</span>
       </div>
-      <input id="q" class="search" type="search" placeholder="Search ID (R46A, R51, M01), 45° diagonal, PETG, or file..."/>
-      <div class="chips">
-        <button class="chip active" data-g="all">All</button>
-        <button class="chip" data-g="forklift">Forklift (R46A–R58)</button>
-        <button class="chip" data-g="body">Body &amp; Tray</button>
-        <button class="chip" data-g="pod">Swivel Pod ×2</button>
-        <button class="chip" data-g="hoods">Hoods &amp; Crossings</button>
-        <button class="chip" data-g="rails">Rails &amp; Racks</button>
-        <button class="chip" data-g="metal">Metal / Lathe / Cut</button>
+      <div class="filter-row">
+        <input id="q" class="search" type="search" placeholder="Search ID, name, PETG, 45° diagonal, file…"/>
+        <select id="grpSel" class="grp-sel" title="Filter by assembly">
+          <option value="all">All groups</option>
+          <option value="forklift">Forklift (R46A–R58)</option>
+          <option value="body">Body &amp; Tray</option>
+          <option value="pod">Swivel Pod ×2</option>
+          <option value="hoods">Hoods &amp; Crossings</option>
+          <option value="rails">Rails &amp; Racks</option>
+          <option value="metal">Metal / Lathe / Cut</option>
+        </select>
       </div>
     </div>
     <div id="partsList" class="parts-list"></div>
@@ -687,31 +737,42 @@ PRINT_PARTS_HTML = r"""<!doctype html>
   <div class="view-pane">
     <div class="view-bar">
       <div class="vinfo">
-        <h3 id="vTitle">Select a component</h3>
+        <div class="vhead"><span id="vId" class="pid">—</span><h3 id="vTitle">Select a component</h3></div>
+        <div id="vTags" class="vtags"></div>
         <p id="vMeta">—</p>
         <div id="vPath" class="vpath"></div>
       </div>
       <div class="vtools">
-        <button id="tab3d" class="sbtn tab active" style="padding:5px 9px;font-size:11px">3D Model</button>
-        <button id="tab2d" class="sbtn tab" style="padding:5px 9px;font-size:11px">📐 2D Blueprint</button>
+        <div class="seg">
+          <button id="tab3d" class="sbtn tab active"><i class="ph ph-cube"></i> 3D</button>
+          <button id="tab2d" class="sbtn tab"><i class="ph ph-ruler"></i> 2D drawing</button>
+        </div>
         <span id="vBox" class="bbox-pill">Size: —</span>
-        <button id="copyAbsBtn" class="sbtn" style="padding:5px 9px;font-size:11px">Copy Full Path</button>
-        <a id="dlBtn" class="sbtn" download style="padding:5px 9px;font-size:11px">⬇ .stl</a>
-        <a id="dlSvgBtn" class="sbtn" download style="padding:5px 9px;font-size:11px">⬇ .svg</a>
-        <a id="dlDxfBtn" class="sbtn" download style="padding:5px 9px;font-size:11px">⬇ .dxf</a>
-        <button id="wireBtn" class="sbtn" style="padding:5px 9px;font-size:11px">Wireframe</button>
-        <button id="rstBtn" class="sbtn" style="padding:5px 9px;font-size:11px">Reset View</button>
-        <button id="zOutBtn" class="sbtn" style="display:none;padding:5px 9px;font-size:11px" title="Zoom out 2D drawing">−</button>
-        <button id="zFitBtn" class="sbtn" style="display:none;padding:5px 9px;font-size:11px" title="Fit drawing to screen">Fit</button>
-        <button id="zInBtn" class="sbtn" style="display:none;padding:5px 9px;font-size:11px" title="Zoom in 2D drawing">+</button>
+        <button id="copyAbsBtn" class="sbtn tbtn" title="Copy the full file path"><i class="ph ph-copy"></i> Copy path</button>
+        <button id="copyLinkBtn" class="sbtn tbtn" title="Copy a link to exactly this view (part, 3D / 2D, filter, search)"><i class="ph ph-link"></i> Copy link</button>
+        <div class="dl-menu">
+          <button id="dlMenuBtn" class="sbtn tbtn"><i class="ph ph-download-simple"></i> Download <i class="ph ph-caret-down"></i></button>
+          <div id="dlPop" class="dl-pop" hidden>
+            <a id="dlBtn" download><i class="ph ph-cube"></i> 3D model <small>.stl</small></a>
+            <a id="dlSvgBtn" download><i class="ph ph-file-svg"></i> 2D drawing <small>.svg</small></a>
+            <a id="dlDxfBtn" download><i class="ph ph-file"></i> 2D drawing (CAD) <small>.dxf</small></a>
+          </div>
+        </div>
       </div>
     </div>
     <div class="vstage">
+      <div class="corner-tools">
+        <button id="wireBtn" class="sbtn" title="Wireframe"><i class="ph ph-cube-transparent"></i></button>
+        <button id="rstBtn" class="sbtn" title="Reset view"><i class="ph ph-arrow-counter-clockwise"></i></button>
+        <button id="zOutBtn" class="sbtn" style="display:none" title="Zoom out"><i class="ph ph-magnifying-glass-minus"></i></button>
+        <button id="zFitBtn" class="sbtn" style="display:none" title="Fit drawing to screen">Fit</button>
+        <button id="zInBtn" class="sbtn" style="display:none" title="Zoom in"><i class="ph ph-magnifying-glass-plus"></i></button>
+      </div>
       <div id="threeWrap"></div>
       <div id="svgWrap"><img id="svgImg" draggable="false" alt="2D Engineering Drawing (Wheel/Click to Zoom, Drag to Pan)"/></div>
       <div id="noStlNote">
         <strong style="color:#f8fafc">Workshop Machined / Shop-Cut Metal Component</strong>
-        <span>No 3D-print STL needed — open the <b>📐 2D Blueprint</b> tab or download <code>.svg</code> / <code>.dxf</code> for lathe &amp; cutting dimensions.</span>
+        <span>No 3D-print STL needed — open the <b><i class="ph ph-ruler"></i> 2D drawing</b> tab or download <code>.svg</code> / <code>.dxf</code> for lathe &amp; cutting dimensions.</span>
       </div>
     </div>
   </div>
@@ -800,6 +861,15 @@ window.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap);
 resize();
 
+function procIcon(proc) {                 // process -> Phosphor icon
+  if (!proc) return 'ph-printer';
+  if (proc.includes('LATHE')) return 'ph-cylinder';
+  if (proc.includes('CNC')) return 'ph-gear';
+  if (proc.includes('CUT')) return 'ph-scissors';
+  return 'ph-printer';
+}
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
 function procClass(proc) {
   if (!proc) return 'proc-fdm';
   if (proc.includes('LATHE')) return 'proc-lathe';
@@ -811,6 +881,7 @@ function procClass(proc) {
 function setMode(mode) {
   if (mode === '2d' && (!activePart || !activePart.svg_url)) mode = '3d';
   viewMode = mode;
+  queueMicrotask(() => syncUrl(true));
   document.getElementById('tab3d').classList.toggle('active', mode === '3d');
   document.getElementById('tab2d').classList.toggle('active', mode === '2d');
   const hasStl = !!(activePart && activePart.has_stl);
@@ -862,19 +933,32 @@ function fitPart(geom, part) {
 
 function selectPart(part, forceMode) {
   activePart = part;
-  document.querySelectorAll('.pcard').forEach((el) => el.classList.toggle('active', el.dataset.id === part.id));
-  document.getElementById('vTitle').textContent = `${part.mark} · ${part.name} (Qty ${part.qty})`;
-  const sizeTxt = part.has_stl ? `${part.size_kb} KB STL` : 'Shop Drawing / BOM Spec';
-  const bedTxt = part.bed_cfg ? ` · [${part.bed_cfg}]` : '';
-  document.getElementById('vMeta').textContent = `[${part.process}] ${part.material} — ${part.notes} (${sizeTxt})${bedTxt}`;
-  document.getElementById('vPath').textContent = part.svg_path ? `${part.abs_path}  ·  2D: ${part.svg_path}` : part.abs_path;
+  document.querySelectorAll('.prow2').forEach((el) => el.classList.toggle('active', el.dataset.id === part.id));
+  document.getElementById('vId').textContent = part.mark;
+  document.getElementById('vTitle').textContent = part.name;
+  const sizeTxt = part.has_stl ? `${part.size_kb} KB STL` : 'Shop drawing / BOM spec';
+  const isDiag = part.bed_cfg && part.bed_cfg.includes('45°');
+  document.getElementById('vTags').innerHTML =
+    `<span class="swatch" style="background:${part.color}" title="${esc(part.color)}"></span>` +
+    `<span class="proc ${procClass(part.process)}"><i class="ph ${procIcon(part.process)}"></i> ${esc(part.process)}</span>` +
+    `<span class="qty">Qty ${esc(part.qty)}</span><span class="dim-badge">${sizeTxt}</span>` +
+    (part.bed_cfg ? `<span class="bed-pill ${isDiag ? 'diag' : ''}" style="display:inline-block;margin:0"><i class="ph ph-printer"></i> ${esc(part.bed_cfg)}</span>` : '');
+  const meta = document.getElementById('vMeta');
+  meta.textContent = `${part.material} · ${part.notes}`;
+  meta.title = meta.textContent;
+  meta.classList.remove('open');
+  // repo-relative paths on one line; the full path is in the tooltip (Copy path copies it)
+  const svgRel = part.svg_path ? part.svg_path.slice(Math.max(0, part.svg_path.indexOf('docs/'))) : '';
+  document.getElementById('vPath').innerHTML = `<span title="${esc(part.abs_path)}"><i class="ph ph-cube"></i>${esc(part.rel_path)}</span>` +
+    (svgRel ? `<span title="${esc(part.svg_path)}"><i class="ph ph-ruler"></i>${esc(svgRel)}</span>` : '');
 
   const tab2d = document.getElementById('tab2d');
   tab2d.classList.toggle('disabled', !part.svg_url);
 
   const dl = document.getElementById('dlBtn');
+  document.getElementById('dlMenuBtn').classList.toggle('disabled', !(part.stl_url || part.svg_url || part.dxf_url));
   if (part.has_stl && part.stl_url) {
-    dl.style.display = 'inline-flex';
+    dl.style.display = 'flex';
     dl.href = part.stl_url;
     dl.download = part.rel_path.split('/').pop();
   } else {
@@ -882,11 +966,11 @@ function selectPart(part, forceMode) {
   }
 
   const dlSvg = document.getElementById('dlSvgBtn');
-  dlSvg.style.display = part.svg_url ? 'inline-flex' : 'none';
+  dlSvg.style.display = part.svg_url ? 'flex' : 'none';
   if (part.svg_url) { dlSvg.href = part.svg_url; dlSvg.download = `${part.id}.svg`; }
 
   const dlDxf = document.getElementById('dlDxfBtn');
-  dlDxf.style.display = part.dxf_url ? 'inline-flex' : 'none';
+  dlDxf.style.display = part.dxf_url ? 'flex' : 'none';
   if (part.dxf_url) { dlDxf.href = part.dxf_url; dlDxf.download = `${part.id}.dxf`; }
 
   if (part.bbox_mm && part.bbox_mm.length === 3) {
@@ -914,9 +998,9 @@ function selectPart(part, forceMode) {
 
 function copyText(txt, btn) {
   navigator.clipboard?.writeText(txt).then(() => {
-    const old = btn.textContent;
-    btn.textContent = 'Copied!';
-    setTimeout(() => { btn.textContent = old; }, 1100);
+    const old = btn.innerHTML;
+    btn.innerHTML = '<i class="ph ph-check"></i> Copied';
+    setTimeout(() => { btn.innerHTML = old; }, 1100);
   });
 }
 
@@ -930,55 +1014,110 @@ function renderList() {
   });
   document.getElementById('cntPill').textContent = `${vis.length} / ${parts.length} Parts`;
   listEl.innerHTML = '';
-  vis.forEach((p) => {
-    const card = document.createElement('div');
-    card.className = 'pcard' + (activePart && activePart.id === p.id ? ' active' : '');
-    card.dataset.id = p.id;
-    const dimTxt = (p.bbox_mm && p.bbox_mm.length === 3) ? `${p.bbox_mm[0].toFixed(0)}×${p.bbox_mm[1].toFixed(0)}×${p.bbox_mm[2].toFixed(0)}mm` : `${p.size_kb} KB`;
-    const isDiag = p.bed_cfg && p.bed_cfg.includes('45°');
-    const bedHtml = p.bed_cfg ? `<div class="bed-pill ${isDiag ? 'diag' : ''}">🖨️ ${p.bed_cfg}</div>` : '';
-    card.innerHTML = `
-      <div class="prow">
-        <div class="pid-wrap">
-          <span class="swatch" style="background:${p.color}"></span>
-          <span class="pid">${p.mark}</span>
-          <span class="proc ${procClass(p.process)}">${p.process}</span>
-          <span class="qty">Qty ${p.qty}</span>
-        </div>
-        <span class="dim-badge">${dimTxt}</span>
-      </div>
-      <div class="pname">${p.name}</div>
-      ${bedHtml}
-      <div class="pmeta">${p.material} · ${p.notes}</div>
-      <div class="path-box">
-        <code title="${p.abs_path}">${p.rel_path}</code>
-        <div class="act-btns">
-          <button class="sbtn cp-btn">Copy</button>
-          ${p.svg_url ? `<button class="sbtn bp-btn" title="Open 2D Blueprint">📐 2D</button>` : ''}
-          ${p.stl_url ? `<a class="sbtn" href="${p.stl_url}" download="${p.rel_path.split('/').pop()}" title="Download STL">⬇</a>` : ''}
-        </div>
-      </div>
-    `;
-    card.querySelector('.cp-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      copyText(p.abs_path, e.target);
-    });
-    const bp = card.querySelector('.bp-btn');
-    if (bp) bp.addEventListener('click', (e) => { e.stopPropagation(); selectPart(p, '2d'); });
-    const a = card.querySelector('a');
-    if (a) a.addEventListener('click', (e) => e.stopPropagation());
-    card.addEventListener('click', () => selectPart(p));
-    listEl.appendChild(card);
+  vis.forEach((p) => {                      // one compact row per part; the right panel shows every detail
+    const row = document.createElement('div');
+    row.className = 'prow2' + (activePart && activePart.id === p.id ? ' active' : '');
+    row.dataset.id = p.id;
+    const dimTxt = (p.bbox_mm && p.bbox_mm.length === 3) ? `${p.bbox_mm[0].toFixed(0)}×${p.bbox_mm[1].toFixed(0)}×${p.bbox_mm[2].toFixed(0)}` : `${p.size_kb} KB`;
+    row.title = `${p.mark} · ${p.name}\n${p.process} · Qty ${p.qty} · ${p.material}\n${p.notes}`;
+    row.innerHTML = `<span class="thumb" data-i="${parts.indexOf(p)}"><i class="ph ${procIcon(p.process)}"></i>` +
+      `<span class="swatch" style="background:${p.color}"></span></span><span class="pid">${esc(p.mark)}</span>` +
+      `<span class="pname2">${esc(p.name)}</span><span class="dim2">${dimTxt}</span><span class="qty2">×${esc(p.qty)}</span>` +
+      `<i class="ph ${procIcon(p.process)} proc-ic ${procClass(p.process)}" title="${esc(p.process)}"></i>`;
+    row.addEventListener('click', () => selectPart(p));
+    listEl.appendChild(row);
+    thumbObserver.observe(row.querySelector('.thumb'));
   });
 }
 
-document.querySelectorAll('.chip').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    curGroup = btn.dataset.g;
-    document.querySelectorAll('.chip').forEach((b) => b.classList.toggle('active', b.dataset.g === curGroup));
-    renderList();
-  });
+// ---- list thumbnails: each part rendered once into a small picture by one shared off-screen renderer, only when its row
+// scrolls into view, then kept in the browser (IndexedDB, keyed by the STL url, whose ?v= changes when the file does)
+const THUMB_PX = 96;
+const thumbRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+thumbRenderer.setPixelRatio(1);
+thumbRenderer.setSize(THUMB_PX, THUMB_PX);
+const thumbScene = new THREE.Scene();
+thumbScene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const tl1 = new THREE.DirectionalLight(0xffffff, 1.1); tl1.position.set(180, -220, 260);
+const tl2 = new THREE.DirectionalLight(0x93c5fd, 0.45); tl2.position.set(-200, 140, 140);
+thumbScene.add(tl1, tl2);
+const thumbCam = new THREE.PerspectiveCamera(30, 1, 0.5, 5000);
+thumbCam.up.set(0, 0, 1);
+const thumbMem = new Map();                       // stl url -> data URL
+let thumbDb = null;
+const dbReady = new Promise((ok) => {
+  try {
+    const rq = indexedDB.open('racklift5-thumbs', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('t');
+    rq.onsuccess = () => { thumbDb = rq.result; ok(); };
+    rq.onerror = () => ok();
+  } catch (e) { ok(); }
 });
+const dbGet = (k) => new Promise((ok) => {
+  if (!thumbDb) return ok(null);
+  const rq = thumbDb.transaction('t').objectStore('t').get(k);
+  rq.onsuccess = () => ok(rq.result || null); rq.onerror = () => ok(null);
+});
+const dbPut = (k, v) => { if (thumbDb) thumbDb.transaction('t', 'readwrite').objectStore('t').put(v, k); };
+
+function renderThumb(geom, color) {
+  geom.computeBoundingBox();
+  const bb = geom.boundingBox, sz = new THREE.Vector3(), c = new THREE.Vector3();
+  bb.getSize(sz); bb.getCenter(c);
+  const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#38bdf8'), roughness: 0.4, metalness: 0.15 }));
+  mesh.position.set(-c.x, -c.y, -c.z);
+  thumbScene.add(mesh);
+  const r = Math.max(1, sz.length() * 0.5), d = r / Math.sin(THREE.MathUtils.degToRad(15)) * 1.05;
+  thumbCam.position.set(d * 0.62, -d * 0.62, d * 0.48);
+  thumbCam.lookAt(0, 0, 0);
+  thumbRenderer.render(thumbScene, thumbCam);
+  const url = thumbRenderer.domElement.toDataURL('image/png');
+  thumbScene.remove(mesh);
+  mesh.material.dispose();
+  return url;
+}
+
+let thumbChain = Promise.resolve();               // one STL at a time, so scrolling never floods the network
+function thumbFor(p) {
+  if (!p.stl_url) return Promise.resolve(null);
+  if (thumbMem.has(p.stl_url)) return Promise.resolve(thumbMem.get(p.stl_url));
+  thumbChain = thumbChain.then(async () => {
+    if (thumbMem.has(p.stl_url)) return;
+    await dbReady;
+    let url = await dbGet(p.stl_url);
+    if (!url) {
+      const geom = cache.get(p.stl_url) || await loader.loadAsync(p.stl_url);
+      cache.set(p.stl_url, geom);
+      if (!geom.attributes.normal) geom.computeVertexNormals();
+      url = renderThumb(geom, p.color);
+      dbPut(p.stl_url, url);
+    }
+    thumbMem.set(p.stl_url, url);
+  }).catch(() => {});
+  return thumbChain.then(() => thumbMem.get(p.stl_url) || null);
+}
+
+const thumbObserver = new IntersectionObserver((entries) => {
+  entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    thumbObserver.unobserve(en.target);
+    const p = parts[Number(en.target.dataset.i)];
+    thumbFor(p).then((url) => {
+      if (!url || !en.target.isConnected) return;
+      const dot = en.target.querySelector('.swatch');
+      en.target.innerHTML = `<img alt="" src="${url}">`;
+      if (dot) en.target.appendChild(dot);
+    });
+  });
+}, { root: document.getElementById('partsList'), rootMargin: '200px' });
+
+document.getElementById('vMeta').addEventListener('click', (e) => e.currentTarget.classList.toggle('open'));
+document.getElementById('grpSel').addEventListener('change', (e) => { curGroup = e.target.value; renderList(); });
+const dlPop = document.getElementById('dlPop');
+document.getElementById('dlMenuBtn').addEventListener('click', (e) => { e.stopPropagation(); dlPop.hidden = !dlPop.hidden; });
+dlPop.addEventListener('click', () => { dlPop.hidden = true; });
+document.addEventListener('click', () => { dlPop.hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') dlPop.hidden = true; });
 document.getElementById('q').addEventListener('input', renderList);
 document.getElementById('tab3d').addEventListener('click', () => setMode('3d'));
 document.getElementById('tab2d').addEventListener('click', () => setMode('2d'));
@@ -1023,18 +1162,95 @@ document.getElementById('copyAbsBtn').addEventListener('click', (e) => {
 });
 document.getElementById('wireBtn').addEventListener('click', (e) => {
   wireOn = !wireOn;
-  e.target.textContent = wireOn ? 'Solid' : 'Wireframe';
+  const b = e.currentTarget;
+  b.classList.toggle('on', wireOn);
+  b.title = wireOn ? 'Solid' : 'Wireframe';
   if (activePart && activePart.stl_url && cache.has(activePart.stl_url)) fitPart(cache.get(activePart.stl_url), activePart);
 });
 document.getElementById('rstBtn').addEventListener('click', () => {
   if (activePart && activePart.stl_url && cache.has(activePart.stl_url)) fitPart(cache.get(activePart.stl_url), activePart);
 });
 
+// ---- shareable URL: #part=R46B&view=2d&group=forklift&q=petg (also mirrored into the dashboard's URL when embedded)
+let urlReady = false;
+function urlState() {
+  const sp = new URLSearchParams();
+  if (activePart) sp.set('part', activePart.id);
+  if (viewMode === '2d') sp.set('view', '2d');
+  if (curGroup !== 'all') sp.set('group', curGroup);
+  const q = document.getElementById('q').value.trim();
+  if (q) sp.set('q', q);
+  return sp.toString();
+}
+// push = a new history step (part, 3D / 2D, group); typing in search only replaces the current entry.
+// Embedded in the dashboard the dashboard keeps the history (one URL, one Back button); on its own this page does.
+let applying = false;                                  // restoring a state from history: do not write it back
+let lastState = null;
+function syncUrl(push = false) {
+  if (!urlReady || applying) return;
+  const st = urlState();
+  if (st === lastState) return;
+  lastState = st;
+  if (window.parent !== window) { window.parent.postMessage({ type: 'rl5-parts-state', state: st, push }, location.origin); return; }
+  history[push ? 'pushState' : 'replaceState'](null, '', location.pathname + (st ? '#' + st : ''));
+}
+function applyState(st) {                              // set search, group, part and 3D / 2D from a state string
+  const sp = new URLSearchParams(st || '');
+  applying = true;
+  document.getElementById('q').value = sp.get('q') || '';
+  curGroup = sp.get('group') || 'all';
+  document.getElementById('grpSel').value = curGroup;
+  renderList();
+  const want = (sp.get('part') || '').toUpperCase();
+  const p = parts.find((x) => x.id.toUpperCase() === want || x.mark.toUpperCase() === want) || parts[0];
+  if (p) {
+    selectPart(p, sp.get('view') === '2d' ? '2d' : '3d');
+    document.querySelector(`.prow2[data-id="${p.id}"]`)?.scrollIntoView({ block: 'center' });
+  }
+  lastState = urlState();
+  applying = false;
+}
+window.addEventListener('popstate', () => { if (window.parent === window) applyState(location.hash.replace('#', '')); });
+function shareLink() {
+  const st = urlState();
+  return window.parent !== window ? `${location.origin}/#print-parts${st ? '&' + st : ''}` : `${location.origin}${location.pathname}${st ? '#' + st : ''}`;
+}
+document.getElementById('copyLinkBtn').addEventListener('click', (e) => copyText(shareLink(), e.currentTarget));
+let qTimer = null;
+document.getElementById('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => syncUrl(false), 300); });
+document.getElementById('grpSel').addEventListener('change', () => syncUrl(true));
+
+window.addEventListener('message', (e) => {             // the dashboard restores a state (Back / Forward)
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'rl5-apply-state' || !parts.length) return;
+  if (e.data.state !== urlState()) applyState(e.data.state);
+});
+window.addEventListener('message', (e) => {             // the dashboard forwards a click from a 3D view
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'rl5-select-part') return;
+  const want = String(e.data.id).toUpperCase();
+  const p = parts.find((x) => x.id.toUpperCase() === want || x.mark.toUpperCase() === want);
+  if (!p) return;
+  if (curGroup !== 'all' || document.getElementById('q').value) {           // make sure its row is in the list
+    curGroup = 'all'; document.getElementById('grpSel').value = 'all'; document.getElementById('q').value = ''; renderList();
+  }
+  selectPart(p, '3d');
+  document.querySelector(`.prow2[data-id="${p.id}"]`)?.scrollIntoView({ block: 'center' });
+});
+
 (async function start() {
   const res = await fetch('/api/print-parts');
   parts = await res.json();
+  const sp = new URLSearchParams(location.hash.replace('#', ''));
+  if (sp.get('q')) document.getElementById('q').value = sp.get('q');
+  if (sp.get('group')) { curGroup = sp.get('group'); document.getElementById('grpSel').value = curGroup; }
   renderList();
-  if (parts.length) selectPart(parts[0]);
+  const want = (sp.get('part') || '').toUpperCase();
+  const first = parts.find((p) => p.id.toUpperCase() === want || p.mark.toUpperCase() === want) || parts[0];
+  if (first) {
+    selectPart(first, sp.get('view') === '2d' ? '2d' : undefined);
+    document.querySelector(`.prow2[data-id="${first.id}"]`)?.scrollIntoView({ block: 'center' });
+  }
+  urlReady = true;
+  syncUrl();
 })();
 
 function anim() { requestAnimationFrame(anim); controls.update(); renderer.render(scene, camera); }
@@ -1081,6 +1297,9 @@ DASHBOARD_HTML = r"""<!doctype html>
   @keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
 
   .filters{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .view-pick{display:flex;flex-direction:column;gap:4px;font-size:10px;letter-spacing:.12em;color:#94a3b8;margin:2px 0 4px}
+  .view-pick select{background:#152036;color:#e2e8f0;border:1px solid var(--border);border-radius:6px;padding:7px 8px;font-size:13px;letter-spacing:0;cursor:pointer}
+  .view-note{margin:0 0 8px;color:#94a3b8;font-size:11.5px;line-height:1.4}
   .fbtn{background:#152036;color:#cbd5e1;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:10.5px;cursor:pointer;text-align:center;transition:.15s}
   .fbtn:hover{border-color:#475569;color:#fff}
   .fbtn.active{background:#0284c7;border-color:#38bdf8;color:#fff;font-weight:600}
@@ -1130,46 +1349,81 @@ DASHBOARD_HTML = r"""<!doctype html>
               border:1px solid var(--border);border-left:none;border-radius:0 8px 8px 0;padding:10px 6px;font-size:11px;cursor:pointer;display:none}
   .reopen-tab:hover{border-color:var(--accent);color:#fff}
   aside.collapsed + .stage-area .reopen-tab{display:block}
+
+  /* Top bar: the nav is one slim row above the 3D view, left to right: brand | 3D view | pages | status | hide.
+     The caret slides it up out of the way; the tab at the top centre brings it back. */
+  .main{flex-direction:column}
+  .main > aside{order:1;width:100%;height:auto;max-height:64px;border-right:none;border-bottom:1px solid var(--border);
+                overflow:hidden;transition:max-height .22s ease}
+  .main > aside.collapsed{width:100%;max-height:0;border-bottom:none}
+  .main > .stage-area{order:2;flex:1;height:auto;min-height:0}
+  .side-top{flex-direction:row;align-items:center;gap:10px;padding:8px 12px;border-bottom:none}
+  .side-top .brand{padding-right:14px;margin-right:4px;border-right:1px solid var(--border)}
+  .side-top .brand h1{font-size:13px}
+  .view-pick{flex-direction:row;align-items:center;gap:8px;margin:0;white-space:nowrap}
+  .view-pick select{min-width:240px;padding:6px 8px}
+  .view-note{display:none}
+  .ph{font-size:1.15em;vertical-align:-0.15em}
+  /* page menu (shadcn-style dropdown): one trigger, grouped items with icon + description, check on the current page */
+  .nav-menu{position:relative}
+  .nav-trigger{display:flex;align-items:center;gap:8px;min-width:280px;background:#152036;color:#e2e8f0;border:1px solid var(--border);
+               border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;text-align:left}
+  .nav-trigger:hover,.nav-trigger[aria-expanded="true"]{border-color:#475569;background:#1a2740}
+  .nav-trigger .nav-label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-trigger .ph-caret-up-down{color:#94a3b8}
+  .nav-pop{position:fixed;z-index:100;min-width:320px;background:#0f172a;border:1px solid #273449;border-radius:10px;padding:4px;
+           box-shadow:0 12px 32px rgba(0,0,0,.45)}
+  .nav-pop[hidden]{display:none}
+  .nav-group{padding:6px 8px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+  .nav-sep{height:1px;background:#1e293b;margin:4px -4px}
+  .nav-item{display:grid;grid-template-columns:22px 1fr 16px;align-items:center;gap:6px;width:100%;padding:7px 8px;border:none;
+            background:none;color:#e2e8f0;border-radius:6px;cursor:pointer;text-align:left;font-size:13px}
+  .nav-item:hover,.nav-item:focus-visible{background:rgba(148,163,184,.12);outline:none}
+  .nav-item .ph{font-size:17px;color:#94a3b8}
+  .nav-item small{display:block;color:#64748b;font-size:11px;margin-top:1px}
+  .nav-item .nav-check{visibility:hidden;color:#38bdf8}
+  .nav-item.current .nav-check{visibility:visible}
+  .nav-item.current > .ph:first-child{color:#38bdf8}
+  .side-top .status-line{white-space:nowrap;margin-left:auto}
+  .side-top #collapseBtn{padding:6px 8px}
+  .reopen-tab{left:50%;top:0;bottom:auto;transform:translateX(-50%);border:1px solid var(--border);border-top:none;
+              border-radius:0 0 8px 8px;padding:4px 14px}
+  @media (max-width: 1000px){ .side-top .status-line{display:none} .side-top .brand span{display:none} .view-pick select{min-width:170px} }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"/>  <!-- Phosphor Icons (regular) -->
 </head>
 <body>
 <div class="main">
   <aside id="aside">
     <div class="side-top">
-      <div class="brand-row">
-        <div class="brand">
-          <div class="logo">R5</div>
-          <div>
-            <h1>RackLift5 Timeline</h1>
-            <span id="stageCounter">15 Builds · v1 → Full Forklift</span>
-          </div>
+      <div class="brand">
+        <div class="logo">R5</div>
+        <div>
+          <h1>RackLift5 Docs</h1>
+          <span id="stageCounter">Official docs · current design</span>
         </div>
-        <button id="collapseBtn" class="abtn" title="Hide sidebar">◀</button>
       </div>
 
-      <div class="filters">
-        <button class="fbtn active" data-filter="all">All (3)</button>
+      <a id="popoutLink" hidden></a>
+      <div class="nav-menu">
+        <button id="navBtn" class="nav-trigger" aria-haspopup="menu" aria-expanded="false" title="Switch page">
+          <i id="navIcon" class="ph ph-robot"></i><span id="navLabel" class="nav-label">Robot (current design)</span><i class="ph ph-caret-up-down"></i>
+        </button>
+        <div id="navPop" class="nav-pop" role="menu" hidden></div>
       </div>
-
-      <div class="tool-row">
-        <button id="prevBtn" class="abtn" title="Previous stage (Left arrow)">◀ Prev</button>
-        <button id="nextBtn" class="abtn" title="Next stage (Right arrow)">Next ▶</button>
-        <button id="poolBtn" class="abtn" title="Keep 1 live WebGL stage (lowest GPU/RAM) or cache up to 3 recent stages">Live: 1</button>
-        <a id="popoutLink" class="abtn" target="_blank" rel="noopener" title="Open active stage in full tab">↗ Open</a>
-      </div>
-      <button id="printPartsBtn" class="abtn" style="width:100%;justify-content:center;background:#142b29;border-color:#10b981;color:#6ee7b7;font-weight:600" title="Browse &amp; inspect every 3D STL + dimensioned 2D blueprint (.svg / .dxf) and build method">🖨️ Print &amp; Build Parts (2D/3D)</button>
 
       <div class="status-line" title="Stages load dynamically on demand; hovering a card prefetches its STLs into browser cache">
         <span id="cacheDot" class="dot ready"></span>
         <span id="cacheText">On-demand · 1 WebGL active</span>
       </div>
+      <button id="collapseBtn" class="abtn" title="Hide the bar"><i class="ph ph-caret-up"></i></button>
     </div>
 
-    <div id="timeline" class="timeline"></div>
+    <div id="timeline" class="timeline" hidden></div>
   </aside>
 
   <section id="canvasStack" class="stage-area">
-    <button id="reopenBtn" class="reopen-tab" title="Show timeline sidebar">▶</button>
+    <button id="reopenBtn" class="reopen-tab" title="Show the bar"><i class="ph ph-caret-down"></i> RackLift5 Docs</button>
     <div id="loadingOverlay" class="loading-overlay">
       <div class="spinner"></div>
       <span id="loadingText">Loading 3D workspace…</span>
@@ -1193,7 +1447,6 @@ const loadingOverlay = document.getElementById('loadingOverlay');
 const loadingText = document.getElementById('loadingText');
 const cacheDot = document.getElementById('cacheDot');
 const cacheText = document.getElementById('cacheText');
-const poolBtn = document.getElementById('poolBtn');
 
 function tagClass(cat) {
   if (cat === 'legacy') return 'tag-legacy';
@@ -1264,14 +1517,23 @@ function ensureFrame(id) {
   return fr;
 }
 
+// one history step per page switch; Back / Forward (popstate) re-opens the page from the URL
+let fromHistory = false;
+function setHash(h) {
+  if (fromHistory || location.hash === h) return;
+  history.pushState(null, '', h);
+}
+
 function selectStage(id) {
   const st = STAGES.find((s) => s.id === id);
   if (!st) return;
+  updateViewPicker(id);
   activeId = id;
-  window.location.hash = id;
-  document.getElementById('printPartsBtn').classList.remove('on');
+  setHash('#' + id);
   const ppFr = document.getElementById('printPartsFrame');
   if (ppFr) ppFr.classList.remove('active');
+  const dgFr = document.getElementById('diagFrame');
+  if (dgFr) dgFr.classList.remove('active');
 
   document.querySelectorAll('.card').forEach((c) => c.classList.toggle('active', c.dataset.id === id));
   const activeCard = document.querySelector(`.card[data-id="${id}"]`);
@@ -1304,7 +1566,7 @@ function applyFilter(filter) {
     document.querySelector(`.card[data-id="${st.id}"]`)?.classList.toggle('hidden', !match);
     if (match) shown++;
   });
-  document.getElementById('stageCounter').textContent = `${shown} Builds · Parts → Full Robot`;
+  document.getElementById('stageCounter').textContent = `Official docs · ${shown} views`;
   if (activeId) {
     const cur = STAGES.find((s) => s.id === activeId);
     if (cur && filter !== 'all' && cur.category !== filter) {
@@ -1314,9 +1576,66 @@ function applyFilter(filter) {
   }
 }
 
+// page menu: every page in one dropdown (3D views, then documents); the robot view + its parts tree covers most needs
+const PAGES = [];          // {id, label, icon, note, group, open()}
+const STAGE_ICONS = { robot: 'ph-robot', pod_detail: 'ph-gear-six', forklift_detail: 'ph-package' };
+const navBtn = document.getElementById('navBtn'), navPop = document.getElementById('navPop');
+function buildNav() {
+  PAGES.length = 0;
+  STAGES.forEach((st) => PAGES.push({ id: st.id, group: '3D views', icon: STAGE_ICONS[st.id] || 'ph-cube',
+    label: st.title.replace('RackLift5 Robot (current design)', 'Robot (current design)').replace('Detail: ', ''),
+    note: st.badge, open: () => selectStage(st.id) }));
+  PAGES.push({ id: 'print-parts', group: 'Documents', icon: 'ph-printer', label: 'Print & Build Parts',
+    note: 'every STL, 2D drawing and build note', open: () => openPrintParts() });
+  PAGES.push({ id: 'diagnostics', group: 'Documents', icon: 'ph-stethoscope', label: 'Diagnostics',
+    note: 'self-test, calibration, trouble codes', open: () => openDiagnostics() });
+  let html = '', group = '';
+  PAGES.forEach((p, i) => {
+    if (p.group !== group) { if (group) html += '<div class="nav-sep"></div>'; html += `<div class="nav-group">${p.group}</div>`; group = p.group; }
+    html += `<button class="nav-item" role="menuitem" data-i="${i}"><i class="ph ${p.icon}"></i>` +
+            `<span>${p.label}<small>${p.note}</small></span><i class="ph ph-check nav-check"></i></button>`;
+  });
+  navPop.innerHTML = html;
+}
+function openNav(open) {
+  navPop.hidden = !open;
+  navBtn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    const r = navBtn.getBoundingClientRect();
+    navPop.style.left = r.left + 'px';
+    navPop.style.top = (r.bottom + 6) + 'px';
+    navPop.style.minWidth = Math.max(320, r.width) + 'px';
+    (navPop.querySelector('.nav-item.current') || navPop.querySelector('.nav-item'))?.focus();
+  }
+}
+navBtn.addEventListener('click', (e) => { e.stopPropagation(); openNav(navPop.hidden); });
+navPop.addEventListener('click', (e) => {
+  const it = e.target.closest('.nav-item');
+  if (!it) return;
+  openNav(false);
+  PAGES[Number(it.dataset.i)].open();
+});
+navPop.addEventListener('keydown', (e) => {               // arrow keys move between items, Esc closes
+  const items = [...navPop.querySelectorAll('.nav-item')], k = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); items[(k + 1) % items.length].focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); items[(k - 1 + items.length) % items.length].focus(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openNav(false); });
+document.addEventListener('click', (e) => { if (!navPop.hidden && !navPop.contains(e.target)) openNav(false); });
+window.addEventListener('blur', () => openNav(false));    // a click into a 3D view (iframe) closes the menu
+function updateViewPicker(id) {
+  const p = PAGES.find((x) => x.id === id);
+  if (p) {
+    document.getElementById('navLabel').textContent = p.label;
+    document.getElementById('navIcon').className = 'ph ' + p.icon;
+  }
+  navPop.querySelectorAll('.nav-item').forEach((el) => el.classList.toggle('current', PAGES[Number(el.dataset.i)].id === id));
+}
+
 async function init() {
   const res = await fetch('/api/stages');
   STAGES = await res.json();
+  buildNav();
 
   STAGES.forEach((st) => {
     const card = document.createElement('div');
@@ -1366,19 +1685,38 @@ async function init() {
     timelineEl.appendChild(card);
   });
 
-  const hashId = window.location.hash.replace('#', '');
-  if (hashId === 'print-parts') {
-    openPrintParts();
-  } else {
-    const initialId = STAGES.some((s) => s.id === hashId) ? hashId : 'robot';
-    selectStage(initialId);
-  }
+  applyHash(true);
 }
 
-function openPrintParts() {
-  window.location.hash = 'print-parts';
+// shareable URL: #<page>[&<page state>], e.g. #print-parts&part=R46B&view=2d (the parts page owns its state)
+function applyHash(first = false) {
+  const [hashId, ...rest] = window.location.hash.replace('#', '').split('&');
+  const state = rest.join('&');
+  fromHistory = true;                                 // opening a page from the URL must not add a history step
+  try {
+    if (hashId === 'print-parts') {
+      const fr = document.getElementById('printPartsFrame');
+      openPrintParts(state);
+      if (!first && fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'rl5-apply-state', state }, location.origin);
+    } else if (hashId === 'diagnostics') {
+      openDiagnostics();
+    } else {
+      const id = STAGES.some((s) => s.id === hashId) ? hashId : 'robot';
+      selectStage(id);
+      if (first && hashId !== id) history.replaceState(null, '', '#' + id);
+    }
+  } finally { fromHistory = false; }
+}
+window.addEventListener('popstate', () => applyHash());
+
+let lastPartsState = '';                              // the parts page's state, so reopening it from the menu keeps the part
+function openPrintParts(state) {
+  if (state === undefined) state = lastPartsState;
+  setHash('#print-parts' + (state ? '&' + state : ''));
+  updateViewPicker('print-parts');
   document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
-  document.getElementById('printPartsBtn').classList.add('on');
+  const dgFr = document.getElementById('diagFrame');
+  if (dgFr) dgFr.classList.remove('active');
   document.getElementById('popoutLink').href = '/print-parts/';
   frames.forEach((fr) => fr.classList.remove('active'));
   let ppFr = document.getElementById('printPartsFrame');
@@ -1388,7 +1726,7 @@ function openPrintParts() {
     ppFr = document.createElement('iframe');
     ppFr.id = 'printPartsFrame';
     ppFr.className = 'stage-frame';
-    ppFr.src = '/print-parts/';
+    ppFr.src = '/print-parts/' + (state ? '#' + state : '');
     ppFr.addEventListener('load', () => loadingOverlay.classList.add('gone'));
     canvasStack.appendChild(ppFr);
   } else {
@@ -1396,37 +1734,52 @@ function openPrintParts() {
   }
   ppFr.classList.add('active');
 }
-document.getElementById('printPartsBtn').addEventListener('click', openPrintParts);
+
+// a 3D view asks to show a part in the catalog (click on a part)
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'rl5-open-part') return;
+  const fr = document.getElementById('printPartsFrame');
+  openPrintParts('part=' + encodeURIComponent(e.data.id));
+  if (fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'rl5-select-part', id: e.data.id }, location.origin);
+});
+// the parts page reports its state (part, 2D / 3D, group, search) so the dashboard URL can be shared as is
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'rl5-parts-state') return;
+  lastPartsState = e.data.state || '';
+  if (!location.hash.startsWith('#print-parts')) return;
+  const h = '#print-parts' + (e.data.state ? '&' + e.data.state : '');
+  if (h !== location.hash) history[e.data.push ? 'pushState' : 'replaceState'](null, '', h);
+});
+
+// DIAGNOSTICS page (sim/view_diagnostics.py): the robot's report, polled live
+function openDiagnostics() {
+  setHash('#diagnostics');
+  updateViewPicker('diagnostics');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  document.getElementById('popoutLink').href = '/diagnostics/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  const ppFr = document.getElementById('printPartsFrame');
+  if (ppFr) ppFr.classList.remove('active');
+  let dgFr = document.getElementById('diagFrame');
+  if (!dgFr) {
+    dgFr = document.createElement('iframe');
+    dgFr.id = 'diagFrame';
+    dgFr.className = 'stage-frame';
+    dgFr.src = '/diagnostics/';
+    canvasStack.appendChild(dgFr);
+  }
+  loadingOverlay.classList.add('gone');
+  dgFr.classList.add('active');
+}
 
 document.querySelectorAll('.fbtn').forEach((btn) => {
   btn.addEventListener('click', () => applyFilter(btn.dataset.filter));
 });
 
-document.getElementById('prevBtn').addEventListener('click', () => {
-  const vis = STAGES.filter((s) => activeFilter === 'all' || s.category === activeFilter);
-  const idx = vis.findIndex((s) => s.id === activeId);
-  if (idx > 0) selectStage(vis[idx - 1].id);
-});
-document.getElementById('nextBtn').addEventListener('click', () => {
-  const vis = STAGES.filter((s) => activeFilter === 'all' || s.category === activeFilter);
-  const idx = vis.findIndex((s) => s.id === activeId);
-  if (idx >= 0 && idx < vis.length - 1) selectStage(vis[idx + 1].id);
-});
-window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
-  if (e.key === 'ArrowLeft') document.getElementById('prevBtn').click();
-  if (e.key === 'ArrowRight') document.getElementById('nextBtn').click();
-});
 
 document.getElementById('collapseBtn').addEventListener('click', () => asideEl.classList.add('collapsed'));
 document.getElementById('reopenBtn').addEventListener('click', () => asideEl.classList.remove('collapsed'));
 
-poolBtn.addEventListener('click', () => {
-  maxLiveFrames = maxLiveFrames === 1 ? 3 : 1;
-  poolBtn.textContent = maxLiveFrames === 3 ? 'Keep: 3' : 'Live: 1';
-  poolBtn.classList.toggle('on', maxLiveFrames === 3);
-  if (activeId) touchLru(activeId);
-});
 
 init();
 </script>
@@ -1569,6 +1922,13 @@ def make_handler(manifest: list, print_parts: list, print_by_rel: dict, svg_by_n
 
             if path == "/print-parts" or path == "/print-parts/":
                 return self._send_bytes(print_html_bytes, "text/html; charset=utf-8", "no-cache")
+
+            if path == "/diagnostics" or path == "/diagnostics/":
+                return self._send_bytes(DIAG_HTML.encode("utf-8"), "text/html; charset=utf-8", "no-cache")
+
+            if path == "/api/diag":
+                body, _found = read_report()
+                return self._send_bytes(body, "application/json; charset=utf-8", "no-store")
 
             if path == "/api/print-parts":
                 return self._send_bytes(print_bytes, "application/json; charset=utf-8", "no-cache")

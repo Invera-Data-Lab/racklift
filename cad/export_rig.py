@@ -18,7 +18,8 @@ Groups (what moves together; the sim and the robot view place each group the sam
   leg.fixed / leg.servo / leg.carriage / leg.climb   one swivel leg (pod frame), instanced for H1 and H2
   load                 the reference load (skid)
 
-Colours, metalness and roughness come from sim/view_robot.py (its `mats` / `cpMats`), so the look is set in one place.
+Colours, metalness and roughness come from sim/view_robot.py (its `mats` / `cpMats`), so the look is set in one place;
+each part's "label" (shown when the mouse hovers the part in the sim) is its row in that view's parts tree (`TREE`).
 Masses: volume of the full-detail STL x density of the part's material class (PETG parts at the print preset's
 effective fill), or a fixed value from MASS_OVERRIDES_KG for bought parts. All masses are ESTIMATES: weigh real parts.
 """
@@ -39,7 +40,7 @@ OUT = os.path.join(BUILD, "rig", "robot_rig.json")
 POD, FULL = "meshes_t_slot_option1", "meshes_forklift_robot_full"
 
 GROUPS = {
-    "world": [(FULL, k) for k in ("rails_vert", "racks_vert", "rails_horiz", "racks_horiz", "crossings_fixed", "rack_mounts",
+    "world": [(FULL, k) for k in ("rails_vert", "racks_vert", "rails_horiz", "racks_horiz", "crossings_fixed", "rack_mounts_cross", "rack_mounts_vert", "rack_mounts_horiz",
                                   "rack_mount_hw", "crossing_magnets", "rack_bays")],
     "crossing.turn": [(POD, k) for k in ("xp_rail", "xp_rack", "xp_rotor", "xp_pivot_608zz", "xp_pivot_m8_stack",
                                          "xp_rotor_screws", "xp_stop_pin", "xp_tnuts")],
@@ -106,6 +107,26 @@ def viewer_colours() -> dict:
     return out
 
 
+DEADBOLT_KEYS = ("cp_bracket", "cp_tnuts", "cp_m5_bolts", "cp_piv_pin", "cp_spring", "cp_pin", "cp_rocker", "cp_roller")
+
+
+def tree_labels() -> dict:
+    """{part key: parts-tree row label} from the robot view's TREE / podSpec / crossSpec rows (`{ label: '...', parts: [...] }`).
+    Keys written as `sc + '/carriage_pod'` or mapped with `.map(k => key + '/' + k)` lose their scope (H1 / X_b0_lo ...):
+    the sim adds the instance name itself."""
+    src = open(os.path.join(ROOT, "sim", "view_robot.py")).read()
+    src = src[src.index("// ---- parts tree"):src.index("const tree = new PartTree")]
+    out = {}
+    for m in re.finditer(r"\{\s*label:\s*'([^']+)'[^{}]*?parts:\s*\[([^\]]*)\]", src):
+        for key in re.findall(r"'/?([A-Za-z0-9_]+)'", m.group(2)):
+            out.setdefault(key, m.group(1))
+    if "deadbolt" in out:                                     # crossSpec lists the whole deadbolt as one holder
+        for k in DEADBOLT_KEYS:
+            out.setdefault(k, out["deadbolt"])
+            out.setdefault(k + "_locked", out["deadbolt"])
+    return out
+
+
 def volume_cm3(path: str) -> float:
     m = trimesh.load(path, force="mesh")
     if m.is_volume:
@@ -115,6 +136,7 @@ def volume_cm3(path: str) -> float:
 
 def main():
     colours = viewer_colours()
+    labels = tree_labels()
     parts, missing = [], []
     for group, items in GROUPS.items():
         for folder, key in items:
@@ -129,10 +151,14 @@ def main():
             hexc, opacity, metalness, roughness = colours.get(key, ("#9aa5b4", 1.0, 0.0, 0.42))
             p = {"key": key, "group": group, "mesh": f"full/{folder}/{key}.glb", "mesh_light": f"light/{folder}/{key}.glb",
                  "color": hexc, "opacity": opacity, "metalness": metalness, "roughness": roughness,
-                 "material": mat if key not in MASS_OVERRIDES_KG else "bought", "mass_kg": round(mass, 4)}
+                 "material": mat if key not in MASS_OVERRIDES_KG else "bought", "mass_kg": round(mass, 4),
+                 "label": labels.get(key, key)}
             if key in PINION_CENTRES:
                 p["pivot_mm"] = PINION_CENTRES[key]
             parts.append(p)
+    unlabelled = [p["key"] for p in parts if p["label"] == p["key"]]
+    if unlabelled:
+        print("warning: parts not in the robot view's parts tree (hover shows the key):", ", ".join(unlabelled))
     if missing:
         raise SystemExit("missing meshes (run the builders, then `pixi run light-models`): " + ", ".join(missing))
 

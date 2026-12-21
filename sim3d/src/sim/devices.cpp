@@ -72,12 +72,31 @@ void LoadCell::update(double t, double true_g, Fidelity f, Rng& rng) {
     raw = long(std::lround(value_g * counts_per_g));
 }
 
-// ------------------------------------------------------------------ Hall sensor
-void HallSensor::update(double dx_mm, double dz_mm, Fidelity f) {
-    const double d = std::hypot(dx_mm + (f == Fidelity::Realistic ? offset_mm : 0.0), dz_mm);
-    if (f == Fidelity::Ideal) { state = d <= on_mm; return; }
-    if (!state && d <= on_mm) state = true;                       // hysteresis: on closer than off
-    else if (state && d >= off_mm) state = false;
+// ------------------------------------------------------------------ 49E pair (P08)
+// Each IC sees the magnet's field as a bell over distance: V = 2.5 + zero + peak * exp(-(d / sigma)^2). IC A sits
+// spacing / 2 on the -x side of the pair's centre, B on the +x side, so V_A - V_B crosses ~0 over the magnet and is
+// close to linear for a few mm either side (~0.43 V/mm with the defaults).
+void LinearHall::update(double dx_mm, double dz_mm, Fidelity f, Rng& rng) {
+    for (int ic = 0; ic < 2; ++ic) {
+        const double pos = dx_mm + (ic == 0 ? -0.5 : 0.5) * spacing_mm;
+        const double d2 = (pos * pos + dz_mm * dz_mm) / (sigma_mm * sigma_mm);
+        double val = 2.5 + zero_v[ic] + peak_v * std::exp(-d2);
+        if (f == Fidelity::Realistic) val += noise_v * rng.gauss();
+        v[ic] = std::clamp(val, 0.0, 5.0);
+    }
+}
+
+// ------------------------------------------------------------------ A3144 switch (P09)
+void HallSwitch::update(double pod_deg, Fidelity f) {
+    const double d = std::abs(pod_deg - at_deg);
+    if (f == Fidelity::Ideal) { state = d <= window_deg; return; }
+    if (!state && d <= window_deg) state = true;
+    else if (state && d > window_deg + hyst_deg) state = false;
+}
+
+// ------------------------------------------------------------------ motor thermal model
+void Thermal::update(double watts, double dt) {
+    temp_c += (watts - (temp_c - ambient_c) / rth_k_w) / cth_j_k * dt;
 }
 
 // ------------------------------------------------------------------ limit switch

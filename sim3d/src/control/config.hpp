@@ -54,6 +54,14 @@ struct Config {
     ForkConfig fork;
     double load_present_g = 50.0;                           // load cell above this = carrying a load
     double debounce_s = 0.010;                              // switches and Hall inputs must be stable this long
+    // calibration + diagnostics
+    double cal_ref_load_g = 500.0;                          // reference load used for the load-cell span (on b0 s1)
+    double hot_c = 75.0, cool_c = 60.0;                     // motor temperature: pause above hot_c until below cool_c
+    double servo_us_min = 500.0, servo_us_max = 2500.0;     // PWM range the servos accept
+    double servo_us_at_0 = 600.0;                           // nominal pulse for pod 0 deg (horn fitted true)
+    double servo_us_per_pod_deg = 20.0;                     // nominal: 180 deg servo over 1800 us, 1:2 to the pod
+    double centre_tol_mm = 0.3;                             // horizontal centring on a crossing (49E)
+    double hall_present_v = 0.25;                           // 49E pair mean above 2.5 V + this = crossing magnet seen
     double step_timeout_s = 20.0;                           // any single motion step
 };
 

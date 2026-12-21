@@ -29,4 +29,19 @@ struct Report {
 Report make_report(const Rig& rig, const RobotParams& p, const SimHal& hal, const control::Status& st,
                    double sim_seconds, int tasks_expected);
 
+// Diagnostics (docs/plans/calibration-diagnostics.md): what CALIBRATE should have found on this simulated robot,
+// from its Assembly, next to what it did find.
+struct CalTruth {
+    std::string name;
+    double truth[2] = {0, 0}, found[2] = {0, 0};
+    int n = 2;                 // 1: one value (fork, load cell)
+    double tol = 0;            // |found - truth| within this = OK
+    bool ok() const;
+};
+std::vector<CalTruth> calibration_truth(const RobotParams& p, const control::Config& cfg, const SimHal& hal, const control::Calibration& cal);
+// the controller's report (schema racklift5.diag/1) + a "sim" block: fidelity, assembly, truth vs found
+std::string diag_json(const control::Controller& ctl, const RobotParams& p, const SimHal& hal, const std::string& source);
+std::string diag_text(const control::Controller& ctl, const RobotParams& p, const SimHal& hal);   // for the terminal
+bool write_file(const std::string& path, const std::string& text);      // creates the folder; false on error
+
 }  // namespace rl::sim
