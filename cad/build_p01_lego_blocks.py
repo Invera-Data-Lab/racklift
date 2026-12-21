@@ -266,9 +266,14 @@ def build_p01_lego_blocks() -> dict[str, dict]:
     asm = bd.Compound(children=[l1, l2, l3, l4, key_2a, key_2b], label="P01_Lego_Blocks_Assembly")
     bd.export_step(asm, os.path.join(OUT_DIR, "P01_lego_assembly_ref.step"))
 
-    with open(os.path.join(OUT_DIR, "manifest.json"), "w", encoding="utf-8") as mf:
-        json.dump(manifest, mf, indent=2)
-    print(f"Wrote {len(manifest)} LEGO blocks + manifest.json to {OUT_DIR}")
+    man_path = os.path.join(OUT_DIR, "manifest.json")
+    existing = []
+    if os.path.isfile(man_path):
+        with open(man_path, encoding="utf-8") as mf:
+            existing = [e for e in json.load(mf) if not e.get("id", "").startswith("P01-")]
+    with open(man_path, "w", encoding="utf-8") as mf:
+        json.dump(manifest + existing, mf, indent=2)
+    print(f"Wrote {len(manifest)} P01 LEGO blocks into {man_path}")
     return {m["id"]: m for m in manifest}
 
 
