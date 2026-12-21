@@ -373,11 +373,8 @@ def build_all_specs() -> list[dict]:
     picker_orig = OB.build_tray_and_picker()
     _, col_plug = OB.build_column_stub_and_plug()
     o1 = O1.build_assembled_parts()
-    s_fix, _, _, _, p08_bkt = DL.build_sensors_and_magnets()
-    p09_raw = s_fix.solids()[0]
-    bb09 = p09_raw.bounding_box()
-    p09_bkt = p09_raw.moved(bd.Location((-0.5 * (bb09.min.X + bb09.max.X), -0.5 * (bb09.min.Y + bb09.max.Y), -bb09.min.Z)))
-    bd.export_stl(p09_bkt, os.path.join(ROOT, "models/components/option1_dual_legs/opt1_P09_swivel_sensor_bridge.stl"), tolerance=0.01, angular_tolerance=0.1)
+    _, _, _, _, p08_bkt = DL.build_sensors_and_magnets()
+    # P09 (printed swivel end-stop bridge) is retired: the P09 sensor PCB (pcb/p09_board) holds the A3144s now
     _, col_end_plugs = DL.build_anti_crush_inserts()
     p10_up_raw, p10_lo_raw, _ = OF.build_leg_protective_covers()
     metal = _build_metal_shop_shapes()
@@ -505,13 +502,9 @@ def build_all_specs() -> list[dict]:
          "rel_path": "models/components/t_slot_option1/opt1_shaft_retainer.stl", "shape": o1["retainer"],
          "key_dims": ["Size: 10.0 x 2.5 x 10.0 mm", "Axial M3 x 12 bolt bore"]},
         {"id": "P08", "mark": "P08", "short_title": "Hall Sensor Bracket", "name": "49E Differential Hall Dual-Fang Bracket",
-         "process": "3D PRINT (FDM)", "qty": 2, "material": "PETG (0.15mm, 4 walls, 100%)", "notes": "Holds 2x TO-92S 49E sensors 8.0 mm apart on MT0134.",
+         "process": "3D PRINT (FDM)", "qty": 2, "material": "PETG (0.15mm, 4 walls, 100%)", "notes": "Clamps on MT0134; its tip carries the P08 sensor PCB (2x 49E lap-soldered underneath) on 1x M2 x 6 brass screw.",
          "rel_path": "models/components/option1_dual_legs/opt1_crossing_sensor_bracket.stl", "shape": p08_bkt,
-         "key_dims": ["Fang pitch: 8.0 mm c/c", "MT0134 clamp: 1x M3 x 12 + nut"]},
-        {"id": "P09", "mark": "P09", "short_title": "Swivel End-Stop Bridge", "name": "A3144 Swivel End-Stop Sensor Bridge (0° / 90°)",
-         "process": "3D PRINT (FDM)", "qty": 2, "material": "PETG (0.15mm, 100% infill)", "notes": "Mounts on P04 underside; holds 2x A3144 at (-11.0, +-11.0).",
-         "rel_path": "models/components/option1_dual_legs/opt1_P09_swivel_sensor_bridge.stl", "shape": p09_bkt,
-         "key_dims": ["Holds 2x TO-92S A3144 switches", "Detects P01 Ø3x1.8 magnet at 0°/90°"]},
+         "key_dims": ["Fang pitch: 8.0 mm c/c (on the P08 sensor PCB)", "MT0134 clamp: 1x M3 x 12 + nut", "Tip cut to Z -25.2 for the PCB + M2 pilot hole"]},
 
         # --- Hoods & Crossings ---
         {"id": "P10-UP", "mark": "P10-UP", "short_title": "Upper Leg Hood", "name": "Upper Leg Protective Hood",
@@ -595,21 +588,35 @@ def main():
     os.makedirs(OUT_SVG_DIR, exist_ok=True)
     os.makedirs(OUT_DXF_DIR, exist_ok=True)
     specs = build_all_specs()
-    manifest = []
+    manifest, failed = [], []
+    man_path = os.path.join(OUT_SVG_DIR, "manifest.json")
+    try:                                                  # a part that fails keeps its last good sheet in the manifest
+        previous = {m["id"]: m for m in json.load(open(man_path, encoding="utf-8"))}
+    except (OSError, ValueError, KeyError, TypeError):
+        previous = {}
     for sp in specs:
         rel_p = sp.get("rel_path", "")
         if rel_p.startswith("models/components/metal_shop/") and rel_p.endswith(".stl"):
             stl_out = os.path.join(ROOT, rel_p)
             os.makedirs(os.path.dirname(stl_out), exist_ok=True)
             bd.export_stl(sp["shape"], stl_out, tolerance=0.01, angular_tolerance=0.1)
-        info = generate_drawing(sp)
+        try:
+            info = generate_drawing(sp)
+        except Exception as e:                            # one broken part must not stop every other sheet
+            failed.append(f"{sp.get('id')}: {e}")
+            print(f"  [FAILED          ] {sp.get('id'):8s} -> {e} (keeping its previous sheet)")
+            if sp.get("id") in previous:
+                manifest.append(previous[sp["id"]])
+            continue
         manifest.append(info)
         d = info["bbox_mm"]
         print(f"  [{info['process']:16s}] {info['id']:8s} -> {info['svg_rel']} ({d[0]} x {d[1]} x {d[2]} mm @ {info['scale']})")
-    man_path = os.path.join(OUT_SVG_DIR, "manifest.json")
     with open(man_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
-    print(f"Generated {len(manifest)} ISO engineering SVG/DXF sheets -> {OUT_SVG_DIR}")
+    print(f"Generated {len(manifest) - len(failed)} ISO engineering SVG/DXF sheets -> {OUT_SVG_DIR}")
+    if failed:
+        print("FAILED (previous sheets kept):\n  " + "\n  ".join(failed))
+        sys.exit(1)
 
 
 if __name__ == "__main__":

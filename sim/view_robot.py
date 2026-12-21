@@ -4,7 +4,8 @@ Dual Option 1 swivel legs (H1 upper, H2 lower, mirrored) with the deadbolt trigg
 collar + battery pod, load-cell tray, the embedded CNC4759-A two-stage forklift, and the rack: 2020 rails + in-slot
 racks, 4 crossing turntables with the Center-Presence deadbolt, mounts and the 2-bay shelf racks.
 
-Hovering a part shows its tree label next to the cursor (sim/web/hover_label.js).
+Hovering a part shows its tree label next to the cursor (sim/web/hover_label.js); a click opens it in Print & Build Parts.
+The exploded view is a step-by-step disassembly in service order (sim/web/disassembly.js, DISASSEMBLY below; ?explode=N).
 Every part is listed in a parts tree (sim/web/part_tree.js) grouped as Robot > Legs > H1 > ... and Rack > Crossings
 > ...; each group can be shown solid, ghosted, hidden or isolated. The auto cycle (pick at bay 0, swivel, place at
 bay 1) and the sliders drive the same kinematics as the builders' collision checks.
@@ -77,6 +78,9 @@ HTML = r"""<!doctype html>
   .seg .lbl { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; color: #94a3b8; font-size: 11px; background: #1b2230; }
   .sl { display: grid; grid-template-columns: 16px 52px minmax(0, 1fr) 74px; gap: 6px; align-items: center; margin: 6px 0; }
   .sl .ph { color: #94a3b8; }
+  .exp-step { font-size: 11px; color: #cbd5e1; background: #151c28; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;
+              padding: 6px 8px; margin: 2px 0 6px; min-height: 30px; line-height: 1.4; }
+  .exp-step b { color: #f8fafc; } .exp-step small { color: #94a3b8; display: block; }
   .sl label { color: #cbd5e1; font-size: 11px; white-space: nowrap; }
   .sl span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: #e2e8f0; font-size: 11px; white-space: nowrap; }
 </style>
@@ -128,14 +132,17 @@ HTML = r"""<!doctype html>
   </div>
 
   <div class="sec">
-    <div class="sec-title">2. Exploded Assembly View</div>
-    <div class="sl" title="Exploded view: 0 .. 100 %"><i class="ph ph-arrows-out-cardinal"></i><label for="exp-sl">Explode</label>
-      <input id="exp-sl" type="range" min="0" max="100" step="1" value="0" oninput="setExplode(Number(this.value))"/><span id="exp-val">0%</span></div>
+    <div class="sec-title">2. Disassembly (service order · backwards = assembly)</div>
+    <div class="sl" title="Drag through the disassembly steps"><i class="ph ph-arrows-out-cardinal"></i><label for="exp-sl">Step</label>
+      <input id="exp-sl" type="range" min="0" max="1" step="0.01" value="0" oninput="setExplode(Number(this.value))"/><span id="exp-val">0 / 0</span></div>
+    <div id="exp-step" class="exp-step">Assembled</div>
     <div class="tools">
       <div class="seg" style="flex:1">
-        <button id="e-0" class="active" style="flex:1" onclick="setExplode(0)" title="Assembled (0 %)"><i class="ph ph-cube"></i> 0%</button>
-        <button id="e-50" style="flex:1" onclick="setExplode(50)" title="Half exploded (50 %)"><i class="ph ph-circle-half"></i> 50%</button>
-        <button id="e-100" style="flex:1" onclick="setExplode(100)" title="Fully exploded (100 %)"><i class="ph ph-arrows-out"></i> 100%</button>
+        <button id="e-0" class="active" style="flex:1" onclick="explodeTo(0)" title="Assembled"><i class="ph ph-cube"></i></button>
+        <button style="flex:1" onclick="explodeStep(-1)" title="Previous step (assemble one part)"><i class="ph ph-caret-left"></i></button>
+        <button id="e-play" style="flex:1" onclick="explodePlay()" title="Play the disassembly step by step"><i class="ph ph-play"></i></button>
+        <button style="flex:1" onclick="explodeStep(1)" title="Next step (remove one part)"><i class="ph ph-caret-right"></i></button>
+        <button id="e-100" style="flex:1" onclick="explodeTo(dis.length)" title="Fully apart"><i class="ph ph-arrows-out"></i></button>
       </div>
     </div>
   </div>
@@ -167,6 +174,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PartTree } from '/web/part_tree.js';
 import { HoverLabel, labelsFromTree } from '/web/hover_label.js';
+import { Disassembly } from '/web/disassembly.js';
 
 const BAY_P = 76 * Math.PI * 1.5; // 358.14 mm
 const JZ_LO = 90.0;
@@ -241,7 +249,7 @@ const mats = {
   rack_bays: mat(0x64748b, { transparent: true, opacity: 0.22, depthWrite: false }),
   rack_mounts_cross: mat(0xfb7185, { metalness: 0.55 }), rack_mounts_vert: mat(0xf43f5e, { metalness: 0.55 }),
   rack_mounts_horiz: mat(0xfda4af, { metalness: 0.55 }), rack_mount_hw: mat(0xcbd5e1, { metalness: 0.90 }),
-  sensors_pod_fixed: mat(0x06b6d4), sensors_pod_turn: mat(0x06b6d4), sensors_hardware: mat(0xcbd5e1, { metalness: 0.90 }),
+  sensors_pod_fixed: mat(0x2f6f4f), sensors_pod_turn: mat(0x06b6d4), sensors_hardware: mat(0xcbd5e1, { metalness: 0.90 }),   // fixed = the P09 sensor PCB (board green)
   leg_hood_upper: mat(0xa855f7, { transparent: true, opacity: 0.38, depthWrite: false }),
   leg_hood_lower: mat(0x9333ea, { transparent: true, opacity: 0.38, depthWrite: false }),
   crossing_magnets: mat(0xe11d48, { metalness: 0.70 }),
@@ -418,7 +426,7 @@ regBody('battery_pack', batGroup, mats.battery_pack);
 
 let mode = 'auto', poseX = 0, poseZ = 0, swL = 0, swU = 0, forkMm = 0;
 let tx = 0, tz = 0, tsw = 0, tFork = 0;
-let animSpeed = 1.0, explodeK = 0.0, carryingLoad = false, loadBayX = 0.0, loadShelfZ = 0.0;
+let animSpeed = 1.0, carryingLoad = false, loadBayX = 0.0, loadShelfZ = 0.0;
 if (new URLSearchParams(location.search).has('still')) { mode = 'manual'; animSpeed = 0; }   // ?still=1: hold at home
 const BAYS = [0.0, BAY_P];
 const crossAng = { b0_lo: 0, b0_up: 0, b1_lo: 90, b1_up: 90 };
@@ -535,29 +543,130 @@ window.setPose = (axis, val) => {
 
 window.setSpeed = (v) => { animSpeed = v; document.getElementById('spd-val').textContent = v.toFixed(1) + '×'; };
 
-window.setExplode = (pct) => {
-  const val = Math.max(0, Math.min(100, Number(pct)));
-  explodeK = val / 100.0;
-  const k = explodeK;
-  document.getElementById('exp-sl').value = val;
-  document.getElementById('exp-val').textContent = Math.round(val) + '%';
-  ['0', '50', '100'].forEach(p => { const el = document.getElementById('e-' + p); if (el) el.classList.toggle('active', Math.round(val) === Number(p)); });
-
-  lowerHub.hubPos.position.set(0, 0, JZ_LO - 20 * k);
-  upperHub.hubPos.position.set(0, 0, JZ_UP + 20 * k);
-  hoodUpperHolder.position.set(0, -68 * k, 20 * k);
-  hoodLowerHolder.position.set(0, -68 * k, -20 * k);
-  plugGroup.position.set(0, 0, 35 * k);
-  bodyMeshes.body_collar.position.set(0, -45 * k, 0);
-  bodyMeshes.body_fasteners.position.set(0, -90 * k, 0);
-  bodyMeshes.tray_boom.position.set(60 * k, 0, -22 * k);
-  bodyMeshes.load_cell.position.set(60 * k, 0, 18 * k);
-  bodyMeshes.live_wishbone.position.set(60 * k, 0, 52 * k);
-  forkGroup.position.set(60 * k, 0, 125 * k);
-  bodyMeshes.battery_pod.position.set(-60 * k, 0, 0);
-  bodyMeshes.battery_pack.position.set(-60 * k, 0, 52 * k);
-  bodyMeshes.battery_lid.position.set(-60 * k, 0, 102 * k);
+// ---- disassembly: the order the robot really comes apart (service order); backwards it is the assembly order.
+// Directions are each part's real removal path, in its parent's frame: robot frame for the body and forklift (x along
+// the rail, +y towards the rack = fork reach, z up), pod frame for the legs (+z = swivel axis towards P04 / the column,
+// +y = motor side, -y = pinion side; H2 is the same leg turned over, so its directions mirror by themselves).
+const H = (k) => HOLDERS[k] || [];
+const both = (k) => [...H('H1/' + k), ...H('H2/' + k)];
+const Z = [0, 0, 1], NZ = [0, 0, -1], Y = [0, 1, 0], NY = [0, -1, 0], X = [1, 0, 0], NX = [-1, 0, 0];
+const SCREWS = [0, 0.45], PART = [0.3, 1];          // fasteners leave first, then the part
+const CROSSINGS = ['X_b0_lo', 'X_b0_up', 'X_b1_lo', 'X_b1_up'];
+const allX = (k) => CROSSINGS.flatMap((sc) => H(sc + '/' + k));      // one part on all 4 crossings (turntable frame)
+const DISASSEMBLY = [
+  { title: 'Load (skid) off the forklift tray', detail: 'lift the load off', moves: [{ objs: [refLoadMesh], dir: Z }] },
+  { title: 'Robot off the rack, onto the bench', detail: 'park on bay 0 crossings, take the robot off the rails (the steps below are bench work)', moves: [
+    { objs: [robotGroup], dir: NY }] },
+  { title: 'R58 centre-bay shroud', detail: 'undo 4x M2 x 14 top corner + 2x M3 x 10 front screws, lift off', moves: [
+    { objs: [fBayCovHwMesh], dir: Z, at: SCREWS }, { objs: [fBayCovMesh], dir: Z, at: PART }] },
+  { title: 'R56 top motor + fork-tail cover', detail: 'undo 8x M3 x 10 (6 into R46B, 2 into the R46A stop wall), lift off', moves: [
+    { objs: [fCoverHwMesh], dir: Z, at: SCREWS }, { objs: [fCoverMesh], dir: Z, at: PART }] },
+  { title: 'R57 hold-down guide rails', detail: 'undo 5x M2 x 14 per side, lift off (frees the R50 MGN wings)', moves: [
+    { objs: [fHoldHwMesh], dir: Z, at: SCREWS }, { objs: [fHoldMesh], dir: Z, at: PART }] },
+  { title: 'R51 / R52 stage-2 fork tines', detail: 'slide forward off the front end of the rails', moves: [
+    { objs: [fTinesMesh], dir: Y }] },
+  { title: 'R50 stage-1 carriage + T8 nut + R54 / R55 pinions', detail: 'wind the T8 nut off the lead screw, slide the carriage forward', moves: [
+    { objs: [fMidMesh, fNutMesh, fFastMesh, fPinLMesh, fPinRMesh], dir: Y }] },
+  { title: 'Fork limit switches (KW4-3Z-3)', detail: 'unscrew, lift out', moves: [{ objs: [fSwMesh], dir: Z }] },
+  { title: 'NEMA 17 + T8 lead screw + KP08', detail: 'lift the drive out of R46B', moves: [{ objs: H('fork_drive'), dir: Z }] },
+  { title: 'R47 / R48 base guide rails', detail: 'undo the 2x M2 x 14 + 4x M2 x 4 anchors per rail, lift off R46A', moves: [
+    { objs: H('fork_base_rails'), dir: Z }] },
+  { title: 'R53 under-tray tie plate', detail: 'undo 4x M3 x 14 + 2x M5 KP08 bolts, drop it out underneath', moves: [
+    { objs: [fTieMesh], dir: NZ }] },
+  { title: 'R46B rear motor cradle', detail: 'undo the 2x M3 x 14 wall bolts, pull back off the 2 shear tenons', moves: [
+    { objs: [fRearCradleMesh], dir: NY }] },
+  { title: 'R46A forklift deck (tray)', detail: 'undo 4x M4 x 14 into the live wishbone, lift off', moves: [
+    { objs: H('compartment_deck'), dir: Z }] },
+  { title: 'R45 live wishbone', detail: 'undo 2x M4 x 16 into the load cell live end, lift off', moves: [
+    { objs: H('live_wishbone'), dir: Z }] },
+  { title: 'TAL220 load cell', detail: 'undo 2x M5 x 20 into the R41 boom, lift off', moves: [
+    { objs: H('load_cell'), dir: Z }] },
+  { title: 'R43 battery lid + battery pack', detail: 'lift the lid, take the pack out', moves: [
+    { objs: H('battery_lid'), dir: Z, at: [0, 0.6] }, { objs: H('battery_pack'), dir: Z, at: [0.35, 1] }] },
+  { title: 'R41 tray boom + R42 battery pod', detail: 'undo the collar-wing M4 bolts, slide both off sideways', moves: [
+    { objs: H('body_fasteners'), dir: NY, at: SCREWS },
+    { objs: H('tray_boom'), dir: X, at: PART }, { objs: H('battery_pod'), dir: NX, at: PART }] },
+  { title: 'P10-UP / P10-LO leg hoods', detail: 'undo 2x M3 x 14 per hood (into the P04 cheeks), pull off', moves: [
+    { objs: [hoodUpperHolder], dir: Z }, { objs: [hoodLowerHolder], dir: NZ }] },
+  { title: 'Climb drive, both legs: P03 cover, 623ZZ, retainer, P06 pinion', detail: 'undo the 3x M3 cover screws and the M3 in the shaft tip, pull everything off the shaft (-y)', moves: [
+    { objs: both('pinion_cover'), dir: NY, at: [0, 0.6] }, { objs: both('bearing_pinion'), dir: NY, at: [0.1, 0.7] },
+    { objs: both('screw_pinion'), dir: NY, at: [0.1, 0.7] }, { objs: both('retainer'), dir: NY, at: [0.25, 0.85] },
+    { objs: both('pinion'), dir: NY, at: [0.4, 1] }] },
+  { title: 'Climb motor, both legs: P02 cap + 4632-370', detail: 'undo 4x M3 x 12 PT + the 3 clamp bolts, P02 off, slide the motor out (+y)', moves: [
+    { objs: both('screws_cap'), dir: Y, at: SCREWS }, { objs: both('motor_cap'), dir: Y, at: [0.25, 0.8] },
+    { objs: [...both('motor_housing'), ...both('motor_shaft')], dir: Y, at: [0.5, 1] }] },
+  { title: 'Swivel axle, both legs: M4 end screws + axle + spacers', detail: 'undo both M4 x 10, push the axle out of the top', moves: [
+    { objs: both('m8_hardware'), dir: Z }] },
+  { title: 'Carriage, both legs: P01 + MT0134 plate + V-wheels + cam + P08', detail: 'the turning carriage comes away from P04 (off the 608ZZ pair)', moves: [
+    { objs: ['carriage_pod', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'cp_pod_cam', 'sensors_pod_turn', 'sensors_hardware', 'motor_housing',
+             'motor_cap', 'screws_cap', 'motor_shaft', 'pinion', 'retainer', 'screw_pinion', 'bearing_pinion', 'pinion_cover']
+             .flatMap((k) => both(k)).filter((h) => h.parent && h.parent !== lowerHub.climbPivot && h.parent !== upperHub.climbPivot)
+             .concat([lowerHub.climbPivot, upperHub.climbPivot]), dir: NZ }] },
+  { title: 'Swivel servo, both legs: P05 20T gear, horn, TD-8125MG', detail: 'undo the horn screws and the spline screw, gear off, 4x M3 x 14 PT, servo out', moves: [
+    { objs: [...both('gear_20t'), ...both('alum_horn'), ...both('servo_spline'), ...both('fasteners_gear')], dir: NZ, at: [0, 0.6] },
+    { objs: both('servo_body'), dir: NZ, at: [0.4, 1] }] },
+  { title: 'P04 body mounts off the column (both legs)', detail: 'undo 4x M4 x 35 per leg through the column, take P04 + 608ZZ pair + the P09 sensor PCB away', moves: [
+    { objs: [...both('body_mount'), ...both('bearing_bot'), ...both('bearing_top'), ...both('fasteners_fixed'), ...both('sensors_pod_fixed')], dir: NZ }] },
+  { title: 'R40 body collar', detail: 'with the upper leg off, slide the collar up off the column', moves: [
+    { objs: H('body_collar'), dir: Z }] },
+  // ---- rack. Crossing turntable frame: x along the turning rail piece, +z = pivot axis towards the robot side
+  { title: 'Crossing turntables off their pivots (all 4)', detail: 'undo the M8 nyloc + washer + disc spring at the back of the bracket, pull the turntable off; the 608ZZ pair stays in the M11 housing', moves: [
+    { objs: ['xp_rail', 'xp_rack', 'xp_rotor', 'xp_rotor_screws', 'xp_stop_pin', 'xp_tnuts', 'xp_pivot_m8_stack', 'deadbolt'].flatMap(allX), dir: Z }] },
+  { title: 'Center-Presence deadbolts off the rail pieces', detail: 'undo 2x M5 (XP-LBK into the rail T-slot), slide the deadbolt assembly (guide, rocker, pin, spring) out along the slot', moves: [
+    { objs: allX('deadbolt'), dir: X }] },
+  { title: 'Rotor discs, stop pins + T-nuts off the rail pieces', detail: 'undo 2x M5 x 10 rotor screws and the M5 stop pin; the M8 bolt + spacers come out with the rotor', moves: [
+    { objs: ['xp_rotor', 'xp_rotor_screws', 'xp_stop_pin', 'xp_tnuts', 'xp_pivot_m8_stack'].flatMap(allX), dir: NZ }] },
+  { title: 'In-slot rack segments out of the turning rail pieces', detail: 'slide each XP-RCK out of its rail slot', moves: [
+    { objs: allX('xp_rack'), dir: NX }] },
+  { title: '608ZZ pivot pairs out of the M11 housings', detail: 'press the preloaded pair out towards the front', moves: [
+    { objs: allX('xp_pivot_608zz'), dir: Z }] },
+  // ---- rack, world frame: x along the horizontal rails, +y into the rack (towards the shelf frames), z up
+  { title: 'In-slot racks out of the 2020 rails', detail: 'slide the horizontal racks (RK-H*) out along x and the vertical racks (RK-V*) out of the top', moves: [
+    { objs: H('racks_horiz'), dir: X }, { objs: H('racks_vert'), dir: Z }] },
+  { title: 'Rails + fixed crossing brackets off the standoffs', detail: 'undo the M5 T-slot bolts and M6 bracket bolts, take the rails and the FX-BKT brackets (with their magnets) off forwards', moves: [
+    { objs: H('rack_mount_hw'), dir: NY, at: SCREWS },
+    { objs: [...H('rails_horiz'), ...H('rails_vert')], dir: NY, at: PART },
+    { objs: [...H('crossings_fixed'), ...H('crossing_magnets')], dir: NY, at: PART }] },
+  { title: 'Standoffs off the rack posts', detail: 'crossing standoff brackets, vertical tie-arms and horizontal standoffs come off forwards; the 2-bay shelf frames are left', moves: [
+    { objs: [...H('rack_mounts_cross'), ...H('rack_mounts_vert'), ...H('rack_mounts_horiz')], dir: NY }] },
+];
+// zones: the robot's bench steps stack among themselves, the rack's among themselves; the first two steps against all
+const RACK_FROM = DISASSEMBLY.findIndex((st) => st.title.startsWith('Crossing turntables'));
+DISASSEMBLY.forEach((st, i) => { if (i >= 2) st.zone = i >= RACK_FROM ? 'rack' : 'robot'; });
+const dis = new Disassembly(DISASSEMBLY);
+const expSl = document.getElementById('exp-sl');
+expSl.max = String(dis.length);
+let explodeAnim = null;
+window.setExplode = (t) => {
+  dis.set(t);
+  expSl.value = dis.t;
+  const n = dis.length, done = Math.floor(dis.t + 1e-6);
+  document.getElementById('exp-val').textContent = `${Math.min(n, Math.ceil(dis.t - 1e-6))} / ${n}`;
+  const box = document.getElementById('exp-step');
+  if (dis.t < 0.01) box.innerHTML = '<b>Assembled</b><small>step forward to take the robot apart in service order; step back to assemble</small>';
+  else { const { index, step } = dis.step(); box.innerHTML = `<b>${index + 1}. ${step.title}</b><small>${step.detail}</small>`; }
+  document.getElementById('e-0').classList.toggle('active', dis.t < 0.01);
+  document.getElementById('e-100').classList.toggle('active', done >= n);
 };
+window.explodeTo = (target) => {                 // animate to a step (1 step = 0.6 s)
+  cancelAnimationFrame(explodeAnim);
+  const t0 = dis.t, t1 = Math.max(0, Math.min(dis.length, target)), dur = Math.max(250, Math.abs(t1 - t0) * 600), start = performance.now();
+  const tick = (now) => {
+    const f = Math.min(1, (now - start) / dur);
+    setExplode(t0 + (t1 - t0) * f);
+    if (f < 1) explodeAnim = requestAnimationFrame(tick);
+  };
+  explodeAnim = requestAnimationFrame(tick);
+};
+window.explodeStep = (d) => explodeTo(d > 0 ? Math.floor(dis.t + 1e-6) + 1 : Math.ceil(dis.t - 1e-6) - 1);
+window.explodePlay = () => explodeTo(dis.t >= dis.length - 1e-6 ? 0 : dis.length);
+setExplode(Number(new URLSearchParams(location.search).get('explode')) || 0);   // ?explode=N opens at step N (docs, links)
+const layoutTimer = setInterval(() => {            // lay the steps out from the part sizes once every mesh has loaded
+  if (!dis.ready()) return;
+  clearInterval(layoutTimer);
+  dis.layout();
+  setExplode(dis.t);
+}, 500);
 
 // ---- parts tree: labels use the part IDs of the dashboard catalog (PRINT_PARTS_CATALOG)
 const podSpec = (sc, label) => ({ label, color: '#2e8ee6', children: [
@@ -569,7 +678,7 @@ const podSpec = (sc, label) => ({ label, color: '#2e8ee6', children: [
     { label: 'MT0134 gantry plate + V-wheels', color: '#22262d', parts: [sc + '/gantry_plate', sc + '/v_wheels'] },
     { label: 'Climb motor (4632-370)', color: '#b4bcc8', parts: [sc + '/motor_housing', sc + '/bearing_pinion'] },
     { label: 'Fasteners', color: '#9aa5b4', parts: [sc + '/fasteners_turn', sc + '/screws_cap'] },
-    { label: 'Sensors (P08/P09 Hall)', color: '#06b6d4', parts: [sc + '/sensors_pod_turn', sc + '/sensors_hardware'] },
+    { label: 'P08 + P08 sensor PCB (2x 49E)', color: '#06b6d4', parts: [sc + '/sensors_pod_turn', sc + '/sensors_hardware'] },
   ] },
   { label: 'Climb drive: P06 pinion + shaft', color: '#eb7a24', parts: [sc + '/motor_shaft', sc + '/pinion', sc + '/retainer', sc + '/screw_pinion'] },
   { label: 'P04 body mount (fixed)', color: '#33b873', parts: [sc + '/body_mount', sc + '/bearing_bot', sc + '/bearing_top', sc + '/m8_hardware', sc + '/fasteners_fixed', sc + '/sensors_pod_fixed'] },
@@ -631,7 +740,8 @@ const PART_LABELS = labelsFromTree(TREE);
 // viewer part -> its rows in the dashboard's Print & Build Parts catalog (PRINT_PARTS_CATALOG ids); click opens the first
 const PART_CATALOG = {
   carriage_pod: ['P01', 'P11'], motor_cap: ['P02'], pinion_cover: ['P03'], body_mount: ['P04'], gear_20t: ['P05'],
-  pinion: ['P06'], retainer: ['RET'], sensors_pod_turn: ['P08'], sensors_pod_fixed: ['P09'], cp_pod_cam: ['XP-LCM'],
+  pinion: ['P06'], retainer: ['RET'], sensors_pod_turn: ['P08'],   // sensors_pod_fixed = the P09 sensor PCB (P09 retired): no printed part
+  cp_pod_cam: ['XP-LCM'],
   leg_hood_upper: ['P10-UP'], leg_hood_lower: ['P10-LO'], column_bar: ['M-COL'], anti_crush_inserts: ['P07', 'P07B'],
   body_collar: ['R40'], tray_boom: ['R41'], battery_pod: ['R42'], battery_lid: ['R43'], live_wishbone: ['R45'],
   compartment_deck: ['R46A'], fork_rear_cradle: ['R46B'], fork_under_tie: ['R53'], fork_base_rails: ['R47', 'R48'],
@@ -701,32 +811,23 @@ function animate() {
   upperHub.climbPivot.rotation.y = -climbAng;
   lowerHub.climbPivot.rotation.y = climbAng;
 
-  const k = explodeK;
-  fRearCradleMesh.position.set(0, -36 * k, 0);
-  fTieMesh.position.set(0, 0, -48 * k);
-  fCoverMesh.position.set(0, -18 * k, 86 * k);
-  fCoverHwMesh.position.set(0, -18 * k, 114 * k);
-  fBayCovMesh.position.set(0, 0, 96 * k);
-  fBayCovHwMesh.position.set(0, 0, 120 * k);
-  fHoldMesh.position.set(0, 0, 44 * k);
-  fHoldHwMesh.position.set(0, 0, 72 * k);
-  fMidMesh.position.set(0, 0.5 * forkMm, 26 * k);
-  fPinLMesh.position.set(148.5, -202.0 + 0.5 * forkMm, 36 * k);
+  fMidMesh.position.set(0, 0.5 * forkMm, 0);
+  fPinLMesh.position.set(148.5, -202.0 + 0.5 * forkMm, 0);
   fPinLMesh.rotation.z = -(0.5 * forkMm) / 8.0;
-  fPinRMesh.position.set(211.5, -202.0 + 0.5 * forkMm, 36 * k);
+  fPinRMesh.position.set(211.5, -202.0 + 0.5 * forkMm, 0);
   fPinRMesh.rotation.z = (0.5 * forkMm) / 8.0;
-  fNutMesh.position.set(0, 0.5 * forkMm, 26 * k);
-  fFastMesh.position.set(0, 0.5 * forkMm, 26 * k);
-  fTinesMesh.position.set(0, forkMm, 54 * k);
+  fNutMesh.position.set(0, 0.5 * forkMm, 0);
+  fFastMesh.position.set(0, 0.5 * forkMm, 0);
+  fTinesMesh.position.set(0, forkMm, 0);
 
   if (carryingLoad) {
     const clampZ = (mode === 'auto') ? activeShelfZ : loadShelfZ;
     const shelfLz = Math.max(clampZ - 3.6, poseZ - 5.3);
     const tTray = Math.max(0, Math.min(1, (220.0 - forkMm) / 220.0));
     const lz = shelfLz * (1.0 - tTray) + poseZ * tTray;
-    refLoadMesh.position.set(poseX + 60 * k, forkMm, lz + 185 * k);
+    refLoadMesh.position.set(poseX, forkMm, lz);
   } else {
-    refLoadMesh.position.set(loadBayX + 60 * k, 240, (loadShelfZ - 3.6) + 185 * k);
+    refLoadMesh.position.set(loadBayX, 240, loadShelfZ - 3.6);
   }
 
   if (mode === 'auto') {

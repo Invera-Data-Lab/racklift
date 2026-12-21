@@ -137,6 +137,44 @@ def build_anti_crush_inserts() -> bd.Compound:
     return cmp
 
 
+# The two sensor PCBs (pcb/p08_board, pcb/p09_board), modelled at their places in the pod frame. Every volume (board,
+# lap-soldered ICs, JST-XH socket + plug, capacitors, screw) was first checked free against the exact solids: P09 over
+# the whole 0-90 deg swivel sweep, P08 in the four legs poses. Board frame -> pod frame as in each board's data file.
+P08_TIP_Z = -25.2                                   # the P08 tip's underside = the P08 PCB's top face (was -26.8)
+P08_SCREW = (-42.0, 41.5)                           # its M2 screw, between the two 49E ICs
+
+
+def build_sensor_pcbs():
+    """(P08 PCB parts [turn with the carriage], P09 PCB parts [fixed under P04], P08's M2 screw)"""
+    def bx(x0, x1, y0, y1, z0, z1):
+        return bd.Box(x1 - x0, y1 - y0, z1 - z0, align=(bd.Align.MIN,) * 3).moved(bd.Location((x0, y0, z0)))
+    # P08: board x -50.5 .. -32.0, y 36.4 .. 60.0 under the tip; JST-XH 4 upright on top; 2 x 100 nF on top
+    slab = bx(-50.5, -32.0, 36.4, 60.0, P08_TIP_Z - 1.6, P08_TIP_Z) - bd.Cylinder(
+        1.1, 4.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.CENTER)).moved(bd.Location((*P08_SCREW, P08_TIP_Z - 0.8)))
+    p08 = [slab,                                    # the board, with its 2.2 mm M2 hole
+           bx(-48.2, -35.8, 47.1, 52.85, P08_TIP_Z, P08_TIP_Z + 7.0),
+           bx(-46.0, -43.0, 53.8, 55.4, P08_TIP_Z, P08_TIP_Z + 5.0),
+           bx(-46.0, -43.0, 56.6, 58.2, P08_TIP_Z, P08_TIP_Z + 5.0)]
+    sx, sy = P08_SCREW                              # M2 x 6 pan head (brass / nylon): head under the board, shank up
+    screw = (bd.Cylinder(1.9, 1.3, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MAX)).moved(bd.Location((sx, sy, P08_TIP_Z - 1.6)))
+             + bd.Cylinder(0.75, 6.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MAX)).moved(bd.Location((sx, sy, P08_TIP_Z - 1.6 + 6.0))))
+    # P09: L-shaped board (pod outline of pcb/p09_board OUTLINE), top face against P04 at z 78.4
+    outline = [(-18, 17.5), (-6.5, 17.5), (-6.5, 9.6), (-11.2, 9.6), (-11.2, -9.6), (-6.5, -9.6), (-6.5, -16), (-3, -16),
+               (-3, -34), (-18, -34)]
+    with bd.BuildPart() as brd:
+        with bd.BuildSketch(bd.Plane.XY.offset(76.8)):
+            bd.Polygon(*outline, align=None)
+        bd.extrude(amount=1.6)
+    p09 = [brd.part,
+           bx(-13.0, -9.0, 9.5, 12.5, 75.3, 76.8), bx(-13.0, -9.0, -12.5, -9.5, 75.3, 76.8),      # A3144 S0 / S90, flat
+           # the foot is only 1.4 mm under the leg hood (P10): nothing on top; the 100 nF lies flat and the 4-wire cable
+           # lap-solders on copper-side pads and leaves downward (its JST-XH plug is at the leg board's J9)
+           bx(-11.21, -8.21, -24.0, -21.0, 75.2, 76.8),                                        # 100 nF, flat
+           bx(-15.5, -6.5, -29.5, -26.7, 68.0, 76.8),                                          # cable wires + sheath, down
+           bx(-15.7, -8.0, -17.2, -16.4, 75.9, 76.7)]                                          # +5V wire link (copper side, south of the S90 IC)
+    return p08, p09, screw
+
+
 def build_sensors_and_magnets():
     """Combined non-contact Hall sensor + magnet layout + printable slip-on corner pocket (P08):
       1. Swivel angle confirmation (top joint, P04 <-> P01):
@@ -148,17 +186,10 @@ def build_sensors_and_magnets():
              dropping to (-42.0, +42.0, Z_pod -28.3) with 2x 49E Hall ICs (8 mm apart)
            - 2x Ø5 x 1.2 mm NdFeB magnets on each M12 fx_bracket at (-42, +42) (vertical) and (-42, -42) (horizontal)
     """
-    # Stationary on P04 underside (does not turn with leg): P09 bridge holding 2x A3144 at (-11.0, ±11.0)
-    # Clears M4 captive hex nuts (X >= -5.65) by 3.35 mm, r=11 boss by >2 mm, and servo cage (X <= -18.25)
-    with bd.BuildPart() as sfix_bp:
-        with bd.Locations((-13.6, 0.0, 76.9)):
-            bd.Box(2.4, 24.0, 1.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
-        for sy_s in (11.0, -11.0):
-            with bd.Locations((-11.0, sy_s, 75.0)):
-                bd.Box(4.0, 4.4, 3.4, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
-            with bd.Locations((-12.3, sy_s, 76.9)):
-                bd.Box(3.0, 4.4, 1.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
-    sensors_fixed = bd.Compound(children=[sfix_bp.part], label="Sensors_Swivel_A3144_Pair")
+    # Stationary on P04's underside (does not turn with the leg): the P09 sensor PCB (pcb/p09_board, it replaced the
+    # printed P09 bridge, whose ID stays retired) with the 2x A3144 at (-11.0, +-11.0) lying flat under it
+    p08_pcb, p09_pcb, p08_screw = build_sensor_pcbs()
+    sensors_fixed = bd.Compound(children=p09_pcb, label="Sensors_Swivel_A3144_PCB")
 
     # P08 monoblock slip-on pocket wrapping MT0134 (-X, +Y) corner edge + outer slot (-27.70, +19.85), clamped by M3 x 12 + hex nut at (-27.85, +21.60)
     sx_b, sy_b = -27.85, 21.60
@@ -180,8 +211,8 @@ def build_sensors_and_magnets():
                 bd.Polyline(
                     (25.0, 6.2),
                     (45.0, 6.2),
-                    (45.0, -26.8),
-                    (38.5, -26.8),
+                    (45.0, P08_TIP_Z),
+                    (38.5 - (P08_TIP_Z + 26.8) * 8.0 / 22.6, P08_TIP_Z),   # along the sloped edge to (30.5, -4.2)
                     (30.5, -4.2),
                     (25.0, -4.2),
                     (25.0, 6.2),
@@ -213,6 +244,10 @@ def build_sensors_and_magnets():
         with bd.Locations((-46.0, sy_b, -2.60)):
             bd.Box(18.5, 5.70, 2.50, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
 
+        # M2 pilot hole (1.6 mm, thread-forming into PETG) for the P08 sensor PCB's screw, 7 mm up from the cut tip
+        with bd.Locations((P08_SCREW[0], P08_SCREW[1], P08_TIP_Z - 0.1)):
+            bd.Cylinder(radius=0.8, height=7.1, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+
     wing = pkt.part
     # Magnet ear on P01 hub outer rim (-11.0, +11.0) + Ø3 x 1.8 mm swivel magnet (clears r=15 hub & -18.25 servo cage during 0..90 deg sweep)
     with bd.BuildPart() as mlug:
@@ -226,7 +261,7 @@ def build_sensors_and_magnets():
     )
     ic_a = bd.Box(4.0, 3.0, 1.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((-46.0, 42.0, -28.3)))
     ic_b = bd.Box(4.0, 3.0, 1.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((-38.0, 42.0, -28.3)))
-    sensors_turn = bd.Compound(children=[mag_swiv, wing, ic_a, ic_b], label="Sensors_Crossing_49E_Pair_And_Swivel_Mag")
+    sensors_turn = bd.Compound(children=[mag_swiv, wing, ic_a, ic_b] + p08_pcb, label="Sensors_Crossing_49E_Pair_And_Swivel_Mag")
 
     # Fastening hardware: 1x H17 M3 x 12 DIN 912 socket cap screw (top) + 1x H22 M3 DIN 934 hex nut (captive bottom)
     m3_bolt = (
@@ -240,7 +275,7 @@ def build_sensors_and_magnets():
             bd.extrude(amount=2.40)
         with bd.Locations((sx_b, sy_b, -3.0)):
             bd.Cylinder(1.50, 3.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
-    sensors_hardware = bd.Compound(children=[m3_bolt, hn.part], label="Sensors_Pocket_M3_Hardware")
+    sensors_hardware = bd.Compound(children=[m3_bolt, hn.part, p08_screw], label="Sensors_Pocket_M3_Hardware")
 
     # World-frame target magnets mounted on all 4 M12 crossing brackets (Z_pod = -30.475 .. -29.3 -> 1.0 mm air gap below 49E)
     cross_mags = []
@@ -446,7 +481,12 @@ def check_dual_legs_clearance():
                     bad.append((label, f"{tag_zh}_sensors_turn", f"{tag_zh}_{pk_chk}", v_p))
                 if v_h > 1e-3:
                     bad.append((label, f"{tag_zh}_sensors_hardware", f"{tag_zh}_{pk_chk}", v_h))
-            for pk_chk in ("body_mount", "servo_body", "bearing_top"):
+            # the fixed P09 sensor PCB sits in a channel the carriage swivels under: check it against the turning parts too
+            for pk_chk in ("carriage_pod", "gantry_plate", "v_wheels", "motor_housing", "pinion_cover", "motor_cap"):
+                v_t = overlap(sf_w, hb[f"{tag_zh}_{pk_chk}"])
+                if v_t > 1e-3:
+                    bad.append((label, f"{tag_zh}_sensors_fixed", f"{tag_zh}_{pk_chk}", v_t))
+            for pk_chk in ("body_mount", "servo_body", "bearing_top", "m8_hardware", "fasteners_fixed"):
                 v_f = overlap(sf_w, hb[f"{tag_zh}_{pk_chk}"])
                 if v_f > 1e-3:
                     bad.append((label, f"{tag_zh}_sensors_fixed", f"{tag_zh}_{pk_chk}", v_f))

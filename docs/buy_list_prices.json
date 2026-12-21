@@ -1,0 +1,236 @@
+{
+  "_about": "Unit prices (Rs) for shopping-list rows whose shop column has no 'Rs N' (sim/view_buy_list.py adds them up on the Buy list page). rs = price per piece, src = where it came from, est = true for a guess, qty = count override, owned = already bought. A 'Rs N' in docs/SHOPPING_LIST.md wins over this file. Workshop (M) parts need a quote: leave them out until you have one. _owned_sections: sections already bought (section titles start with these); to_buy = true keeps a row in such a section on the to-buy total.",
+  "_owned_sections": [
+    "1.",
+    "2.",
+    "3."
+  ],
+  "_owned_note": "User, 2026-12-21: the rails, motors, hardware and PETG filament are already bought; only the electronics (section 4) are still to buy. Confirmed one by one (owned: true): E01 worm motors, E02 servos, H01 gantry plates, H02 V-wheels, all ball bearings (H04, H24). The rest of sections 1-3 is owned by the section rule (shown as 'probably owned' until confirmed).",
+  "E01": {
+    "rs": 1280,
+    "src": "tronic.lk, checked 2026-12-21 RB0283 JGY-370 12 V 100 RPM (out of stock; 120 RPM RB0284 Rs 1,750)",
+    "owned": true
+  },
+  "E02": {
+    "rs": 3880,
+    "src": "tronic.lk, checked 2026-12-21 RB0314 TD-8125MG",
+    "owned": true
+  },
+  "H01": {
+    "rs": 1800,
+    "src": "tronic.lk, checked 2026-12-21 MT0134 Type B gantry plate set: plate + 4 V-wheels + spacers + screws (price from search)",
+    "owned": true
+  },
+  "H02": {
+    "rs": 0,
+    "src": "included in the H01 MT0134 set (4 wheels per set)",
+    "owned": true
+  },
+  "H03": {
+    "rs": 130,
+    "src": "tronic.lk, checked 2026-12-21 RB0073 25T metal servo disc (out of stock)"
+  },
+  "H04": {
+    "rs": 40,
+    "src": "tronic.lk, checked 2026-12-21 MT0023 608ZZ (out of stock; NSK MT0262 Rs 420)",
+    "owned": true
+  },
+  "H24": {
+    "rs": 550,
+    "src": "tronic.lk, checked 2026-12-21 MT0253 NSK 623ZZ (a generic one from Pettah is cheaper)",
+    "owned": true
+  },
+  "H27": {
+    "rs": 30,
+    "src": "tronic.lk, checked 2026-12-21 MG0011 N50 Ø5 × 1.5 (closest size)",
+    "est": true
+  },
+  "H40": {
+    "rs": 30,
+    "src": "tronic.lk, checked 2026-12-21 MG0011 N50 Ø5 × 1.5"
+  },
+  "H35": {
+    "rs": 15,
+    "src": "tronic.lk, checked 2026-12-21 MT0335 M5 T-nut for 2020"
+  },
+  "H33": {
+    "rs": 50,
+    "src": "estimate: not found online in Sri Lanka, may need ordering",
+    "est": true
+  },
+  "H10": {
+    "rs": 15,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H11": {
+    "rs": 5,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H12": {
+    "rs": 3,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H13": {
+    "rs": 20,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H14": {
+    "rs": 20,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H15": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H16": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H17": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H18": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H19": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H20": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H21": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H22": {
+    "rs": 5,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H25": {
+    "rs": 5,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H26": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H30": {
+    "rs": 60,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H31": {
+    "rs": 20,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H32": {
+    "rs": 5,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H34": {
+    "rs": 20,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H36": {
+    "rs": 15,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H37": {
+    "rs": 25,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H38": {
+    "rs": 3,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H50": {
+    "rs": 20,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H52": {
+    "rs": 20,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H53": {
+    "rs": 20,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H54": {
+    "rs": 15,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H55": {
+    "rs": 15,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H56": {
+    "rs": 10,
+    "src": "estimate, Pettah hardware shop price, Dec 2026",
+    "est": true
+  },
+  "H39": {
+    "rs": 23,
+    "src": "estimate, Pettah hardware shop price, Dec 2026 (M5 × 12 socket cap + washer, per set)",
+    "est": true,
+    "qty": 48
+  },
+  "M01": {
+    "owned": true,
+    "src": "made: cut from a 1 m length of 8 mm rod the user already had (2026-12-21)"
+  },
+  "H66": {
+    "rs": 5,
+    "src": "estimate, per resistor",
+    "est": true
+  },
+  "H67": {
+    "rs": 10,
+    "src": "estimate, per capacitor",
+    "est": true
+  },
+  "H68": {
+    "rs": 10,
+    "src": "estimate, per screw",
+    "est": true
+  },
+  "H69": {
+    "rs": 350,
+    "src": "estimate, per roll",
+    "est": true
+  },
+  "H70": {
+    "rs": 450,
+    "src": "estimate, per board",
+    "est": true
+  }
+}

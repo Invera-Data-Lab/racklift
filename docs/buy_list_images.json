@@ -1,0 +1,207 @@
+{
+  "_about": "Pictures for the dashboard's Buy list page (sim/view_buy_list.py): a shop photo (img) and its product page (page) per shopping-list ID. Parts with a CAD model get a 3D thumbnail instead (STL map in view_buy_list.py); anything else shows an icon. Add a line here to give an item a photo. Add \"type\": true when the photo shows the kind of part (another size or a kit), not the exact item: the card then says \"type photo\".",
+  "E08": {
+    "img": "https://tronic.lk/assets/uploads/7e8305f5ecee4710fc7c52bd7fb3c0ba.jpg",
+    "page": "https://tronic.lk/product/stm32f103c8t6-stm32-arm-minimum-system-development-boar"
+  },
+  "E09": {
+    "img": "https://alphatronic.lk/wp-content/uploads/2023/04/SN65HVD230-CAN-Module2.png",
+    "page": "https://alphatronic.lk/product/sn65hvd230-can-transceiver-module/"
+  },
+  "E10": {
+    "img": "https://alphatronic.lk/wp-content/uploads/2023/10/ESP32-C3-Supermini-WiFi-BT-Dev-Board.webp",
+    "page": "https://alphatronic.lk/product/esp32-c3-supermini/"
+  },
+  "E07": {
+    "img": "https://tronic.lk/assets/uploads/d1eb1f391cc53f9208a994db85bc01ed.jpg",
+    "page": "https://tronic.lk/product/esp32-s3-devkitc-1-dev-board-n16r8-wifi-bluetooth-iot"
+  },
+  "E14": {
+    "img": "https://tronic.lk/assets/uploads/5786d6cc00b492377cde4f67d4b210a6.jpg",
+    "page": "https://tronic.lk/product/tmc2209-v2-0-silent-stepper-motor-driver-module-for-rep"
+  },
+  "H61": {
+    "img": "https://tronic.lk/assets/uploads/e1d7bee5cb2112c82760926ada8f713c.jpg",
+    "page": "https://tronic.lk/product/short-4-way-pcb-mount-wire-clip-with-socket-xh-4px-100m"
+  },
+  "E11": {
+    "img": "https://tronic.lk/assets/uploads/6fdd662dac97dc7f87505a11da8b3279.jpg",
+    "page": "https://tronic.lk/product/l298n-motor-driver-module-for-arduino-normal"
+  },
+  "E12": {
+    "img": "https://tronic.lk/assets/uploads/b736721104fa9d557ab00812a45abbef.jpg",
+    "page": "https://tronic.lk/product/mp1584-4-5-28v-to-0-8v-18v-3a-dc-to-dc-adjustable-step-"
+  },
+  "H62": {
+    "img": "https://tronic.lk/assets/uploads/4a512eddea7e4841b9f1e5bb1ff724cb.jpg",
+    "page": "https://tronic.lk/product/stlink-st-link-v2-mini-usb-emulator-downloader-stm8-stm"
+  },
+  "H60": {
+    "img": "https://tronic.lk/assets/uploads/03b1e699fcf52b6aa6c4833c20af5fb1.jpg",
+    "page": "https://tronic.lk/product/double-sheathed-shield-cable-wire-4-core-4x0-3mm-flexib"
+  },
+  "H63": {
+    "img": "https://tronic.lk/assets/uploads/2f3dfdb3258d8ef9dec8d02902bcedcc.jpg",
+    "page": "https://tronic.lk/product/8a-300w-dc-to-dc-step-down-buck-adjustable-constant-vol"
+  },
+  "H64": {
+    "img": "https://tronic.lk/assets/uploads/bdf9e3f0479a02c92d14cfe8c4120e15.jpg",
+    "page": "https://tronic.lk/product/20a-300w-dc-to-dc-step-down-buck-adjustable-constant-vo"
+  },
+  "E13": {
+    "img": "https://tronic.lk/assets/uploads/d1a248a0de32e2ba860988eae2fd9689.jpg",
+    "page": "https://tronic.lk/product/xl4015-5a-dc-to-dc-step-down-charging-convertor-power-s"
+  },
+  "H65": {
+    "img": "https://tronic.lk/assets/uploads/645ba6a56adc99837a760c0f13ef5c2f.jpg",
+    "page": "https://tronic.lk/product/1000uf-16v-electrolytic-capacitor-tht"
+  },
+  "E04": {
+    "img": "https://tronic.lk/assets/uploads/0b006bf74ecd00ec7a2cde88372fe0fb.jpg",
+    "page": "https://tronic.lk/product/a3144-hall-effect-sensor"
+  },
+  "E05": {
+    "img": "https://alphatronic.lk/wp-content/uploads/2021/04/load-cell-5kg.jpg",
+    "page": "https://alphatronic.lk/product/bar-type-load-cell-1kg-5kg-10kg-20kg/"
+  },
+  "E06": {
+    "img": "https://tronic.lk/assets/uploads/4834bee9abbf879bf2e325e6f3c0aea4.jpg",
+    "page": "https://tronic.lk/product/hx711-dual-channel-24-bit-ad-conversion-weighing-sensor"
+  },
+  "H03": {
+    "img": "https://tronic.lk/assets/uploads/35e2349053da5f35831a3fc55fe93b7b.jpg",
+    "page": "https://tronic.lk/product/servo-arm-metal-horns-disk-25t-with-bolts-mg995-mg996"
+  },
+  "H04": {
+    "img": "https://tronic.lk/assets/uploads/bfecbdbc389d5053d9757e03698e0755.jpg",
+    "page": "https://tronic.lk/product/608zz-deep-groove-ball-bearing-8x22x7mm"
+  },
+  "H24": {
+    "img": "https://tronic.lk/assets/uploads/4378b41b4d979a9c8f2615c49ddcdf51.jpg",
+    "page": "https://tronic.lk/product/nsk-623zz-deep-groove-ball-bearing-3x10x4mm-original"
+  },
+  "H27": {
+    "img": "https://tronic.lk/assets/uploads/45116ad2b82ac555875b5326ad72b8ae.jpg",
+    "page": "https://tronic.lk/product/neodymium-magnet-rare-earth-n50-3x3mm-cylinder"
+  },
+  "H40": {
+    "img": "https://tronic.lk/assets/uploads/1ff7930bc33cd48b158134e6f86de0c4.jpg",
+    "page": "https://tronic.lk/product/neodymium-magnet-rare-earth-n50-5x1-5mm-cylinder"
+  },
+  "H35": {
+    "img": "https://tronic.lk/assets/uploads/276526b1a1ddcf6774d09be964dfa999.jpg",
+    "page": "https://tronic.lk/product/m5-t-slot-nut-for-20-aluminium-extrusion"
+  },
+  "H10": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H13": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H17": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H21": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H36": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H37": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H39": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H50": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H52": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H53": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H54": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H55": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H56": {
+    "img": "https://tronic.lk/assets/uploads/86de89d4b63e9494d7236935fc185e27.jpg",
+    "page": "https://tronic.lk/product/m3-allen-bolt-8mm-stainless-steel-hex-socket-head-cap-s",
+    "type": true
+  },
+  "H14": {
+    "img": "https://alphatronic.lk/wp-content/uploads/2026/06/M5-Button-Head-Bolt-Stainless-Steel.webp",
+    "page": "https://alphatronic.lk/product/m5-button-head-bolt-stainless-steel/",
+    "type": true
+  },
+  "H34": {
+    "img": "https://alphatronic.lk/wp-content/uploads/2026/06/M5-Button-Head-Bolt-Stainless-Steel.webp",
+    "page": "https://alphatronic.lk/product/m5-button-head-bolt-stainless-steel/",
+    "type": true
+  },
+  "H16": {
+    "img": "https://alphatronic.lk/wp-content/uploads/2026/06/M4-Button-Head-Bolt-Stainless-Steel.webp",
+    "page": "https://alphatronic.lk/product/m4-button-head-bolt-stainless-steel/",
+    "type": true
+  },
+  "H22": {
+    "img": "https://tronic.lk/assets/uploads/4b61cf04e2def672c1372bc0e53f05f2.jpg",
+    "page": "https://tronic.lk/product/m3-stainless-steel-hex-nut"
+  },
+  "H25": {
+    "img": "https://alphatronic.lk/wp-content/uploads/2026/06/M4-Hex-Nut-Stainless-Steel.webp",
+    "page": "https://alphatronic.lk/product/m4-hex-nut-stainless-steel/"
+  },
+  "H12": {
+    "img": "https://img.drz.lazcdn.com/static/lk/p/4d8d7ba12a9c58ba6b2d84217a6ecc29.jpg_720x720q80.jpg",
+    "page": "https://www.daraz.lk/products/metric-washer-mixed-400-pack-m3-m4-m5-m6-form-a-thick-flat-washers-stainless-steel-i190016787.html",
+    "type": true
+  },
+  "H32": {
+    "img": "https://img.drz.lazcdn.com/static/lk/p/4d8d7ba12a9c58ba6b2d84217a6ecc29.jpg_720x720q80.jpg",
+    "page": "https://www.daraz.lk/products/metric-washer-mixed-400-pack-m3-m4-m5-m6-form-a-thick-flat-washers-stainless-steel-i190016787.html",
+    "type": true
+  },
+  "H38": {
+    "img": "https://img.drz.lazcdn.com/static/lk/p/4d8d7ba12a9c58ba6b2d84217a6ecc29.jpg_720x720q80.jpg",
+    "page": "https://www.daraz.lk/products/metric-washer-mixed-400-pack-m3-m4-m5-m6-form-a-thick-flat-washers-stainless-steel-i190016787.html",
+    "type": true
+  },
+  "H26": {
+    "img": "https://img.drz.lazcdn.com/static/lk/p/36f979f52db5cbb0ad44d2f096502440.jpg_720x720q80.jpg",
+    "page": "https://www.daraz.lk/products/141pcs-flat-rubber-o-ring-seal-hose-gasket-rubber-washer-for-faucet-grommet-18-different-sizes-i116660227.html",
+    "type": true
+  },
+  "E03": {
+    "img": "https://tronic.lk/assets/uploads/816cd26578671211d4c42b822b0168c8.jpg",
+    "page": "https://tronic.lk/product/ss49e-linear-hall-effect-sensor-original"
+  }
+}

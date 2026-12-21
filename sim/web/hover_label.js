@@ -12,8 +12,8 @@
 //
 // The hovered part also lights up slightly (its meshes get a brighter copy of their material while hovered).
 // Expects: every part's holder object has userData.partKey (its key in the tree); meshes under it are hit-tested.
-// Hidden parts (any ancestor invisible) and ghosted / see-through parts (opacity < 0.5) are skipped, so you can point
-// through a ghosted rack. The ray test runs at most every 60 ms and only when the mouse has moved: cheap enough for
+// Hidden parts (any ancestor invisible) are skipped; ghosted / see-through parts (opacity < 0.5) only count when nothing
+// solid is under the cursor, so you can point through a ghosted rack and still get a name for a see-through guide plane. The ray test runs at most every 60 ms and only when the mouse has moved: cheap enough for
 // the full-detail meshes. No hover while a mouse button is held (orbit / pan).
 import * as THREE from 'three';
 
@@ -97,8 +97,8 @@ export class HoverLabel {
     setTimeout(() => { this.pending = false; this.last = performance.now(); if (!this.buttons) this.pick(); }, wait);
   }
 
-  static shown(o) {
-    for (let p = o; p; p = p.parent) if (!p.visible) return false;
+  static visibleChain(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
+  static solid(o) {
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     return !(m && m.transparent && (m.opacity ?? 1) < 0.5);
   }
@@ -106,21 +106,27 @@ export class HoverLabel {
   pick() {
     this.ray.setFromCamera(this.mouse, this.camera);
     const hits = this.ray.intersectObject(this.scene, true);
+    let ghost = null;                             // first see-through part with a name: used if nothing solid is hit
     for (const h of hits) {
-      if (!h.object.isMesh || !HoverLabel.shown(h.object)) continue;
+      if (!h.object.isMesh || !HoverLabel.visibleChain(h.object)) continue;
+      const solid = HoverLabel.solid(h.object);
+      if (!solid && ghost) continue;
       let link = null;                            // the innermost part with a link (e.g. one deadbolt piece)
       for (let p = h.object; p; p = p.parent) {
         const key = p.userData && p.userData.partKey;
         if (key && !link && this.link) link = this.link(key);
         const info = key && this.lookup(key);
-        if (info) { this.current = { key, link }; this.show(info, key, link); this.light(p); return; }
+        if (!info) continue;
+        if (!solid) { ghost = { key, link, info, p }; break; }
+        this.current = { key, link }; this.show(info, key, link); this.light(p); return;
       }
     }
+    if (ghost) { this.current = { key: ghost.key, link: ghost.link }; this.show(ghost.info, ghost.key, ghost.link); this.light(ghost.p); return; }
     this.hide();
   }
 
   show(info, key, link) {
-    this.tip.innerHTML = `<b>${info.name}</b>${info.path ? `<div class="hl-path">${info.path}</div>` : ''}<div class="hl-key">${key}</div>` +
+    this.tip.innerHTML = `<b>${info.name}</b>${info.path ? `<div class="hl-path">${info.path}</div>` : ''}<div class="hl-key">${key.split('|').pop()}</div>` +
       (link ? `<div class="hl-link">click: ${link.text}</div>` : '');
     this.dom.style.cursor = link ? 'pointer' : '';
     this.tip.style.display = 'block';

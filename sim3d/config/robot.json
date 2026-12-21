@@ -15,12 +15,15 @@
   },
 
   "drive_driver": {
-    "part": "L298N dual H-bridge, one channel per worm-gear motor",
+    "part": "L298N dual H-bridge, both channels in parallel on each worm-gear motor (OUT1+OUT4, OUT2+OUT3, IN1+IN4, IN2+IN3, ENA+ENB)",
     "drop_v0": 1.7,
-    "drop_ohm": 1.1,
-    "_drop": "saturation voltage source + sink: ~1.7 V + 1.1 V/A (datasheet: 1.8 .. 3.2 V at 1 A). REALISTIC model only",
-    "continuous_a": 2.0,
-    "peak_a": 3.0
+    "drop_ohm": 0.55,
+    "_drop": "saturation voltage source + sink: ~1.7 V + 1.1 V/A per bridge (datasheet: 1.8 .. 3.2 V at 1 A); two bridges in parallel share the current, so the per-amp part halves: ~1.7 V + 0.55 V/A. REALISTIC model only",
+    "continuous_a": 3.0,
+    "peak_a": 4.0,
+    "_limits": "paralleled bridges: ~3 A continuous (2 A per channel, derated for uneven sharing), 4 A peak",
+    "motor_v_max": 12.0,
+    "_motor_v_max": "the leg board scales its PWM to the live supply so a full command puts at most this on the 12 V motor after the bridge's fixed loss: PWM = command x min(1, motor_v_max / (supply - drop_v0)). With the 4S pack the motor gets its full 12 V from a full to a nearly empty battery"
   },
 
   "swivel_servo": {
@@ -64,7 +67,8 @@
                         "_": "ESTIMATE: field bell V = 2.5 + peak exp(-(d/sigma)^2); measure with the real magnet and mount"},
     "swivel_switch": {"part": "P09: 2x A3144 per leg, at pod 0 and 90 deg", "window_deg": 3.0, "hysteresis_deg": 0.5},
     "motor_thermal": {"rth_k_per_w": 20, "cth_j_per_k": 15, "ambient_c": 25, "_": "ESTIMATE: 370 can motor, NTC on the can"},
-    "supply": {"nominal_v": 12.2, "sag_v_per_a": 0.15},
+    "supply": {"nominal_v": 14.8, "sag_v_per_a": 0.15,
+               "_pack": "4S2P 18650 Li-ion + 4S balanced BMS: 16.8 V full, 14.8 V nominal, ~13.2 V empty (the 12 V motors get at most 12 V: drive_driver.motor_v_max)"},
     "servo_pulse": {"us_at_0deg": 600, "us_per_pod_deg": 20, "_": "TD-8125MG: 180 deg over 1800 us, 1:2 to the pod; true for a horn fitted exactly"},
     "limit_switch": {"trip_mm": 0.5, "hysteresis_mm": 0.15, "bounce_ms": 3}
   },

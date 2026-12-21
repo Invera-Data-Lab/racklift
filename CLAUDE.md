@@ -4,7 +4,17 @@
 - The dashboard (`sim/view_dashboard.py`, `pixi run dashboard` -> http://127.0.0.1:8860/) is the official
   documentation. Its robot view (`robot`, `sim/view_robot.py`) is the current design, and its
   **Print & Build Parts** page (`PRINT_PARTS_CATALOG`) is the official parts list. Its **Diagnostics** page
-  (`sim/view_diagnostics.py`) shows the robot's diagnostic report (`sim/build/diag/report.json`).
+  (`sim/view_diagnostics.py`) shows the robot's diagnostic report (`sim/build/diag/report.json`). Its **Circuit** page
+  (`sim/view_circuit.py`) is the electronics block diagram from `docs/hardware/circuit.json`: what each part needs and what it
+  connects to. A new electronic part gets a box and its links there (pins stay in `docs/hardware/electronics.md`). Its **PCB** page
+  (`sim/view_pcb.py`) shows the boards made by `pixi run pcb-leg` (`pcb/make_pcb.py`: KiCad 10 build from
+  `pcb/<board>/<board>.py`, single-layer route, DRC, 3D / toner PDF / Gerber export to `sim/build/pcb/<board>/`).
+  The board is then edited by hand in `pcb/<board>/kicad/`: `pixi run pcb-leg` only exports it (parts read from that file),
+  `--regenerate` overwrites it, and `pixi run pcb-leg-labels` (`pcb/place_labels.py`) re-places the copper labels and the
+  printed-silkscreen labels (`SILK_SIZE`) after parts move. The sensor heads are boards too (`pixi run pcb-p08` / `pcb-p09`):
+  a board's data may give an `OUTLINE` polygon, parts flipped onto the copper side (`BOTTOM`), repo footprints
+  (`pcb/footprints/RackLift.pretty`) and hand routes (`ROUTE_PATHS` / `ROUTE_HOPS`); their CAD models live in
+  `cad/build_option1_dual_legs.py` (`build_sensor_pcbs`), so the legs collision check covers them.
 - When the README or another file disagrees with the dashboard, the dashboard is right; fix the other file.
 - Older designs (v1/v2/v3, the MuJoCo sims, FEM, the v2/v3 generator) were removed from `main`; they are on the `legacy`
   branch. Never bring them back as a reference for the current robot.
@@ -16,7 +26,11 @@
   `build_td8125mg.py`, `build_openbuilds_gantry.py`, ...) that assemblies import; never copy geometry between builders.
 - Shared dimensions live in `cad/params.py` / `cad/params_v3.py`, never as repeated literals.
 - Viewer code that more than one view needs goes in `sim/web/*.js` as an ES module (served at `/web/`), e.g.
-  `part_tree.js` (Solid / Ghost / Hide / Isolate parts tree) and `hover_label.js` (hover a part: its tree label). Describe repeated sub-assemblies as data built by one
+  `part_tree.js` (Solid / Ghost / Hide / Isolate parts tree), `hover_label.js` (hover a part: its tree label) and
+  `disassembly.js` (step-by-step exploded view) and `rig_scene.js` (robots + rack modules built from robot_rig.json,
+  the C++ sim's transform chain: use it for any new view that shows whole robots or racks).
+- An exploded view follows the real service order: a list of steps (fasteners first, each part along its real removal
+  direction), never parts flying apart by a percentage. Read backwards it is the assembly order. Describe repeated sub-assemblies as data built by one
   function (the robot view's `podSpec()` for H1 / H2 and `crossSpec()` for the 4 crossings).
 - Every reusable component starts with a header comment: what it is, how to use it, what it expects.
 
@@ -110,6 +124,11 @@ come apart from each other (base vs. removable cap or cover) must never share a 
   - `M`: cut or machined from stock (lathe / cutting shop)
 - Each entry gives: material, exact size and work (length, bores and fits, tapped holes, tolerances), quantity per assembly
   and total, and where to buy it. Keep the totals table at the bottom correct.
+- The dashboard's **Buy list** page (`sim/view_buy_list.py`) shows this file as picture cards: a 3D thumbnail for parts with a
+  CAD model, a shop photo from `docs/buy_list_images.json` (add `{"ID": {"img": url, "page": url}}` for a new photo), else an
+  icon. It reads the tables directly, so keep the `| ID | Part | ... |` table format. It also adds up the cost of each section and the
+  net total: a row's price is the `Rs N` in its shop column, else `docs/buy_list_prices.json` (mark guesses `"est": true`); a row
+  marked "already bought" counts as owned.
 - Model the real fixing, never a part stuck onto a face. For example, a screw into a rail slot ends in a T-nut inside the
   slot.
 

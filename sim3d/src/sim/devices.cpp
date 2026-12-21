@@ -17,14 +17,14 @@ double Rng::gauss() {                                            // Box-Muller
 // ------------------------------------------------------------------ worm-gear motor + encoder
 void WormMotor::drive(double duty, double w_out, bool with_driver) {
     const double kk = k * k_tol, rr = r_ohm * r_tol;
-    const double v = std::clamp(duty, -1.0, 1.0) * v_supply;     // PWM average voltage from the bridge
+    const double v = std::clamp(duty, -1.0, 1.0) * bridge_v;     // PWM average voltage from the bridge (battery x duty)
     const double v0 = with_driver ? drv_v0 : 0.0, rd = with_driver ? drv_ohm : 0.0;
     // the bridge loses v0 + rd x I while it drives current; below v0 nothing reaches the motor (dead zone)
     const double emf = kk * w_out;
     double i = 0.0;
     if (v - emf > v0) i = (v - emf - v0) / (rr + rd);
     else if (v - emf < -v0) i = (v - emf + v0) / (rr + rd);
-    current = std::clamp(i, -v_supply / rr, v_supply / rr);
+    current = std::clamp(i, -bridge_v / rr, bridge_v / rr);
     v_terminal = emf + current * rr;
     driver_w = std::abs(current) * (v0 + rd * std::abs(current));
     torque = kk * current * eff;                                  // worm efficiency on the forward path

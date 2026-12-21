@@ -26,6 +26,8 @@ A passive Center-Presence deadbolt locks every crossing turntable unless a pod i
 >   **Full detail / Light models** switches between the builders' STLs and the light GLBs (`pixi run light-models`: simplified only while each part
 >   stays within 2 % of its real volume).
 > * **Detail views** with exploded assembly steps: the swivel pod on a crossing, and the forklift Objects Compartment.
+> * **Facility preview (planned)**: our 2-bay rack module joined into long continuous lines, stacked in tiers, one robot
+>   per line (`sim/view_facility.py`); a preview of the deployment, not built yet.
 > * **`Print & Build Parts (2D/3D)`** (or `/print-parts/`): every printed, lathe and shop-cut part with its STL, fabrication
 >   badge and ISO A3 2D drawing (`.svg` / `.dxf`).
 > * **It refreshes itself:** when a builder re-exports a mesh, the open view reloads within a few seconds.
@@ -124,7 +126,6 @@ tear-off and the loop repeats (up to 6 rounds). Spots that stay open are listed 
 | P07 | Column Anti-Crush Plug (End) | Tilted +Y->Down (90°) | none needed | 0 | - | - |
 | P07B | Mid-Column Anti-Crush Plug | Optimal (0°) | tear-off (peel off) | 5.13 | 0.09 | 0 |
 | P08 | Crossing 49E Hall Sensor Bracket | Tilted -X->Down (90°) | tear-off (peel off) | 0.53 | 0.21 | 35 |
-| P09 | Swivel End-Stop Sensor Bridge | Optimal (0°) | tear-off (peel off) | 0.09 | 0.05 | 0 |
 | P10-LO | Lower Leg Protective Hood | Optimal (0°) | Orca tree support | 51.47 | - | - |
 | P10-UP | Upper Leg Protective Hood | Optimal (0°) | Orca tree support | 77.56 | - | - |
 | R40 | Body Column Collar | Optimal (0°) | tear-off (peel off) | 6.9 | 0.27 | 0 |
@@ -190,8 +191,8 @@ Every printed pod part has its ID and print batch engraved 0.6 mm deep (3 layers
 | P06 | 14T climb pinion | outer face, outside the retainer (ID only) | orange `#EB7A24` |
 | P11 | 40T swivel gear (split off P01): print flat, no supports, 5 mm brim; 4 x H20 M3 x 10 PT into P01's posts | top face, between two screws (`P11-B01`) | amber `#D97706` |
 | P07 | Column anti-crush plug (top & bottom inside `40 × 25 × 2 mm` hollow alu column) | front face (`P07-B01`) | amber `#F29429` |
-| P08 | Crossing `49E` differential Hall bracket (gusseted `MT0134` corner pocket + dual-fang head, `opt1_crossing_sensor_bracket.stl`) | - | cyan `#06B6D4` |
-| P09 | Top swivel `A3144` dual-sensor bridge (`P04` underside) + `P01` hub magnet lug | - | cyan `#06B6D4` |
+| P08 | Crossing `49E` differential Hall bracket (gusseted `MT0134` corner pocket + dual-fang head, `opt1_crossing_sensor_bracket.stl`); its tip (cut to `Z_pod -25.2`, `M2` pilot hole) carries the **P08 sensor PCB** (`pcb/p08_board`) with the two 49E lap-soldered underneath | - | cyan `#06B6D4` |
+| P09 | *(retired: replaced by the **P09 sensor PCB**, `pcb/p09_board`; the ID stays frozen)* `P01` hub magnet lug stays | - | - |
 
 ### Alignment Sensors (Non-Contact Hall + NdFeB Magnets)
 Modelled in [`cad/build_option1_dual_legs.py`](cad/build_option1_dual_legs.py) and inspectable in the dashboard robot view (parts tree: ghost **Robot > Swivel legs**, isolate a leg's **Sensors**):
@@ -202,7 +203,7 @@ Modelled in [`cad/build_option1_dual_legs.py`](cad/build_option1_dual_legs.py) a
    * **Mounting (`P08` monoblock pocket):** A gusseted U-pocket (`10.4 × 19 mm` bridge shoulder + diagonal spine rib) slips snugly over the exposed `(-X, +Y)` corner of `MT0134` against `P01`'s deck walls (`0.13–0.15 mm` fit clearance) and clamps straight through `MT0134`'s existing `6.5 × 3.0 mm` outer slot via **`1 × H17` (`M3 × 12`)** from the top and **`1 × H22` (`M3` hex nut)** in a side-entry captive bottom pocket (`(-27.85, +21.60)`).
 
 2. **Swivel end-stop confirmation (`2 × A3144` digital Hall switches per hub + `Ø3 × 1.8 mm` hub magnet):**
-   * Mounted on the **`P09`** bridge under `P04`'s top plate at **`(-11.0, +11.0)` (`0°` vertical)** and **`(-11.0, -11.0)` (`+90°` horizontal)** (`Z_pod = 75.0..78.4`), **`3.35 mm`** clear of the `M4` steel hex nuts (`H25`), **`> 2 mm`** outside `P04`'s `r = 11` center boss, and clear of the servo cage during the full `0°..90°` sweep.
+   * Mounted on the **P09 sensor PCB** (`pcb/p09_board`, `pixi run pcb-p09`: an L-shaped single-sided board glued under `P04` where the printed `P09` bridge was; the A3144s lie flat on its copper side, lap-soldered) at **`(-11.0, +11.0)` (`0°` vertical)** and **`(-11.0, -11.0)` (`+90°` horizontal)** (`Z_pod = 75.0..78.4`), **`3.35 mm`** clear of the `M4` steel hex nuts (`H25`), **`> 2 mm`** outside `P04`'s `r = 11` center boss, and clear of the servo cage during the full `0°..90°` sweep.
    * Reads `1 × Ø3 × 1.8 mm` NdFeB target magnet (`H27`) carried on `P01`'s top arm rim lug at **`(-11.0, +11.0, Z_pod = 71.7..73.5)`** (`1.5 mm` air gap).
 
 P01 prints deck-down with tear-off supports (under the arm hub, the gear web and the can clamp's lower edge); see [Printing](#printing-with-orcaslicer-and-tear-off-supports). The stepped `Ø9.6 × 3.1 mm` shaft retainer collar is too small to mark.

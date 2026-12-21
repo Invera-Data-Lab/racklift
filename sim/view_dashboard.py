@@ -27,6 +27,9 @@ _BOOT_TAG = int(time.time())
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from view_diagnostics import DIAG_HTML, read_report  # noqa: E402  (sim/ is not a package)
+from view_buy_list import BUY_HTML, read_items as read_buy_items, stl_path as buy_stl_path  # noqa: E402
+from view_circuit import CIRCUIT_HTML, read_circuit  # noqa: E402
+from view_pcb import PCB_HTML, read_boards, board_file  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
@@ -89,6 +92,28 @@ STAGES = [
         "mounts": {"/meshes/": os.path.join(BUILD_DIR, "meshes_objects_compartment")},
     },
 ]
+
+STAGES.append({
+    "id": "facility",
+    "step": "04",
+    "title": "Facility preview (planned)",
+    "category": "option1",
+    "badge": "Plan · preview",
+    "viewer_module": "view_facility",
+    "cad_files": ["cad/export_rig.py", "cad/export_light.py"],
+    "sim_file": "sim/view_facility.py",
+    "summary": "The planned full system: our 2-bay rack module joined into long continuous lines, stacked in tiers, with one "
+               "robot per line running pick-and-place. A preview of the deployment, not built yet; moving robots between lines "
+               "is still to be designed.",
+    "notes": "Built from robot_rig.json + the light GLBs (sim/web/rig_scene.js, the same transform chain as the C++ sim). "
+             "One grid: tiers stacked tight with every vertical rail running on into the tier above; how a robot changes "
+             "rows is still to be designed (row-link markers off by default). Shows the "
+             "selling point: storage as high as the building allows on a small floor, slots above human reach served by "
+             "robots only. Rows, bays, tiers, links and robots adjustable; ?rows=&bays=&tiers=&robots=&tierlinks=&rowlinks=.",
+    "uses": ["robot"],
+    "used_by": [],
+    "mounts": {"/meshes_build/": BUILD_DIR},
+})
 
 STAGE_BY_ID = {s["id"]: s for s in STAGES}
 _VIEWER_HTML_CACHE = {}
@@ -322,13 +347,8 @@ PRINT_PARTS_CATALOG = [
     {"id": "P08", "mark": "P08", "group": "pod", "process": "3D PRINT (FDM)", "qty": "2", "color": "#06B6D4",
      "name": "Crossing 49E Hall Sensor Dual-Fang Bracket",
      "material": "PETG · 0.15-0.2mm · 4 walls",
-     "notes": "Clamps onto MT0134 corner slot for 49E crossing centering.",
+     "notes": "Clamps onto MT0134 corner slot; its tip (cut back 1.6 mm, M2 pilot hole) carries the P08 sensor PCB with the 2x 49E. P09 (printed A3144 bridge) is retired: the P09 sensor PCB replaced it (PCB page).",
      "rel_path": "models/components/option1_dual_legs/opt1_crossing_sensor_bracket.stl"},
-    {"id": "P09", "mark": "P09", "group": "pod", "process": "3D PRINT (FDM)", "qty": "2", "color": "#14B8A6",
-     "name": "Swivel End-Stop A3144 Sensor Bridge (0° / 90°)",
-     "material": "PETG · 0.15mm · 100% infill",
-     "notes": "Mounts under P04; holds 2x A3144 switches at (-11.0, +-11.0).",
-     "rel_path": "models/components/option1_dual_legs/opt1_P09_swivel_sensor_bridge.stl"},
 
     # 4. Protective Leg Hoods & Rail Crossing Parts
     {"id": "P10-UP", "mark": "P10-UP", "group": "hoods", "process": "3D PRINT (FDM)", "qty": "1", "color": "#A855F7",
@@ -1534,6 +1554,9 @@ function selectStage(id) {
   if (ppFr) ppFr.classList.remove('active');
   const dgFr = document.getElementById('diagFrame');
   if (dgFr) dgFr.classList.remove('active');
+  document.getElementById('buyFrame')?.classList.remove('active');
+  document.getElementById('circuitFrame')?.classList.remove('active');
+  document.getElementById('pcbFrame')?.classList.remove('active');
 
   document.querySelectorAll('.card').forEach((c) => c.classList.toggle('active', c.dataset.id === id));
   const activeCard = document.querySelector(`.card[data-id="${id}"]`);
@@ -1578,7 +1601,7 @@ function applyFilter(filter) {
 
 // page menu: every page in one dropdown (3D views, then documents); the robot view + its parts tree covers most needs
 const PAGES = [];          // {id, label, icon, note, group, open()}
-const STAGE_ICONS = { robot: 'ph-robot', pod_detail: 'ph-gear-six', forklift_detail: 'ph-package' };
+const STAGE_ICONS = { robot: 'ph-robot', pod_detail: 'ph-gear-six', forklift_detail: 'ph-package', facility: 'ph-warehouse' };
 const navBtn = document.getElementById('navBtn'), navPop = document.getElementById('navPop');
 function buildNav() {
   PAGES.length = 0;
@@ -1587,6 +1610,12 @@ function buildNav() {
     note: st.badge, open: () => selectStage(st.id) }));
   PAGES.push({ id: 'print-parts', group: 'Documents', icon: 'ph-printer', label: 'Print & Build Parts',
     note: 'every STL, 2D drawing and build note', open: () => openPrintParts() });
+  PAGES.push({ id: 'buy-list', group: 'Documents', icon: 'ph-shopping-cart', label: 'Buy list',
+    note: 'everything to buy or have made, with pictures', open: () => openBuyList() });
+  PAGES.push({ id: 'circuit', group: 'Documents', icon: 'ph-circuitry', label: 'Circuit',
+    note: 'block diagram: what each part needs', open: () => openCircuit() });
+  PAGES.push({ id: 'pcb', group: 'Documents', icon: 'ph-cpu', label: 'PCB',
+    note: 'leg board: 3D, copper, checks, files', open: () => openPcb() });
   PAGES.push({ id: 'diagnostics', group: 'Documents', icon: 'ph-stethoscope', label: 'Diagnostics',
     note: 'self-test, calibration, trouble codes', open: () => openDiagnostics() });
   let html = '', group = '';
@@ -1698,6 +1727,12 @@ function applyHash(first = false) {
       const fr = document.getElementById('printPartsFrame');
       openPrintParts(state);
       if (!first && fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'rl5-apply-state', state }, location.origin);
+    } else if (hashId === 'buy-list') {
+      openBuyList();
+    } else if (hashId === 'circuit') {
+      openCircuit();
+    } else if (hashId === 'pcb') {
+      openPcb();
     } else if (hashId === 'diagnostics') {
       openDiagnostics();
     } else {
@@ -1717,6 +1752,9 @@ function openPrintParts(state) {
   document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
   const dgFr = document.getElementById('diagFrame');
   if (dgFr) dgFr.classList.remove('active');
+  document.getElementById('buyFrame')?.classList.remove('active');
+  document.getElementById('circuitFrame')?.classList.remove('active');
+  document.getElementById('pcbFrame')?.classList.remove('active');
   document.getElementById('popoutLink').href = '/print-parts/';
   frames.forEach((fr) => fr.classList.remove('active'));
   let ppFr = document.getElementById('printPartsFrame');
@@ -1751,6 +1789,65 @@ window.addEventListener('message', (e) => {
   if (h !== location.hash) history[e.data.push ? 'pushState' : 'replaceState'](null, '', h);
 });
 
+// BUY LIST page (sim/view_buy_list.py): docs/SHOPPING_LIST.md as picture cards
+function openBuyList() {
+  setHash('#buy-list');
+  updateViewPicker('buy-list');
+  document.getElementById('popoutLink').href = '/buy-list/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  for (const id of ['printPartsFrame', 'diagFrame', 'circuitFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  let fr = document.getElementById('buyFrame');
+  if (!fr) {
+    fr = document.createElement('iframe');
+    fr.id = 'buyFrame';
+    fr.className = 'stage-frame';
+    fr.src = '/buy-list/';
+    canvasStack.appendChild(fr);
+  }
+  loadingOverlay.classList.add('gone');
+  fr.classList.add('active');
+}
+
+// CIRCUIT page (sim/view_circuit.py): block diagram from docs/hardware/circuit.json
+function openCircuit() {
+  setHash('#circuit');
+  updateViewPicker('circuit');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  document.getElementById('popoutLink').href = '/circuit/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  let fr = document.getElementById('circuitFrame');
+  if (!fr) {
+    fr = document.createElement('iframe');
+    fr.id = 'circuitFrame';
+    fr.className = 'stage-frame';
+    fr.src = '/circuit/';
+    canvasStack.appendChild(fr);
+  }
+  loadingOverlay.classList.add('gone');
+  fr.classList.add('active');
+}
+
+// PCB page (sim/view_pcb.py): boards made by pcb/make_pcb.py (sim/build/pcb/)
+function openPcb() {
+  setHash('#pcb');
+  updateViewPicker('pcb');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  document.getElementById('popoutLink').href = '/pcb/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'circuitFrame']) document.getElementById(id)?.classList.remove('active');
+  let fr = document.getElementById('pcbFrame');
+  if (!fr) {
+    fr = document.createElement('iframe');
+    fr.id = 'pcbFrame';
+    fr.className = 'stage-frame';
+    fr.src = '/pcb/';
+    canvasStack.appendChild(fr);
+  }
+  loadingOverlay.classList.add('gone');
+  fr.classList.add('active');
+}
+
 // DIAGNOSTICS page (sim/view_diagnostics.py): the robot's report, polled live
 function openDiagnostics() {
   setHash('#diagnostics');
@@ -1760,6 +1857,9 @@ function openDiagnostics() {
   frames.forEach((fr) => fr.classList.remove('active'));
   const ppFr = document.getElementById('printPartsFrame');
   if (ppFr) ppFr.classList.remove('active');
+  document.getElementById('buyFrame')?.classList.remove('active');
+  document.getElementById('circuitFrame')?.classList.remove('active');
+  document.getElementById('pcbFrame')?.classList.remove('active');
   let dgFr = document.getElementById('diagFrame');
   if (!dgFr) {
     dgFr = document.createElement('iframe');
@@ -1922,6 +2022,42 @@ def make_handler(manifest: list, print_parts: list, print_by_rel: dict, svg_by_n
 
             if path == "/print-parts" or path == "/print-parts/":
                 return self._send_bytes(print_html_bytes, "text/html; charset=utf-8", "no-cache")
+
+            if path == "/buy-list" or path == "/buy-list/":
+                return self._send_bytes(BUY_HTML.encode("utf-8"), "text/html; charset=utf-8", "no-cache")
+
+            if path == "/api/buy-list":
+                return self._send_bytes(read_buy_items(), "application/json; charset=utf-8", "no-store")
+
+            if path.startswith("/buy-stl/"):
+                fpath = buy_stl_path(urllib.parse.unquote(path[len("/buy-stl/"):]))
+                if not fpath:
+                    self.send_error(404, "Model not found")
+                    return
+                with open(fpath, "rb") as f:
+                    return self._send_bytes(f.read(), "application/octet-stream", "no-cache")
+
+            if path == "/circuit" or path == "/circuit/":
+                return self._send_bytes(CIRCUIT_HTML.encode("utf-8"), "text/html; charset=utf-8", "no-cache")
+
+            if path == "/api/circuit":
+                return self._send_bytes(read_circuit(), "application/json; charset=utf-8", "no-store")
+
+            if path == "/pcb" or path == "/pcb/":
+                return self._send_bytes(PCB_HTML.encode("utf-8"), "text/html; charset=utf-8", "no-cache")
+
+            if path == "/api/pcb":
+                return self._send_bytes(read_boards(), "application/json; charset=utf-8", "no-store")
+
+            if path.startswith("/pcb-files/"):
+                fpath = board_file(urllib.parse.unquote(path[len("/pcb-files/"):]))
+                if not fpath:
+                    self.send_error(404, "File not found")
+                    return
+                ctype = {".svg": "image/svg+xml", ".pdf": "application/pdf", ".glb": "model/gltf-binary",
+                         ".zip": "application/zip"}.get(os.path.splitext(fpath)[1], "application/octet-stream")
+                with open(fpath, "rb") as f:
+                    return self._send_bytes(f.read(), ctype, "no-cache")
 
             if path == "/diagnostics" or path == "/diagnostics/":
                 return self._send_bytes(DIAG_HTML.encode("utf-8"), "text/html; charset=utf-8", "no-cache")

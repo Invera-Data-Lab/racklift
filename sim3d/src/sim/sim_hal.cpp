@@ -240,7 +240,7 @@ void SimHal::drive_realistic(const double u[2], bool hold, double dt) {
     for (int i = 0; i < 2; ++i) {
         const WormMotor& m = mot_[i];
         const double kk = m.k * m.k_tol, rr = m.r_ohm * m.r_tol + m.drv_ohm;
-        A += kk * m.eff * std::max(0.0, std::abs(u[i]) * m.v_supply - m.drv_v0) / rr * p_.rack_eff / r;
+        A += kk * m.eff * std::max(0.0, std::abs(u[i]) * m.bridge_v - m.drv_v0) / rr * p_.rack_eff / r;
         B += kk * kk * m.eff / rr * p_.rack_eff / (r * r);
     }
     const double load = p_.rolling_drag_n + ((!horiz && ua > 0) ? weight_n() : 0.0);
@@ -296,9 +296,16 @@ void SimHal::tick(double dt) {
     const bool hold = *block_ != 0;
     const double r = rig_.climb_pinion_r / 1000.0;
     const double w = hold ? 0.0 : phys_->robot_speed_mm_s() / 1000.0 / r;
-    for (int i = 0; i < 2; ++i) mot_[i].drive(duty_[i], w * as_.motor_pol[i], fid_ == Fidelity::Realistic);   // current at the real speed
+    // the leg board scales its PWM to the live supply: a full command gives at most motor_v_max at the motor after the
+    // bridge's fixed loss (the 4S pack would otherwise put up to ~15 V on the 12 V motors)
+    const double cap = std::min(1.0, p_.motor_v_max / std::max(1.0, supply_v_ - p_.drv_v0));
+    const double pw[2] = {u[0] * cap, u[1] * cap};
+    for (int i = 0; i < 2; ++i) {
+        mot_[i].bridge_v = supply_v_;
+        mot_[i].drive(duty_[i] * cap, w * as_.motor_pol[i], fid_ == Fidelity::Realistic);   // current at the real speed
+    }
     if (fid_ == Fidelity::Ideal) drive_ideal(ua, hold);
-    else drive_realistic(u, hold, dt);
+    else drive_realistic(pw, hold, dt);
     double amps = 0;
     for (int i = 0; i < 2; ++i) {
         heat_[i].update(mot_[i].current * mot_[i].current * mot_[i].r_ohm * mot_[i].r_tol, dt);

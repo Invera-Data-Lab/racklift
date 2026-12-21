@@ -7,7 +7,7 @@ namespace rl::control {
 const std::vector<DtcInfo>& dtc_table() {
     static const std::vector<DtcInfo> t = {
         // drive (worm-gear motors, encoders, L298N)
-        {"DRV-101", Severity::Fault, "drive stall: the motors cannot move the robot", "check for a jam on the rack, the load weight, the 12 V supply"},
+        {"DRV-101", Severity::Fault, "drive stall: the motors cannot move the robot", "check for a jam on the rack, the load weight, the battery (VBAT)"},
         {"DRV-102", Severity::Fault, "H1 / H2 drive encoders disagree", "pinion slip or a broken motor coupling: inspect both pinions and set screws"},
         {"DRV-103", Severity::Warning, "drive encoder counts while the robot stands still", "encoder noise: check the encoder cable and its ground"},
         {"DRV-104", Severity::Fault, "a drive motor draws no current when driven", "open motor lead or a dead L298N channel: check the motor plug and the driver"},

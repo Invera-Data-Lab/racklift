@@ -4,18 +4,18 @@
     "mark": "R46A-B01",
     "process": "3D PRINT (FDM)",
     "bbox_mm": [
-      186.5,
-      181.5,
+      180.0,
+      175.0,
       32.0
     ],
-    "volume_cm3": 92.61,
+    "volume_cm3": 324.52,
     "holes": [
       "\u00d81.90 mm (\u00d722)",
-      "\u00d83.30 mm (\u00d712)",
-      "\u00d83.40 mm (\u00d74)",
-      "\u00d82.90 mm (\u00d72)",
-      "\u00d86.10 mm (\u00d72)",
-      "\u00d86.20 mm (\u00d72)"
+      "\u00d84.40 mm (\u00d78)",
+      "\u00d82.90 mm (\u00d75)",
+      "\u00d813.60 mm (\u00d75)",
+      "\u00d814.40 mm (\u00d75)",
+      "\u00d82.25 mm (\u00d74)"
     ],
     "svg_rel": "docs/drawings/R46A.svg",
     "dxf_rel": "docs/drawings/dxf/R46A.dxf",
@@ -28,12 +28,12 @@
     "bbox_mm": [
       104.8,
       96.85,
-      46.1
+      44.8
     ],
-    "volume_cm3": 194.08,
+    "volume_cm3": 205.07,
     "holes": [
-      "\u00d82.90 mm (\u00d710)",
       "\u00d83.30 mm (\u00d74)",
+      "\u00d82.90 mm (\u00d72)",
       "\u00d85.30 mm (\u00d72)",
       "\u00d89.60 mm (\u00d72)",
       "\u00d813.60 mm",
@@ -133,12 +133,10 @@
     "bbox_mm": [
       72.0,
       77.85,
-      12.15
+      18.95
     ],
-    "volume_cm3": 36.87,
+    "volume_cm3": 48.14,
     "holes": [
-      "\u00d83.30 mm (\u00d74)",
-      "\u00d86.20 mm (\u00d74)",
       "\u00d82.25 mm (\u00d72)",
       "\u00d84.85 mm (\u00d72)",
       "\u00d85.30 mm (\u00d72)",
@@ -189,14 +187,14 @@
     "mark": "R56-B01",
     "process": "3D PRINT (FDM)",
     "bbox_mm": [
-      104.8,
+      109.1,
       100.9,
-      8.95
+      12.8
     ],
-    "volume_cm3": 47.57,
+    "volume_cm3": 49.36,
     "holes": [
-      "\u00d83.40 mm (\u00d78)",
-      "\u00d86.10 mm (\u00d78)"
+      "\u00d83.40 mm (\u00d72)",
+      "\u00d86.10 mm (\u00d72)"
     ],
     "svg_rel": "docs/drawings/R56.svg",
     "dxf_rel": "docs/drawings/dxf/R56.dxf",
@@ -226,14 +224,14 @@
     "process": "3D PRINT (FDM)",
     "bbox_mm": [
       81.2,
-      171.25,
+      174.25,
       22.1
     ],
-    "volume_cm3": 29.13,
+    "volume_cm3": 29.16,
     "holes": [
-      "\u00d82.20 mm (\u00d74)",
-      "\u00d83.80 mm (\u00d74)",
+      "\u00d82.20 mm (\u00d72)",
       "\u00d83.30 mm (\u00d72)",
+      "\u00d83.80 mm (\u00d72)",
       "\u00d816.10 mm"
     ],
     "svg_rel": "docs/drawings/R58.svg",
@@ -271,9 +269,9 @@
       38.0,
       98.0
     ],
-    "volume_cm3": 137.14,
+    "volume_cm3": 141.37,
     "holes": [
-      "\u00d84.50 mm (\u00d712)",
+      "\u00d84.50 mm (\u00d76)",
       "\u00d811.00 mm (\u00d72)"
     ],
     "svg_rel": "docs/drawings/R40.svg",
@@ -289,9 +287,9 @@
       114.0,
       94.0
     ],
-    "volume_cm3": 175.7,
+    "volume_cm3": 201.35,
     "holes": [
-      "\u00d84.50 mm (\u00d76)",
+      "\u00d84.50 mm (\u00d74)",
       "\u00d85.30 mm (\u00d73)"
     ],
     "svg_rel": "docs/drawings/R41.svg",
@@ -307,11 +305,8 @@
       54.0,
       94.0
     ],
-    "volume_cm3": 181.54,
-    "holes": [
-      "\u00d84.50 mm (\u00d76)",
-      "\u00d83.10 mm (\u00d72)"
-    ],
+    "volume_cm3": 223.96,
+    "holes": [],
     "svg_rel": "docs/drawings/R42.svg",
     "dxf_rel": "docs/drawings/dxf/R42.dxf",
     "scale": "0.75:1"
@@ -323,12 +318,10 @@
     "bbox_mm": [
       87.85,
       46.0,
-      5.15
+      12.4
     ],
-    "volume_cm3": 17.73,
-    "holes": [
-      "\u00d83.40 mm (\u00d72)"
-    ],
+    "volume_cm3": 18.18,
+    "holes": [],
     "svg_rel": "docs/drawings/R43.svg",
     "dxf_rel": "docs/drawings/dxf/R43.dxf",
     "scale": "1.50:1"
@@ -390,16 +383,16 @@
     "mark": "P01-B01",
     "process": "3D PRINT (FDM)",
     "bbox_mm": [
-      104.93,
-      64.68,
+      104.75,
+      64.5,
       86.38
     ],
-    "volume_cm3": 61.03,
+    "volume_cm3": 53.92,
     "holes": [
-      "\u00d830.80 mm (\u00d79)",
-      "\u00d82.60 mm (\u00d77)",
-      "\u00d83.40 mm (\u00d77)",
+      "\u00d83.40 mm (\u00d76)",
       "\u00d87.20 mm (\u00d76)",
+      "\u00d88.00 mm (\u00d75)",
+      "\u00d82.60 mm (\u00d74)",
       "\u00d83.60 mm (\u00d74)",
       "\u00d85.20 mm (\u00d74)"
     ],
@@ -413,15 +406,12 @@
     "process": "3D PRINT (FDM)",
     "bbox_mm": [
       49.25,
-      26.45,
+      33.05,
       86.38
     ],
-    "volume_cm3": 13.74,
+    "volume_cm3": 20.34,
     "holes": [
-      "\u00d83.40 mm (\u00d77)",
-      "\u00d830.80 mm (\u00d74)",
-      "\u00d86.20 mm (\u00d72)",
-      "\u00d87.50 mm",
+      "\u00d83.40 mm (\u00d72)",
       "\u00d826.00 mm"
     ],
     "svg_rel": "docs/drawings/P02.svg",
@@ -433,15 +423,13 @@
     "mark": "P03-B01",
     "process": "3D PRINT (FDM)",
     "bbox_mm": [
-      48.5,
-      20.8,
-      33.43
+      52.0,
+      25.8,
+      23.98
     ],
-    "volume_cm3": 7.74,
+    "volume_cm3": 9.63,
     "holes": [
-      "\u00d83.40 mm (\u00d73)",
-      "\u00d86.20 mm (\u00d73)",
-      "\u00d814.00 mm (\u00d73)",
+      "\u00d814.00 mm (\u00d72)",
       "\u00d87.20 mm",
       "\u00d810.10 mm"
     ],
@@ -458,14 +446,14 @@
       38.0,
       55.0
     ],
-    "volume_cm3": 76.8,
+    "volume_cm3": 75.04,
     "holes": [
-      "\u00d85.00 mm (\u00d714)",
-      "\u00d82.80 mm (\u00d76)",
-      "\u00d822.00 mm (\u00d75)",
+      "\u00d85.00 mm (\u00d78)",
+      "\u00d82.80 mm (\u00d77)",
       "\u00d84.50 mm (\u00d74)",
-      "\u00d824.00 mm (\u00d73)",
-      "\u00d83.30 mm (\u00d72)"
+      "\u00d822.00 mm (\u00d74)",
+      "\u00d83.30 mm (\u00d72)",
+      "\u00d88.10 mm (\u00d72)"
     ],
     "svg_rel": "docs/drawings/P04.svg",
     "dxf_rel": "docs/drawings/dxf/P04.dxf",
@@ -534,33 +522,18 @@
     "bbox_mm": [
       27.5,
       30.0,
-      36.5
+      34.9
     ],
-    "volume_cm3": 8.87,
+    "volume_cm3": 9.53,
     "holes": [
-      "\u00d85.00 mm (\u00d77)",
       "\u00d83.30 mm (\u00d72)",
       "\u00d810.25 mm (\u00d72)",
+      "\u00d81.60 mm",
       "\u00d86.25 mm"
     ],
     "svg_rel": "docs/drawings/P08.svg",
     "dxf_rel": "docs/drawings/dxf/P08.dxf",
     "scale": "2:1"
-  },
-  {
-    "id": "P09",
-    "mark": "P09",
-    "process": "3D PRINT (FDM)",
-    "bbox_mm": [
-      5.8,
-      26.4,
-      3.4
-    ],
-    "volume_cm3": 0.2,
-    "holes": [],
-    "svg_rel": "docs/drawings/P09.svg",
-    "dxf_rel": "docs/drawings/dxf/P09.dxf",
-    "scale": "3:1"
   },
   {
     "id": "P10-UP",
@@ -642,9 +615,10 @@
       96.0,
       10.0
     ],
-    "volume_cm3": 79.32,
+    "volume_cm3": 78.86,
     "holes": [
       "\u00d83.30 mm (\u00d74)",
+      "\u00d85.40 mm (\u00d72)",
       "\u00d810.40 mm (\u00d72)",
       "\u00d827.10 mm"
     ],

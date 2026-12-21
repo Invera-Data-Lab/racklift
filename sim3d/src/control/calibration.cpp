@@ -30,6 +30,8 @@ std::string fmt(const char* f, double a = 0, double b = 0, double c = 0, double 
 }
 constexpr double PULSE_S = 0.15, GAP_S = 0.25, PULSE_DUTY = 0.6, MOVED_COUNTS = 30;
 constexpr double SWITCH_WINDOW_DEG = 3.0, SERVO_STEP_US = 4.0, SERVO_DWELL_S = 0.04;
+// 4S Li-ion pack: 16.8 V full, ~13.2 V nearly empty (3.3 V a cell); outside this the pack is flat or the reading is wrong
+constexpr double SUPPLY_MIN_V = 13.2, SUPPLY_MAX_V = 17.2;
 }  // namespace
 
 void Controller::plan_calibrate() {
@@ -80,7 +82,7 @@ bool Controller::run_cal_step(Step& s, bool first) {
                 if (!hal_.node_ok(n)) missing += std::string(missing.empty() ? "" : ", ") + (n == 1 ? "H1 leg" : n == 2 ? "H2 leg" : "body");
             st_.items.push_back({"bus nodes", missing.empty(), missing.empty() ? "H1 leg, H2 leg, body answer" : "no answer from: " + missing});
             const double v = hal_.supply_v();
-            st_.items.push_back({"supply voltage", v > 11.0 && v < 13.8, fmt("%.2f V", v)});
+            st_.items.push_back({"supply voltage", v > SUPPLY_MIN_V && v < SUPPLY_MAX_V, fmt("%.2f V", v)});
             bool hall_ok = true;
             std::string hall_detail;
             for (int i = 0; i < 2; ++i)

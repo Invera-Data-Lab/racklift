@@ -38,3 +38,12 @@ sim3d/build/
 sim3d/.xmake/
 .xmake/
 /build/
+
+# Freerouting jar (downloaded tool, ~66 MB): pcb/freeroute.py finds it here
+pcb/tools/
+# KiCad per-user / local files (the boards themselves are committed)
+pcb/**/kicad/.history/
+*.kicad_prl
+~*.lck
+fp-info-cache
+pcb/**/__pycache__/

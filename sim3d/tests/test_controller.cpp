@@ -19,7 +19,7 @@ public:
     double t = 0, x = 0, z = 0, swivel = 0, swivel_cmd = 0, fork_steps_now = 0, fork_target = 0, fork_rate = 0;
     double duty[2] = {0, 0}, enc = 0, drive_scale = 1.0, h2_slip = 1.0;   // h2_slip < 1: H2's pinion slips
     bool load_on = false, fork_max_broken = false, h2_hall_broken = false, node2_down = false;
-    double supply = 12.1, motor_temp = 30.0;
+    double supply = 14.8, motor_temp = 30.0;   // 4S pack, nominal
     int load_bay = 0; double load_z = 0;                // where the load rests when not carried
     Config cfg;
 
@@ -162,7 +162,7 @@ int main() {
     {   // 8. self-test names a missing bus node and a low supply
         FakeHal h(cfg);
         h.node2_down = true;
-        h.supply = 10.2;
+        h.supply = 12.4;                                   // 4S pack nearly flat (below 13.2 V)
         Controller c(h, cfg);
         c.self_test();
         run(c, h, 10, [&] { return c.idle() || c.status().mode == "fault"; });

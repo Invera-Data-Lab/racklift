@@ -43,6 +43,12 @@ check-tools = { cmd = "python -c \"import build123d, trimesh, manifold3d; print(
 light-models = { cmd = "python cad/export_light.py", inputs = ["sim/build/meshes_t_slot_option1/*.stl", "sim/build/meshes_forklift_robot_full/*.stl", "cad/export_light.py"], outputs = ["sim/build/light/manifest.json"], description = "GLB of every viewer mesh: full detail (sim/build/full, the sim) + faithful light (sim/build/light, dashboard Light mode)" }
 rig = { cmd = "python cad/export_rig.py", depends-on = ["light-models"], inputs = ["sim/build/light/manifest.json", "cad/export_rig.py", "sim/view_robot.py"], outputs = ["sim/build/rig/robot_rig.json"], description = "Robot rig JSON (parts, groups, colours, mass estimates, rack geometry) -> sim/build/rig/ for the raylib sim" }
 
+# PCBs (pcb/): single-sided, hand-solderable boards made with KiCad 10 -> sim/build/pcb/<board>/ (dashboard PCB page)
+pcb-leg = { cmd = "python pcb/make_pcb.py pcb/leg_board/leg_board.py", description = "Leg board PCB: KiCad build, single-layer route, DRC, 3D + Gerber + toner PDF export" }
+pcb-leg-labels = { cmd = "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 pcb/place_labels.py pcb/leg_board/leg_board.py pcb/leg_board/kicad/leg_board.kicad_pcb", description = "Leg board: re-place copper labels beside their parts + small printed-silkscreen labels (close the board in KiCad first)" }
+pcb-p08 = { cmd = "python pcb/make_pcb.py pcb/p08_board/p08_board.py", description = "P08 crossing-sensor head PCB (2 x 49E): build / export" }
+pcb-p09 = { cmd = "python pcb/make_pcb.py pcb/p09_board/p09_board.py", description = "P09 swivel end-stop head PCB (2 x A3144, L-shaped): build / export" }
+
 # C++ sim (sim3d/): raylib + Jolt Physics running the real controller. First build fetches raylib / Jolt / nlohmann_json.
 sim-build = { cmd = "xmake f -P sim3d -m release -y && xmake build -P sim3d", description = "Build the C++ sim and the controller tests (xmake)" }
 sim-test = { cmd = "xmake run -P sim3d control_tests", depends-on = ["sim-build"], description = "Controller unit tests (no graphics, no physics)" }

@@ -86,6 +86,7 @@ RobotParams load_params(const std::string& path) {
         p.drv_ohm = dd.value("drop_ohm", p.drv_ohm);
         p.drv_cont_a = dd.value("continuous_a", p.drv_cont_a);
         p.drv_peak_a = dd.value("peak_a", p.drv_peak_a);
+        p.motor_v_max = dd.value("motor_v_max", p.motor_v_max);
     }
     const json& s = j.at("swivel_servo");
     p.servo_nm = s.value("torque_nm", p.servo_nm);

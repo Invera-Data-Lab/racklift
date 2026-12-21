@@ -32,8 +32,6 @@ Take this page, the dimensioned shop blueprints in [`docs/drawings/`](./drawings
 |---|---|---|---|---|---|---|
 | E01 | 4632-370 worm gear motor, 12 V, 100 RPM | steel gearbox, 6 mm D-shaft (5.5 mm flat), M3 axial hole in shaft | gearbox 32 × 22.5 × 46, can Ø24.4 × 30.8 | 1 | 2 | tronic.lk |
 | E02 | TD-8125MG servo, 180°, 25T spline | metal gear | body 40 × 20.5, ears 54.5 span, ear holes Ø4.2 on 49.5 × 10 | 1 | 2 | tronic.lk |
-| E03 | 49E linear analog Hall sensor IC (TO-92S) | ratiometric linear Hall (`ic_a` + `ic_b`, `8.0 mm` apart in `P08` head; `V_A − V_B = 0` centers crossing) | TO-92S (`4.0 × 3.0 × 1.5`) | 2 | 4 | tronic.lk |
-| E04 | A3144 digital Hall switch IC (TO-92S) | unipolar digital switch (`0°` & `90°` swivel end-stops on `P09` under `P04`) | TO-92S (`4.0 × 3.0 × 1.5`) | 2 | 4 | tronic.lk |
 | H01 | OpenBuilds MT0134 gantry plate | aluminium | 65.5 × 65.5 × 3 | 1 | 2 | 3D-printer / CNC shop |
 | H02 | Delrin V-wheel kit (wheel + bearings + 6 mm spacer + M5 screw + nyloc) | Delrin, 2 × 625ZZ inside | wheel Ø24 × 10.95, spacer 6 mm | 4 | 8 | 3D-printer / CNC shop |
 | H03 | 25T aluminium servo horn, round | CNC aluminium | Ø20 × 3.5, 4 × M3 tapped on 14 mm PCD (bolt-circle diameter) | 1 | 2 | tronic.lk (often with the servo) |
@@ -129,8 +127,6 @@ Print settings: 0.2 mm layers, 4 walls, 40 % gyroid. Gears: 0.12 mm layers, 100 
 
 | ID | Part | Spec | Qty | Used for |
 |---|---|---|---|---|
-| E05 | TAL220 bar load cell, 5 kg | 80 × 12.7 × 12.7, M5 (fixed end) / M4 (live end) holes | 1 | tray weighing: boom -> load cell -> live wishbone -> tray |
-| E06 | HX711 load-cell amplifier board | 24-bit ADC | 1 | reads E05 |
 | H50 | M4 × 30 socket cap | DIN 912 | 4 | R40 collar -> column front (through the column + P07-BODY plug, nut inside) |
 | H13 | M4 × 35 socket cap (same as the pod column bolts) | DIN 912 | +4 | R40 collar wings, lower row (z 146) -> R41 / R42 |
 | H52 | M4 × 40 socket cap | DIN 912 | 4 | R40 collar wings, upper row (z 210, through the rear strap) |
@@ -158,27 +154,40 @@ Print settings: 0.2 mm layers, 4 walls, 40 % gyroid. Gears: 0.12 mm layers, 100 
 
 ---
 
-## 4. Electronics: controllers + CAN bus (×1 robot, [`docs/hardware/electronics.md`](./hardware/electronics.md))
+## 4. Electronics: controllers, sensors + CAN bus (×1 robot, [`docs/hardware/electronics.md`](./hardware/electronics.md))
 
 Main ESP32-S3 on the body, one Blue Pill I/O node per leg on a CAN bus, ESP-NOW radio dongle for the laptop. Prices are
 the shops' listed prices in December 2026: check stock before buying.
 
 | ID | Part | Spec | Qty | Used for | Where (listed price) |
 |---|---|---|---|---|---|
-| E07 | ESP32-S3-DevKitC-1 **N16R8** | dual-core 240 MHz, FPU, Wi-Fi / BLE / ESP-NOW, native USB-C, CAN (TWAI) | 1 | body: main controller, diagnostic port, radio link | tronic.lk MD0656 (Rs 1,850) |
+| E03 | 49E linear analog Hall sensor IC (TO-92S, 4.0 × 3.0 × 1.5) | ratiometric linear Hall (`ic_a` + `ic_b`, `8.0 mm` apart in the `P08` head; `V_A − V_B = 0` centres the crossing). Power from 5 V, not 3.3 V (datasheet: 4.5-6 V); a 10 k / 20 k divider brings the output into the 3.3 V ADC range | 4 | 2 per swivel pod, crossing alignment | [tronic.lk IC0012 SS49E (Original)](https://tronic.lk/product/ss49e-linear-hall-effect-sensor-original) (Rs 30; out of stock on 2026-12-21) |
+| E04 | A3144 digital Hall switch IC (TO-92S, 4.0 × 3.0 × 1.5) | unipolar digital switch, needs 4.5 V or more (power it from 5 V). The bare IC, not a module: it fits the `P09` pocket. Solder a 3-core lead to its legs (heat-shrink each leg); the output uses the Blue Pill's internal pull-up, so no resistor. For bench tests only, the [Alphatronic 4-pin module UR08](https://alphatronic.lk/product/a3144-hall-effect-sensor-module-4-pin/) (Rs 280, 30 × 14 mm, with LED) is easier to plug in | 4 | 2 per swivel pod: `0°` & `90°` end-stops on `P09` under `P04` | [tronic.lk IC0198](https://tronic.lk/product/a3144-hall-effect-sensor) (Rs 30) |
+| E05 | TAL220 bar load cell, 5 kg | 80 × 12.7 × 12.7, M5 (fixed end) / M4 (live end) holes. The shop 5 kg cells are often **55 mm** long (tronic.lk's is; Alphatronic gives no size): check its length and holes against the boom and wishbone before buying. Wires: red E+, black E−, green A+, white A− | 1 | tray weighing: boom -> load cell -> live wishbone -> tray | [Alphatronic bar load cell, 5 kg option](https://alphatronic.lk/product/bar-type-load-cell-1kg-5kg-10kg-20kg/) (Rs 450: lowest price of the 1-50 kg range, the 5 kg price is not shown; tronic.lk MD0487 Rs 440 is out of stock) |
+| E06 | HX711 load-cell amplifier board | 24-bit ADC | 1 | reads E05 | [tronic.lk MD0020](https://tronic.lk/product/hx711-dual-channel-24-bit-ad-conversion-weighing-sensor) (Rs 160) |
+| E07 | ESP32-S3-DevKitC-1 **N16R8** | dual-core 240 MHz, FPU, Wi-Fi / BLE / ESP-NOW, native USB-C, CAN (TWAI) | 1 | body: main controller, diagnostic port, radio link | [tronic.lk MD0656](https://tronic.lk/product/esp32-s3-devkitc-1-dev-board-n16r8-wifi-bluetooth-iot) (Rs 1,950) |
 | E08 | STM32F103C8T6 "Blue Pill" (genuine STM32, **not** the HK32 / CS32 clone) | Cortex-M3 72 MHz, CAN, timer encoder mode, 12-bit ADC | 2 | H1 / H2 leg I/O nodes | tronic.lk DB0043 (Rs 650) |
 | E09 | SN65HVD230 CAN transceiver module, 3.3 V | ISO 11898, 1 Mbit/s, 120 ohm on board (remove it on the middle node) | 3 | one per CAN node | Alphatronic (Rs 550-690) |
 | E10 | ESP32-C3 SuperMini | USB-C, ESP-NOW | 1 | laptop USB radio dongle | Alphatronic (Rs 840) |
-| E11 | L298N dual H-bridge module | 2 A continuous per channel, 1.7 V + 1.1 V/A loss | 2 | one per leg worm motor (one channel used) | already bought |
-| E12 | Buck converter 12 V -> 5 V (Mini-360 or LM2596 module) | 1 A or more | 3 | 5 V for each board and the A3144 / encoder | tronic.lk |
-| E13 | Buck converter, adjustable, set to 6.0 V (LM2596 module) | 3 A | 2 | TD-8125MG servo supply, one per leg | tronic.lk |
-| H60 | 4-core cable: one twisted pair (CAN-H / CAN-L) + 2 power cores, 0.5 mm² for power | | 2 m | bus: body -> H1 -> H2, cable loop through each swivel | Pettah electrical shops |
-| H61 | JST-XH 4-pin plug + socket pair | 2.54 mm | 6 | bus connections at each board | tronic.lk |
-| H62 | ST-Link V2 programmer (clone) | SWD | 1 (tool) | programming the Blue Pills | already bought |
+| E11 | L298N dual H-bridge module | 2 A continuous per channel, 1.7 V + 1.1 V/A loss | 2 | one per leg worm motor (one channel used) | already bought ([tronic.lk MD0085](https://tronic.lk/product/l298n-motor-driver-module-for-arduino-normal), Rs 580) |
+| E12 | Buck converter 12 V -> 5 V (MP1584 adjustable module; a Mini-360 or LM2596 also works) | 4.5-28 V in, 0.8-18 V out, 3 A continuous; set the trimmer to 5.0 V before connecting a board | 3 | 5 V for each board and the A3144 / encoder | [tronic.lk MD0585](https://tronic.lk/product/mp1584-4-5-28v-to-0-8v-18v-3a-dc-to-dc-adjustable-step-) (Rs 230) |
+| E13 | XL4015 5 A CC / CV buck module, set to 6.0 V | 5-32 V in, 0.8-30 V out, 5 A max (count on ~3.5 A without a heatsink), 52 × 26.5 × 14 mm; set CV to 6.0 V and the CC limit to ~3 A with a multimeter before connecting the servo (servo stall 2-3 A) | 2 | TD-8125MG servo supply, one per leg | [tronic.lk MD0788](https://tronic.lk/product/xl4015-5a-dc-to-dc-step-down-charging-convertor-power-s) (Rs 550) |
+| E14 | TMC2209 V2.0 silent stepper driver module | 2.0 A RMS, 4.75-29 V, StealthChop, StallGuard stall detection, UART current setting + status (1 kΩ on the single-wire UART); add a 100 µF capacitor across VM | 1 | forklift NEMA 17 (17HS4401), on the body board | [tronic.lk MT0266](https://tronic.lk/product/tmc2209-v2-0-silent-stepper-motor-driver-module-for-rep) (Rs 1,500) |
+| H60 | 4-core shielded flexible cable, PUR sheath (CAN-H / CAN-L + 12 V / GND) | 4 × 0.3 mm²: fine for the bus and up to ~3 A per leg (2 m loop drops ~0.25 V at 2 A); twist the CAN pair if the cores are not twisted; ground the shield at the body end only | 2 m | bus: body -> H1 -> H2, cable loop through each swivel | [tronic.lk TA0141](https://tronic.lk/product/double-sheathed-shield-cable-wire-4-core-4x0-3mm-flexib) (Rs 450 per metre; out of stock on 2026-12-21) |
+| H61 | JST-XH 4-pin plug + socket pair, plug pre-wired with 100 mm leads | 2.5 mm pitch, PCB-mount socket | 6 | bus connections at each board | [tronic.lk TA0935](https://tronic.lk/product/short-4-way-pcb-mount-wire-clip-with-socket-xh-4px-100m) (Rs 20 each; out of stock on 2026-12-21) |
+| H62 | ST-Link V2 programmer (clone) | SWD | 1 (tool) | programming the Blue Pills | already bought ([tronic.lk DB0041](https://tronic.lk/product/stlink-st-link-v2-mini-usb-emulator-downloader-stm8-stm), Rs 650) |
+| H63 | 8 A CC / CV adjustable buck module, 300 W | 7-32 V in, 0.8-28 V out, 0.2-8 A current limit (CC trimmer), 65 × 47 × 22 mm, 20 mA no-load | 1 | 4S battery charger at the dock: CV 16.4 V (4.1 V a cell), CC 2.0 A, fed from a 24 V adapter | already bought ([tronic.lk MD0557](https://tronic.lk/product/8a-300w-dc-to-dc-step-down-buck-adjustable-constant-vol), Rs 850) |
+| H64 | 20 A CC / CV adjustable buck module, 300 W | 6-40 V in (10-40 V suggested), 1.2-36 V out, 15 A suggested / 20 A max, current limit (CC trimmer) | 1 (tool) | bench supply for bring-up: robot on 12.0 V from a 24 V PSU with the current limit set to ~3 A, so a stall or short trips CC instead of burning a driver | already bought ([tronic.lk MD0683](https://tronic.lk/product/20a-300w-dc-to-dc-step-down-buck-adjustable-constant-vo), Rs 1,350) |
+| H65 | Electrolytic capacitor 1000 µF, 16 V | radial, THT | 2 | across each servo's power wires, next to the servo: absorbs its start-up current spikes so the 6 V rail does not dip | [tronic.lk CA0124](https://tronic.lk/product/1000uf-16v-electrolytic-capacitor-tht) (Rs 15) |
+| H66 | Resistors 10 kΩ and 20 kΩ, 1/4 W metal film | 1 % | 14 + 4 | per leg board: 49E dividers R1-R4 (2 × 10 k + 2 × 20 k), NTC divider R7 (10 k), current-sense filter R6 (10 k), L298N input pull-downs R8-R10 (3 × 10 k): 7 × 10 k + 2 × 20 k per board, 2 boards: the motor stays off while a Blue Pill resets or is flashed | tronic.lk / Pettah |
+| H67 | Ceramic capacitor 100 nF (104), 50 V | through-hole | 18 | on the sensor PCBs: 2 per P08 board + 1 per P09 board (6) + on each leg board C1, C2, C3, C4, C6, C7 (12): noise filtering | tronic.lk / Pettah |
+| H68 | M2 × 6 pan head screw, **brass or nylon** (non-magnetic: it sits between the 49E Hall ICs, over the crossing magnet) | thread-forming into PETG (1.6 mm pilot) | 2 (1 per P08 sensor PCB) | P08 sensor PCB -> P08 tip | Pettah (brass), tronic.lk (nylon M2 kits) |
+| H69 | Double-sided foam tape (3M VHB-type), 1 mm, or 5-min epoxy | | 1 roll | P09 sensor PCB -> P04 underside (where the printed P09 bridge sat) | hardware / stationery shops |
+| H70 | Single-sided copper-clad board (FR-4, 1.6 mm, 35 µm) | toner transfer + ferric chloride | 1 × 100 × 150 mm | the 2 leg boards + 2 P08 + 2 P09 sensor PCBs (pixi run pcb-leg / pcb-p08 / pcb-p09) | tronic.lk / Pettah |
 
 Not used in this design (already bought): TB6612FNG ×3 (1.2 A continuous, too weak for the worm motors' ~1.4 A stall),
-PCA9665 / PCA9685 ×1 (part number unconfirmed; the Blue Pills drive the servos). Still to choose: the forklift stepper
-driver and the 12 V supply.
+PCA9665 / PCA9685 ×1 (part number unconfirmed; the Blue Pills drive the servos). Still to choose: the 4S battery pack
+(4S2P 18650 proposed) and its 4S balanced BMS; the charger is H63, already bought.
 
 ---
 
@@ -208,6 +217,7 @@ driver and the 12 V supply.
 | M5 T-nuts (H35) | 72 |
 | M8 × 40 bolts (H30) / nyloc (H31) / washers (H32) / disc springs (H33) | 24 each |
 | Controllers | E07 1 × ESP32-S3 N16R8 · E08 2 × Blue Pill · E09 3 × SN65HVD230 · E10 1 × ESP32-C3 SuperMini |
-| Power + bus | E12 3 × 5 V buck · E13 2 × 6 V buck · H60 2 m 4-core cable · H61 6 × JST-XH 4-pin pairs · H62 ST-Link V2 |
+| Drivers | E11 2 × L298N (owned) · E14 1 × TMC2209 V2.0 (fork stepper) |
+| Power + bus | E12 3 × 5 V buck · E13 2 × XL4015 6 V buck · H60 2 m 4-core cable · H61 6 × JST-XH 4-pin pairs · H62 ST-Link V2 · H63 8 A CC/CV buck (charger, owned) · H64 20 A CC/CV buck (bench supply, owned) · H65 2 × 1000 µF capacitor · H66 14 × 10 k + 4 × 20 k resistors · H67 18 × 100 nF capacitors |
 
 Buy roughly 10 % extra of every screw, nut and washer: small screws get lost.

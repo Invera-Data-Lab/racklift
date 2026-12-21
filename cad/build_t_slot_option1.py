@@ -964,6 +964,7 @@ FASTENERS = [   # (part with SHOPPING_LIST ID, qty per pod, where, buy as)
     ("[M01] 8 mm steel rod (bright mild / silver steel), 69 mm, both ends drilled + tapped M4 x 10", 1, "common swivel axle through both 608ZZ", "+ [M02..M04] 12 x 8.2 steel spacers: 12, 4.5 (trim), 1.5 mm"),
     ("[H10] M4 x 10 socket cap (DIN 912) + M4 washer: 1 x [H11] DIN 9021 (12 mm, bottom), 1 x [H12] DIN 125 (top)", 2, "axle end screws", "bottom pushes the stack up to the cap, top locks the rod to the plate"),
     ("[H04] 608ZZ (8 x 22 x 7)", 2, "swivel: one in the tower, one in the top arm (55 mm apart)", "tronic.lk / bearing shops (608-2RS for dust)"),
+    ("[H68] M2 x 6 pan head screw, brass or nylon (non-magnetic)", 1, "P08 sensor PCB -> P08 tip (between the two 49E, over the crossing magnet)", "thread-forming into a 1.6 mm pilot"),
     ("[H24] 623ZZ (3 x 10 x 4)", 1, "pinion outboard support: seated in P03 cover front boss, bolted into E01 shaft tip by 1 x H17", "tronic.lk / 3D-printer shops"),
 ]
 

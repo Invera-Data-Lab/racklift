@@ -28,8 +28,11 @@ struct Rng {
 };
 
 struct WormMotor {
-    // output-referred constants: k = V_supply / no-load speed (N.m/A at the output shaft), R from the stall torque
+    // output-referred constants: k = V_supply / no-load speed (N.m/A at the output shaft), R from the stall torque.
+    // v_supply = the motor's RATED voltage (k, R and the rated stall current refer to it); bridge_v = what the H-bridge
+    // switches (the battery, live), so the PWM average is duty x bridge_v
     double v_supply = 12.0, k = 1.146, r_ohm = 8.6, eff = 0.5, ratio = 90.0, ppr = 11.0;
+    double bridge_v = 12.0;
     double k_tol = 1.0, r_tol = 1.0, pitch_tol = 1.0;    // this unit's manufacturing spread (1 = nominal)
     double drv_v0 = 0.0, drv_ohm = 0.0;                    // H-bridge loss V = v0 + ohm x I (L298N ~1.7 V + 1.1 V/A)
     // state / outputs
