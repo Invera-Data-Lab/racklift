@@ -1,0 +1,54 @@
+[
+  {
+    "id": "P01-L1",
+    "mark": "P01-L1",
+    "name": "P01 Block 1/4: Deck & Lower Bearing Tower",
+    "color": "#2E8EE6",
+    "rel_path": "models/components/t_slot_option1/lego_blocks/opt1_carriage_pod_L1_deck_tower.stl",
+    "bbox_mm": [
+      63.0,
+      64.5,
+      24.0
+    ],
+    "notes": "Print flat (deck-down, 24 mm tall, 0 supports). Base block: has 2 deep vertical glue sockets that receive P01-L2's plugs."
+  },
+  {
+    "id": "P01-L2",
+    "mark": "P01-L2",
+    "name": "P01 Block 2/4: Lower Gearbox Wall & Post",
+    "color": "#3B82F6",
+    "rel_path": "models/components/t_slot_option1/lego_blocks/opt1_carriage_pod_L2_gearbox_wall.stl",
+    "bbox_mm": [
+      49.8,
+      32.5,
+      50.2
+    ],
+    "notes": "Print flat on Z=41.8 cut face (50 mm tall, slicer supports OFF \u2014 snap off the single thin fin under the +X ear). Glue its 2 bottom plugs straight down into P01-L1."
+  },
+  {
+    "id": "P01-L3",
+    "mark": "P01-L3",
+    "name": "P01 Block 3/4: Upper Motor-Can Clamp + 2 Joiner Keys",
+    "color": "#0EA5E9",
+    "rel_path": "models/components/t_slot_option1/lego_blocks/opt1_carriage_pod_L3_motor_clamp.stl",
+    "bbox_mm": [
+      46.0,
+      45.2,
+      36.2
+    ],
+    "notes": "Print flat on Z=41.8 cut face (36 mm tall, slicer supports OFF \u2014 snap off the 3 thin flange fins). Includes 2 flat-printed LEGO joiner keys: glue keys into P01-L2 & P01-L3 sockets, then glue P01-L4 into the side mortise."
+  },
+  {
+    "id": "P01-L4",
+    "mark": "P01-L4",
+    "name": "P01 Block 4/4: Top Straddle Arm & Upper 608ZZ Hub",
+    "color": "#38BDF8",
+    "rel_path": "models/components/t_slot_option1/lego_blocks/opt1_carriage_pod_L4_top_arm.stl",
+    "bbox_mm": [
+      48.5,
+      36.3,
+      23.5
+    ],
+    "notes": "Print upside-down on flat arm top (23.5 mm tall, 0 supports). Glue its stout rectangular tenon into P01-L3's side mortise."
+  }
+]

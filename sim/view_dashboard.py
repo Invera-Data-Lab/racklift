@@ -586,6 +586,59 @@ def collect_print_parts() -> tuple[list, dict, dict, dict]:
         item["scale"] = m.get("scale", "")
         item["holes"] = m.get("holes", [])
         item["bed_cfg"] = item.get("bed_cfg", "")
+
+        # Optional LEGO / glue-assembly breakdown blocks in <part_dir>/lego_blocks/manifest.json
+        blocks = []
+        lego_manifest = os.path.realpath(os.path.join(os.path.dirname(fpath), "lego_blocks", "manifest.json"))
+        try:
+            in_lego = os.path.commonpath([root_real, lego_manifest]) == root_real
+        except ValueError:
+            in_lego = False
+        if in_lego and os.path.isfile(lego_manifest):
+            try:
+                with open(lego_manifest, encoding="utf-8") as lmf:
+                    for b in json.load(lmf):
+                        bid = b.get("id", "")
+                        if not (bid.startswith(f"{pid}-") or b.get("parent_id") == pid):
+                            continue
+                        brel = b.get("rel_path", "")
+                        bfpath = os.path.realpath(os.path.join(root_real, *brel.split("/")))
+                        try:
+                            bin_root = os.path.commonpath([root_real, bfpath]) == root_real
+                        except ValueError:
+                            bin_root = False
+                        if not (bin_root and os.path.isfile(bfpath)):
+                            continue
+                        bitem = {
+                            "id": bid,
+                            "mark": b.get("mark", bid),
+                            "name": b.get("name", bid),
+                            "group": item["group"],
+                            "process": b.get("process", item["process"]),
+                            "qty": b.get("qty", item["qty"]),
+                            "material": b.get("material", item["material"]),
+                            "color": b.get("color", item["color"]),
+                            "notes": b.get("notes", ""),
+                            "rel_path": brel,
+                            "abs_path": bfpath,
+                            "has_stl": True,
+                            "size_kb": round(os.path.getsize(bfpath) / 1024.0, 1),
+                            "stl_url": f"/print-stl/{brel}?v={int(os.path.getmtime(bfpath))}",
+                            "svg_url": None,
+                            "svg_path": None,
+                            "dxf_url": None,
+                            "bbox_mm": b.get("bbox_mm"),
+                            "scale": "",
+                            "holes": [],
+                            "bed_cfg": b.get("bed_cfg", "Glue-assembly block"),
+                            "parent_id": pid,
+                            "is_block": True,
+                        }
+                        by_rel[brel] = bfpath
+                        blocks.append(bitem)
+            except Exception:
+                pass
+        item["blocks"] = blocks
         items.append(item)
     return items, by_rel, svg_by_name, dxf_by_name
 
@@ -667,6 +720,20 @@ PRINT_PARTS_HTML = r"""<!doctype html>
   .prow2 .pname2{font-size:12.5px;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .prow2 .dim2{font-size:10.5px;color:#fbbf24;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
   .prow2 .qty2{font-size:10.5px;color:#34d399;white-space:nowrap}
+  .prow2.has-blocks{grid-template-columns:40px 74px 1fr auto auto auto 18px}
+  .blk-toggle{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:700;
+              background:rgba(56,189,248,.12);color:#7dd3fc;border:1px solid rgba(56,189,248,.35);cursor:pointer;white-space:nowrap}
+  .blk-toggle:hover{background:rgba(56,189,248,.24);color:#fff;border-color:#38bdf8}
+  .blk-toggle .caret{transition:transform .15s ease;font-size:10px}
+  .blk-toggle.open .caret{transform:rotate(180deg)}
+  .blk-list{margin:2px 0 6px 20px;padding-left:8px;border-left:2px solid rgba(56,189,248,.35);display:flex;flex-direction:column;gap:2px}
+  .blk-list[hidden]{display:none}
+  .prow2.subrow{padding:5px 7px;grid-template-columns:32px 68px 1fr auto auto 16px;gap:6px;background:rgba(15,23,42,.55)}
+  .prow2.subrow:hover{background:#131d33}
+  .prow2.subrow.active{background:#172542;border-color:#38bdf8}
+  .prow2.subrow .thumb{width:32px;height:32px;font-size:13px}
+  .prow2.subrow .pid{font-size:10px;padding:1px 5px}
+  .prow2.subrow .pname2{font-size:11.5px;color:#cbd5e1}
   .proc-ic{font-size:15px}
   .proc-ic.proc-fdm{color:#6ee7b7}.proc-ic.proc-cnc{color:#fbbf24}.proc-ic.proc-lathe{color:#c4b5fd}.proc-ic.proc-cut{color:#cbd5e1}
   .prow2 .proc-ic{background:none;border:none;padding:0}
@@ -1004,29 +1071,79 @@ function copyText(txt, btn) {
   });
 }
 
+const expandedBlocks = new Set();
+const partById = new Map();
+
+function findPartAny(want) {
+  if (!want) return null;
+  const u = want.toUpperCase();
+  for (const p of partById.values()) {
+    if (p.id.toUpperCase() === u || p.mark.toUpperCase() === u) return p;
+  }
+  return null;
+}
+
+function makePartRow(p, isSub) {
+  const row = document.createElement('div');
+  const hasBlocks = !isSub && p.blocks && p.blocks.length > 0;
+  row.className = 'prow2' + (isSub ? ' subrow' : '') + (hasBlocks ? ' has-blocks' : '') + (activePart && activePart.id === p.id ? ' active' : '');
+  row.dataset.id = p.id;
+  const dimTxt = (p.bbox_mm && p.bbox_mm.length === 3) ? `${p.bbox_mm[0].toFixed(0)}×${p.bbox_mm[1].toFixed(0)}×${p.bbox_mm[2].toFixed(0)}` : `${p.size_kb} KB`;
+  row.title = `${p.mark} · ${p.name}\n${p.process} · Qty ${p.qty} · ${p.material}\n${p.notes}`;
+  const isOpen = hasBlocks && expandedBlocks.has(p.id);
+  const blkBtn = hasBlocks
+    ? `<button type="button" class="blk-toggle${isOpen ? ' open' : ''}" title="Toggle ${p.blocks.length} glue-assembly LEGO blocks"><i class="ph ph-puzzle-piece"></i> ${p.blocks.length} <i class="ph ph-caret-down caret"></i></button>`
+    : '';
+  row.innerHTML = `<span class="thumb" data-pid="${esc(p.id)}"><i class="ph ${isSub ? 'ph-puzzle-piece' : procIcon(p.process)}"></i>` +
+    `<span class="swatch" style="background:${p.color}"></span></span><span class="pid">${esc(p.mark)}</span>` +
+    `<span class="pname2">${esc(p.name)}</span>${blkBtn}<span class="dim2">${dimTxt}</span><span class="qty2">×${esc(p.qty)}</span>` +
+    `<i class="ph ${procIcon(p.process)} proc-ic ${procClass(p.process)}" title="${esc(p.process)}"></i>`;
+  row.addEventListener('click', () => selectPart(p));
+  return row;
+}
+
 function renderList() {
   const listEl = document.getElementById('partsList');
   const q = document.getElementById('q').value.trim().toLowerCase();
+  const matchTxt = (p) => (`${p.id} ${p.mark} ${p.process} ${p.name} ${p.rel_path} ${p.notes} ${p.material} ${p.bed_cfg || ''}`).toLowerCase();
   const vis = parts.filter((p) => {
     const gOk = curGroup === 'all' || p.group === curGroup;
-    const qOk = !q || (`${p.id} ${p.mark} ${p.process} ${p.name} ${p.rel_path} ${p.notes} ${p.material} ${p.bed_cfg || ''}`).toLowerCase().includes(q);
-    return gOk && qOk;
+    if (!gOk) return false;
+    if (!q) return true;
+    if (matchTxt(p).includes(q)) return true;
+    return (p.blocks || []).some((b) => matchTxt(b).includes(q));
   });
   document.getElementById('cntPill').textContent = `${vis.length} / ${parts.length} Parts`;
   listEl.innerHTML = '';
-  vis.forEach((p) => {                      // one compact row per part; the right panel shows every detail
-    const row = document.createElement('div');
-    row.className = 'prow2' + (activePart && activePart.id === p.id ? ' active' : '');
-    row.dataset.id = p.id;
-    const dimTxt = (p.bbox_mm && p.bbox_mm.length === 3) ? `${p.bbox_mm[0].toFixed(0)}×${p.bbox_mm[1].toFixed(0)}×${p.bbox_mm[2].toFixed(0)}` : `${p.size_kb} KB`;
-    row.title = `${p.mark} · ${p.name}\n${p.process} · Qty ${p.qty} · ${p.material}\n${p.notes}`;
-    row.innerHTML = `<span class="thumb" data-i="${parts.indexOf(p)}"><i class="ph ${procIcon(p.process)}"></i>` +
-      `<span class="swatch" style="background:${p.color}"></span></span><span class="pid">${esc(p.mark)}</span>` +
-      `<span class="pname2">${esc(p.name)}</span><span class="dim2">${dimTxt}</span><span class="qty2">×${esc(p.qty)}</span>` +
-      `<i class="ph ${procIcon(p.process)} proc-ic ${procClass(p.process)}" title="${esc(p.process)}"></i>`;
-    row.addEventListener('click', () => selectPart(p));
+  vis.forEach((p) => {                      // one compact row per part; expandable dropdown for LEGO glue-assembly sub-blocks
+    const row = makePartRow(p, false);
     listEl.appendChild(row);
     thumbObserver.observe(row.querySelector('.thumb'));
+    if (p.blocks && p.blocks.length > 0) {
+      const subMatch = q && p.blocks.some((b) => matchTxt(b).includes(q));
+      const open = expandedBlocks.has(p.id) || subMatch;
+      const drawer = document.createElement('div');
+      drawer.className = 'blk-list';
+      drawer.hidden = !open;
+      const btn = row.querySelector('.blk-toggle');
+      if (open && btn) btn.classList.add('open');
+      if (btn) {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const nowOpen = drawer.hidden;
+          drawer.hidden = !nowOpen;
+          btn.classList.toggle('open', nowOpen);
+          if (nowOpen) expandedBlocks.add(p.id);
+          else expandedBlocks.delete(p.id);
+        });
+      }
+      p.blocks.forEach((b) => {
+        const srow = makePartRow(b, true);
+        drawer.appendChild(srow);
+        thumbObserver.observe(srow.querySelector('.thumb'));
+      });
+      listEl.appendChild(drawer);
+    }
   });
 }
 
@@ -1101,7 +1218,8 @@ const thumbObserver = new IntersectionObserver((entries) => {
   entries.forEach((en) => {
     if (!en.isIntersecting) return;
     thumbObserver.unobserve(en.target);
-    const p = parts[Number(en.target.dataset.i)];
+    const p = partById.get(en.target.dataset.pid);
+    if (!p) return;
     thumbFor(p).then((url) => {
       if (!url || !en.target.isConnected) return;
       const dot = en.target.querySelector('.swatch');
@@ -1202,8 +1320,9 @@ function applyState(st) {                              // set search, group, par
   document.getElementById('grpSel').value = curGroup;
   renderList();
   const want = (sp.get('part') || '').toUpperCase();
-  const p = parts.find((x) => x.id.toUpperCase() === want || x.mark.toUpperCase() === want) || parts[0];
+  const p = findPartAny(want) || parts[0];
   if (p) {
+    if (p.parent_id && !expandedBlocks.has(p.parent_id)) { expandedBlocks.add(p.parent_id); renderList(); }
     selectPart(p, sp.get('view') === '2d' ? '2d' : '3d');
     document.querySelector(`.prow2[data-id="${p.id}"]`)?.scrollIntoView({ block: 'center' });
   }
@@ -1239,12 +1358,18 @@ window.addEventListener('message', (e) => {             // the dashboard forward
 (async function start() {
   const res = await fetch('/api/print-parts');
   parts = await res.json();
+  partById.clear();
+  parts.forEach((p) => {
+    partById.set(p.id, p);
+    (p.blocks || []).forEach((b) => partById.set(b.id, b));
+  });
   const sp = new URLSearchParams(location.hash.replace('#', ''));
   if (sp.get('q')) document.getElementById('q').value = sp.get('q');
   if (sp.get('group')) { curGroup = sp.get('group'); document.getElementById('grpSel').value = curGroup; }
-  renderList();
   const want = (sp.get('part') || '').toUpperCase();
-  const first = parts.find((p) => p.id.toUpperCase() === want || p.mark.toUpperCase() === want) || parts[0];
+  const first = findPartAny(want) || parts[0];
+  if (first && first.parent_id) expandedBlocks.add(first.parent_id);
+  renderList();
   if (first) {
     selectPart(first, sp.get('view') === '2d' ? '2d' : undefined);
     document.querySelector(`.prow2[data-id="${first.id}"]`)?.scrollIntoView({ block: 'center' });
