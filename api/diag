@@ -1,0 +1,10 @@
+{"file_mtime": 1797871421, "report": {
+  "schema": "racklift5.diag/1",
+  "robot": {"name": "RackLift5", "source": "racklift_sim --headless"},
+  "self_test": {"ran": false, "pass": false, "time_s": 0, "items": []},
+  "calibration": {"valid": false, "time_s": 0, "servo_us0": [600, 600], "servo_us90": [2400, 2400], "motor_pol": [1, 1], "enc_pol": [1, 1], "counts_per_mm": [60.02, 60.02], "hall_diff0_v": [0, 0], "hall_slope_v_mm": [0.4, 0.4], "fork_steps_per_mm": 100, "lc_tare_g": 0, "lc_gain": 1, "base_current_a": [0, 0], "items": []},
+  "dtcs": [],
+  "health": {"travel_mm": [1152, 1152], "peak_current_a": [0.8632, 0.8985], "max_temp_c": [25.75, 25.7], "swivels": 4, "fork_cycles": 4, "picks": 2, "places": 2, "tasks": 5, "run_s": 41.38},
+  "sim": {"fidelity": "realistic", "t": 41.384, "assembly": "H1  motor +1  encoder +1  horn +0.0 deg  P08 +0.00 mm  pinion +0.00 %\nH2  motor +1  encoder +1  horn +0.0 deg  P08 +0.00 mm  pinion +0.00 %\nfork +0.00 %  load cell offset +0 g  gain +0.0 %\n", "truth": [{"name": "motor direction", "truth": [1, 1], "found": [1, 1], "ok": true}, {"name": "encoder direction", "truth": [1, 1], "found": [1, 1], "ok": true}, {"name": "servo us at 0 deg", "truth": [600, 600], "found": [600, 600], "ok": true}, {"name": "servo us at 90 deg", "truth": [2400, 2400], "found": [2400, 2400], "ok": true}, {"name": "encoder counts / mm", "truth": [60.024, 60.072], "found": [60.024, 60.024], "ok": true}, {"name": "fork steps / mm", "truth": [100], "found": [100], "ok": true}, {"name": "load cell tare (g)", "truth": [0], "found": [0], "ok": true}, {"name": "load cell gain", "truth": [1], "found": [1], "ok": true}]}
+}
+}

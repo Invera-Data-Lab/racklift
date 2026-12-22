@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>RackLift5 · All-in-One Evolution Timeline Dashboard</title>
+<style>
+  :root{
+    --bg:#090e1a;--panel:#0f172a;--panel2:#131d33;--border:#24324a;--text:#e2e8f0;--muted:#94a3b8;
+    --accent:#38bdf8;--green:#10b981;--amber:#f59e0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  .main{display:flex;height:100vh;width:100vw}
+
+  /* Side-only Navigation & Timeline */
+  aside{width:328px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;transition:width .2s}
+  aside.collapsed{width:0;overflow:hidden;border-right:none}
+  .side-top{padding:11px 12px 9px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+  .brand-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .brand{display:flex;align-items:center;gap:8px;min-width:0}
+  .logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#38bdf8,#6366f1);display:grid;place-items:center;font-weight:800;color:#fff;font-size:12px;flex-shrink:0}
+  .brand h1{font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand span{display:block;font-size:10.5px;color:var(--muted)}
+
+  .tool-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .abtn{background:#182338;color:#e2e8f0;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+  .abtn:hover{border-color:var(--accent);color:#fff}
+  .abtn.on{background:#312e81;border-color:#818cf8;color:#fff}
+
+  .status-line{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#94a3b8}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--amber);animation:pulse 1.2s infinite;flex-shrink:0}
+  .dot.ready{background:var(--green);animation:none}
+  @keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+
+  .filters{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .view-pick{display:flex;flex-direction:column;gap:4px;font-size:10px;letter-spacing:.12em;color:#94a3b8;margin:2px 0 4px}
+  .view-pick select{background:#152036;color:#e2e8f0;border:1px solid var(--border);border-radius:6px;padding:7px 8px;font-size:13px;letter-spacing:0;cursor:pointer}
+  .view-note{margin:0 0 8px;color:#94a3b8;font-size:11.5px;line-height:1.4}
+  .fbtn{background:#152036;color:#cbd5e1;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:10.5px;cursor:pointer;text-align:center;transition:.15s}
+  .fbtn:hover{border-color:#475569;color:#fff}
+  .fbtn.active{background:#0284c7;border-color:#38bdf8;color:#fff;font-weight:600}
+
+  .timeline{flex:1;overflow-y:auto;padding:10px 10px 20px 18px;position:relative}
+  .timeline::before{content:"";position:absolute;left:22px;top:14px;bottom:14px;width:2px;background:#22304a}
+  .timeline::-webkit-scrollbar{width:5px}
+  .timeline::-webkit-scrollbar-thumb{background:#293752;border-radius:3px}
+
+  .card{position:relative;margin:0 0 9px 14px;padding:9px 10px;border-radius:9px;background:var(--panel2);border:1px solid var(--border);cursor:pointer;transition:.15s}
+  .card::before{content:"";position:absolute;left:-15px;top:13px;width:9px;height:9px;border-radius:50%;background:#1e293b;border:2px solid #475569}
+  .card.live::before{border-color:#22c55e}
+  .card:hover{border-color:#4b648f}
+  .card.active{background:#172542;border-color:#38bdf8;box-shadow:0 0 0 1px rgba(56,189,248,.28)}
+  .card.active::before{background:#38bdf8;border-color:#e0f2fe}
+  .card.hidden{display:none}
+  .card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px}
+  .card-step{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:var(--accent);font-weight:700}
+  .tag{font-size:9.5px;padding:1.5px 6px;border-radius:999px;font-weight:600}
+  .tag-legacy{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.35)}
+  .tag-reusable{background:rgba(16,185,129,.16);color:#34d399;border:1px solid rgba(16,185,129,.35)}
+  .tag-prototype{background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.35)}
+  .tag-option1{background:rgba(99,102,241,.2);color:#a5b4fc;border:1px solid rgba(129,140,248,.4)}
+  .card h3{font-size:12.5px;font-weight:600;color:#f8fafc;margin-bottom:3px}
+  .card p{font-size:11px;color:#94a3b8;line-height:1.35;margin-bottom:5px}
+  .meta-row{display:flex;align-items:center;justify-content:space-between;font-size:10px;color:#64748b;gap:6px}
+  .meta-row code{color:#94a3b8;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .card-extra{display:none;margin-top:7px;padding-top:7px;border-top:1px solid #263754}
+  .card.active .card-extra{display:block}
+  .card-notes{font-size:10.5px;color:#cbd5e1;line-height:1.35;margin-bottom:6px}
+  .dep-wrap{display:flex;flex-wrap:wrap;gap:4px}
+  .dep-chip{font-size:10px;padding:2px 6px;border-radius:5px;background:#0f172a;border:1px solid #2b3c5a;color:#cbd5e1;cursor:pointer}
+  .dep-chip:hover{border-color:var(--accent);color:#fff}
+  .dep-chip b{color:#7dd3fc;font-weight:600}
+
+  /* Full-height 100vh 3D Viewport */
+  .stage-area{position:relative;flex:1;min-width:0;height:100vh;background:#070b14;overflow:hidden}
+  .stage-frame{position:absolute;inset:0;width:100%;height:100%;border:none;background:#090e1a;visibility:hidden;pointer-events:none;z-index:1}
+  .stage-frame.active{visibility:visible;pointer-events:auto;z-index:5}
+  .loading-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#090e1a;color:#94a3b8;z-index:10;pointer-events:none;transition:opacity .2s}
+  .loading-overlay.gone{opacity:0}
+  .spinner{width:28px;height:28px;border:3px solid #1e293b;border-top-color:#38bdf8;border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .reopen-tab{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:20;background:rgba(15,23,42,.92);color:#e2e8f0;
+              border:1px solid var(--border);border-left:none;border-radius:0 8px 8px 0;padding:10px 6px;font-size:11px;cursor:pointer;display:none}
+  .reopen-tab:hover{border-color:var(--accent);color:#fff}
+  aside.collapsed + .stage-area .reopen-tab{display:block}
+
+  /* Top bar: the nav is one slim row above the 3D view, left to right: brand | 3D view | pages | status | hide.
+     The caret slides it up out of the way; the tab at the top centre brings it back. */
+  .main{flex-direction:column}
+  .main > aside{order:1;width:100%;height:auto;max-height:64px;border-right:none;border-bottom:1px solid var(--border);
+                overflow:hidden;transition:max-height .22s ease}
+  .main > aside.collapsed{width:100%;max-height:0;border-bottom:none}
+  .main > .stage-area{order:2;flex:1;height:auto;min-height:0}
+  .side-top{flex-direction:row;align-items:center;gap:10px;padding:8px 12px;border-bottom:none}
+  .side-top .brand{padding-right:14px;margin-right:4px;border-right:1px solid var(--border)}
+  .side-top .brand h1{font-size:13px}
+  .view-pick{flex-direction:row;align-items:center;gap:8px;margin:0;white-space:nowrap}
+  .view-pick select{min-width:240px;padding:6px 8px}
+  .view-note{display:none}
+  .ph{font-size:1.15em;vertical-align:-0.15em}
+  /* page menu (shadcn-style dropdown): one trigger, grouped items with icon + description, check on the current page */
+  .nav-menu{position:relative}
+  .nav-trigger{display:flex;align-items:center;gap:8px;min-width:280px;background:#152036;color:#e2e8f0;border:1px solid var(--border);
+               border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;text-align:left}
+  .nav-trigger:hover,.nav-trigger[aria-expanded="true"]{border-color:#475569;background:#1a2740}
+  .nav-trigger .nav-label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-trigger .ph-caret-up-down{color:#94a3b8}
+  .nav-pop{position:fixed;z-index:100;min-width:320px;background:#0f172a;border:1px solid #273449;border-radius:10px;padding:4px;
+           box-shadow:0 12px 32px rgba(0,0,0,.45)}
+  .nav-pop[hidden]{display:none}
+  .nav-group{padding:6px 8px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+  .nav-sep{height:1px;background:#1e293b;margin:4px -4px}
+  .nav-item{display:grid;grid-template-columns:22px 1fr 16px;align-items:center;gap:6px;width:100%;padding:7px 8px;border:none;
+            background:none;color:#e2e8f0;border-radius:6px;cursor:pointer;text-align:left;font-size:13px}
+  .nav-item:hover,.nav-item:focus-visible{background:rgba(148,163,184,.12);outline:none}
+  .nav-item .ph{font-size:17px;color:#94a3b8}
+  .nav-item small{display:block;color:#64748b;font-size:11px;margin-top:1px}
+  .nav-item .nav-check{visibility:hidden;color:#38bdf8}
+  .nav-item.current .nav-check{visibility:visible}
+  .nav-item.current > .ph:first-child{color:#38bdf8}
+  .side-top .status-line{white-space:nowrap;margin-left:auto}
+  .side-top #collapseBtn{padding:6px 8px}
+  .reopen-tab{left:50%;top:0;bottom:auto;transform:translateX(-50%);border:1px solid var(--border);border-top:none;
+              border-radius:0 0 8px 8px;padding:4px 14px}
+  @media (max-width: 1000px){ .side-top .status-line{display:none} .side-top .brand span{display:none} .view-pick select{min-width:170px} }
+</style>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"/>  <!-- Phosphor Icons (regular) -->
+</head>
+<body>
+<div class="main">
+  <aside id="aside">
+    <div class="side-top">
+      <div class="brand">
+        <div class="logo">R5</div>
+        <div>
+          <h1>RackLift5 Docs</h1>
+          <span id="stageCounter">Official docs · current design</span>
+        </div>
+      </div>
+
+      <a id="popoutLink" hidden></a>
+      <div class="nav-menu">
+        <button id="navBtn" class="nav-trigger" aria-haspopup="menu" aria-expanded="false" title="Switch page">
+          <i id="navIcon" class="ph ph-robot"></i><span id="navLabel" class="nav-label">Robot (current design)</span><i class="ph ph-caret-up-down"></i>
+        </button>
+        <div id="navPop" class="nav-pop" role="menu" hidden></div>
+      </div>
+
+      <div class="status-line" title="Stages load dynamically on demand; hovering a card prefetches its STLs into browser cache">
+        <span id="cacheDot" class="dot ready"></span>
+        <span id="cacheText">On-demand · 1 WebGL active</span>
+      </div>
+      <button id="collapseBtn" class="abtn" title="Hide the bar"><i class="ph ph-caret-up"></i></button>
+    </div>
+
+    <div id="timeline" class="timeline" hidden></div>
+  </aside>
+
+  <section id="canvasStack" class="stage-area">
+    <button id="reopenBtn" class="reopen-tab" title="Show the bar"><i class="ph ph-caret-down"></i> RackLift5 Docs</button>
+    <div id="loadingOverlay" class="loading-overlay">
+      <div class="spinner"></div>
+      <span id="loadingText">Loading 3D workspace…</span>
+    </div>
+  </section>
+</div>
+
+<script>
+let STAGES = [];
+let activeId = null;
+let activeFilter = 'all';
+let maxLiveFrames = 1; // Dynamic on-demand: 1 active WebGL context by default (toggleable to 3-slot LRU)
+const frames = new Map();
+const lruOrder = [];
+const prefetchedIds = new Set();
+
+const asideEl = document.getElementById('aside');
+const timelineEl = document.getElementById('timeline');
+const canvasStack = document.getElementById('canvasStack');
+const loadingOverlay = document.getElementById('loadingOverlay');
+const loadingText = document.getElementById('loadingText');
+const cacheDot = document.getElementById('cacheDot');
+const cacheText = document.getElementById('cacheText');
+
+function tagClass(cat) {
+  if (cat === 'legacy') return 'tag-legacy';
+  if (cat === 'reusable') return 'tag-reusable';
+  if (cat === 'prototype') return 'tag-prototype';
+  return 'tag-option1';
+}
+
+function updateLiveIndicators() {
+  document.querySelectorAll('.card').forEach((el) => {
+    el.classList.toggle('live', frames.has(el.dataset.id));
+  });
+  cacheText.textContent = `On-demand · ${frames.size} WebGL active · ${prefetchedIds.size}/${STAGES.length} cached`;
+}
+
+async function prefetchStageStls(id) {
+  if (prefetchedIds.has(id)) return;
+  const st = STAGES.find((s) => s.id === id);
+  if (!st) return;
+  prefetchedIds.add(id);
+  const queue = [...st.stl_urls];
+  const workers = Array.from({ length: Math.min(6, queue.length || 1) }, async () => {
+    while (queue.length) {
+      const url = queue.shift();
+      try { await fetch(url); } catch (_) {}
+    }
+  });
+  await Promise.all(workers);
+  updateLiveIndicators();
+}
+
+function touchLru(id) {
+  const idx = lruOrder.indexOf(id);
+  if (idx >= 0) lruOrder.splice(idx, 1);
+  lruOrder.push(id);
+  while (lruOrder.length > maxLiveFrames) {
+    const evictId = lruOrder.shift();
+    if (evictId === activeId) {
+      lruOrder.push(evictId);
+      break;
+    }
+    const fr = frames.get(evictId);
+    if (fr) {
+      fr.src = 'about:blank';
+      fr.remove();
+      frames.delete(evictId);
+    }
+  }
+  updateLiveIndicators();
+}
+
+function ensureFrame(id) {
+  if (frames.has(id)) {
+    touchLru(id);
+    return frames.get(id);
+  }
+  const fr = document.createElement('iframe');
+  fr.className = 'stage-frame';
+  fr.dataset.id = id;
+  fr.src = '/racklift/stage/' + id + '/';
+  fr.addEventListener('load', () => {
+    if (id === activeId) loadingOverlay.classList.add('gone');
+  });
+  canvasStack.appendChild(fr);
+  frames.set(id, fr);
+  prefetchedIds.add(id);
+  touchLru(id);
+  return fr;
+}
+
+// one history step per page switch; Back / Forward (popstate) re-opens the page from the URL
+let fromHistory = false;
+function setHash(h) {
+  if (fromHistory || location.hash === h) return;
+  history.pushState(null, '', h);
+}
+
+function selectStage(id) {
+  const st = STAGES.find((s) => s.id === id);
+  if (!st) return;
+  updateViewPicker(id);
+  activeId = id;
+  setHash('#' + id);
+  const ppFr = document.getElementById('printPartsFrame');
+  if (ppFr) ppFr.classList.remove('active');
+  const dgFr = document.getElementById('diagFrame');
+  if (dgFr) dgFr.classList.remove('active');
+  document.getElementById('buyFrame')?.classList.remove('active');
+  document.getElementById('circuitFrame')?.classList.remove('active');
+  document.getElementById('pcbFrame')?.classList.remove('active');
+
+  document.querySelectorAll('.card').forEach((c) => c.classList.toggle('active', c.dataset.id === id));
+  const activeCard = document.querySelector(`.card[data-id="${id}"]`);
+  if (activeCard) activeCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+  document.getElementById('popoutLink').href = `/racklift/stage/${id}/`;
+
+  if (!frames.has(id)) {
+    loadingText.textContent = `Loading ${st.step} · ${st.title} (${st.stl_count} STLs)…`;
+    loadingOverlay.classList.remove('gone');
+  } else {
+    loadingOverlay.classList.add('gone');
+  }
+
+  const targetFr = ensureFrame(id);
+  frames.forEach((fr, fid) => {
+    fr.classList.toggle('active', fid === id);
+  });
+  if (targetFr.contentDocument && targetFr.contentDocument.readyState === 'complete') {
+    loadingOverlay.classList.add('gone');
+  }
+}
+
+function applyFilter(filter) {
+  activeFilter = filter;
+  document.querySelectorAll('.fbtn').forEach((b) => b.classList.toggle('active', b.dataset.filter === filter));
+  let shown = 0;
+  STAGES.forEach((st) => {
+    const match = filter === 'all' || st.category === filter;
+    document.querySelector(`.card[data-id="${st.id}"]`)?.classList.toggle('hidden', !match);
+    if (match) shown++;
+  });
+  document.getElementById('stageCounter').textContent = `Official docs · ${shown} views`;
+  if (activeId) {
+    const cur = STAGES.find((s) => s.id === activeId);
+    if (cur && filter !== 'all' && cur.category !== filter) {
+      const first = STAGES.find((s) => s.category === filter);
+      if (first) selectStage(first.id);
+    }
+  }
+}
+
+// page menu: every page in one dropdown (3D views, then documents); the robot view + its parts tree covers most needs
+const PAGES = [];          // {id, label, icon, note, group, open()}
+const STAGE_ICONS = { robot: 'ph-robot', pod_detail: 'ph-gear-six', forklift_detail: 'ph-package', facility: 'ph-warehouse' };
+const navBtn = document.getElementById('navBtn'), navPop = document.getElementById('navPop');
+function buildNav() {
+  PAGES.length = 0;
+  STAGES.forEach((st) => PAGES.push({ id: st.id, group: '3D views', icon: STAGE_ICONS[st.id] || 'ph-cube',
+    label: st.title.replace('RackLift5 Robot (current design)', 'Robot (current design)').replace('Detail: ', ''),
+    note: st.badge, open: () => selectStage(st.id) }));
+  PAGES.push({ id: 'print-parts', group: 'Documents', icon: 'ph-printer', label: 'Print & Build Parts',
+    note: 'every STL, 2D drawing and build note', open: () => openPrintParts() });
+  PAGES.push({ id: 'buy-list', group: 'Documents', icon: 'ph-shopping-cart', label: 'Buy list',
+    note: 'everything to buy or have made, with pictures', open: () => openBuyList() });
+  PAGES.push({ id: 'circuit', group: 'Documents', icon: 'ph-circuitry', label: 'Circuit',
+    note: 'block diagram: what each part needs', open: () => openCircuit() });
+  PAGES.push({ id: 'pcb', group: 'Documents', icon: 'ph-cpu', label: 'PCB',
+    note: 'leg board: 3D, copper, checks, files', open: () => openPcb() });
+  PAGES.push({ id: 'diagnostics', group: 'Documents', icon: 'ph-stethoscope', label: 'Diagnostics',
+    note: 'self-test, calibration, trouble codes', open: () => openDiagnostics() });
+  let html = '', group = '';
+  PAGES.forEach((p, i) => {
+    if (p.group !== group) { if (group) html += '<div class="nav-sep"></div>'; html += `<div class="nav-group">${p.group}</div>`; group = p.group; }
+    html += `<button class="nav-item" role="menuitem" data-i="${i}"><i class="ph ${p.icon}"></i>` +
+            `<span>${p.label}<small>${p.note}</small></span><i class="ph ph-check nav-check"></i></button>`;
+  });
+  navPop.innerHTML = html;
+}
+function openNav(open) {
+  navPop.hidden = !open;
+  navBtn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    const r = navBtn.getBoundingClientRect();
+    navPop.style.left = r.left + 'px';
+    navPop.style.top = (r.bottom + 6) + 'px';
+    navPop.style.minWidth = Math.max(320, r.width) + 'px';
+    (navPop.querySelector('.nav-item.current') || navPop.querySelector('.nav-item'))?.focus();
+  }
+}
+navBtn.addEventListener('click', (e) => { e.stopPropagation(); openNav(navPop.hidden); });
+navPop.addEventListener('click', (e) => {
+  const it = e.target.closest('.nav-item');
+  if (!it) return;
+  openNav(false);
+  PAGES[Number(it.dataset.i)].open();
+});
+navPop.addEventListener('keydown', (e) => {               // arrow keys move between items, Esc closes
+  const items = [...navPop.querySelectorAll('.nav-item')], k = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); items[(k + 1) % items.length].focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); items[(k - 1 + items.length) % items.length].focus(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openNav(false); });
+document.addEventListener('click', (e) => { if (!navPop.hidden && !navPop.contains(e.target)) openNav(false); });
+window.addEventListener('blur', () => openNav(false));    // a click into a 3D view (iframe) closes the menu
+function updateViewPicker(id) {
+  const p = PAGES.find((x) => x.id === id);
+  if (p) {
+    document.getElementById('navLabel').textContent = p.label;
+    document.getElementById('navIcon').className = 'ph ' + p.icon;
+  }
+  navPop.querySelectorAll('.nav-item').forEach((el) => el.classList.toggle('current', PAGES[Number(el.dataset.i)].id === id));
+}
+
+async function init() {
+  const res = await fetch('/racklift/api/stages');
+  STAGES = await res.json();
+  buildNav();
+
+  STAGES.forEach((st) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.id = st.id;
+
+    const depChips = [
+      ...st.uses.map((tid) => ({ lbl: 'Uses', tid })),
+      ...st.used_by.map((tid) => ({ lbl: 'Used by', tid })),
+    ].map(({ lbl, tid }) => {
+      const t = STAGES.find((x) => x.id === tid);
+      return t ? `<button class="dep-chip" data-jump="${tid}">${lbl}: <b>${t.step} ${t.title.split(' ')[0]}</b></button>` : '';
+    }).join('');
+
+    card.innerHTML = `
+      <div class="card-top">
+        <span class="card-step">VIEW ${st.step}</span>
+        <span class="tag ${tagClass(st.category)}">${st.badge}</span>
+      </div>
+      <h3>${st.title}</h3>
+      <p>${st.summary}</p>
+      <div class="meta-row">
+        <code>${st.cad_files.join(', ')}</code>
+        <span>${st.stl_count} STLs</span>
+      </div>
+      <div class="card-extra">
+        <div class="card-notes">${st.notes}</div>
+        ${depChips ? `<div class="dep-wrap">${depChips}</div>` : ''}
+      </div>
+    `;
+    let hoverTimer = null;
+    card.addEventListener('mouseenter', () => {
+      hoverTimer = setTimeout(() => prefetchStageStls(st.id), 90);
+    });
+    card.addEventListener('mouseleave', () => {
+      if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+    });
+    card.addEventListener('click', (e) => {
+      const jump = e.target.closest('button[data-jump]');
+      if (jump) {
+        e.stopPropagation();
+        selectStage(jump.dataset.jump);
+        return;
+      }
+      selectStage(st.id);
+    });
+    timelineEl.appendChild(card);
+  });
+
+  applyHash(true);
+}
+
+// shareable URL: #<page>[&<page state>], e.g. #print-parts&part=R46B&view=2d (the parts page owns its state)
+function applyHash(first = false) {
+  const [hashId, ...rest] = window.location.hash.replace('#', '').split('&');
+  const state = rest.join('&');
+  fromHistory = true;                                 // opening a page from the URL must not add a history step
+  try {
+    if (hashId === 'print-parts') {
+      const fr = document.getElementById('printPartsFrame');
+      openPrintParts(state);
+      if (!first && fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'rl5-apply-state', state }, location.origin);
+    } else if (hashId === 'buy-list') {
+      openBuyList();
+    } else if (hashId === 'circuit') {
+      openCircuit();
+    } else if (hashId === 'pcb') {
+      openPcb();
+    } else if (hashId === 'diagnostics') {
+      openDiagnostics();
+    } else {
+      const id = STAGES.some((s) => s.id === hashId) ? hashId : 'robot';
+      selectStage(id);
+      if (first && hashId !== id) history.replaceState(null, '', '#' + id);
+    }
+  } finally { fromHistory = false; }
+}
+window.addEventListener('popstate', () => applyHash());
+
+let lastPartsState = '';                              // the parts page's state, so reopening it from the menu keeps the part
+function openPrintParts(state) {
+  if (state === undefined) state = lastPartsState;
+  setHash('#print-parts' + (state ? '&' + state : ''));
+  updateViewPicker('print-parts');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  const dgFr = document.getElementById('diagFrame');
+  if (dgFr) dgFr.classList.remove('active');
+  document.getElementById('buyFrame')?.classList.remove('active');
+  document.getElementById('circuitFrame')?.classList.remove('active');
+  document.getElementById('pcbFrame')?.classList.remove('active');
+  document.getElementById('popoutLink').href = '/racklift/print-parts/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  let ppFr = document.getElementById('printPartsFrame');
+  if (!ppFr) {
+    loadingText.textContent = 'Loading 3D Print Parts Inventory…';
+    loadingOverlay.classList.remove('gone');
+    ppFr = document.createElement('iframe');
+    ppFr.id = 'printPartsFrame';
+    ppFr.className = 'stage-frame';
+    ppFr.src = '/racklift/print-parts/' + (state ? '#' + state : '');
+    ppFr.addEventListener('load', () => loadingOverlay.classList.add('gone'));
+    canvasStack.appendChild(ppFr);
+  } else {
+    loadingOverlay.classList.add('gone');
+  }
+  ppFr.classList.add('active');
+}
+
+// a 3D view asks to show a part in the catalog (click on a part)
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'rl5-open-part') return;
+  const fr = document.getElementById('printPartsFrame');
+  openPrintParts('part=' + encodeURIComponent(e.data.id));
+  if (fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'rl5-select-part', id: e.data.id }, location.origin);
+});
+// the parts page reports its state (part, 2D / 3D, group, search) so the dashboard URL can be shared as is
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'rl5-parts-state') return;
+  lastPartsState = e.data.state || '';
+  if (!location.hash.startsWith('#print-parts')) return;
+  const h = '#print-parts' + (e.data.state ? '&' + e.data.state : '');
+  if (h !== location.hash) history[e.data.push ? 'pushState' : 'replaceState'](null, '', h);
+});
+
+// BUY LIST page (sim/view_buy_list.py): docs/SHOPPING_LIST.md as picture cards
+function openBuyList() {
+  setHash('#buy-list');
+  updateViewPicker('buy-list');
+  document.getElementById('popoutLink').href = '/racklift/buy-list/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  for (const id of ['printPartsFrame', 'diagFrame', 'circuitFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  let fr = document.getElementById('buyFrame');
+  if (!fr) {
+    fr = document.createElement('iframe');
+    fr.id = 'buyFrame';
+    fr.className = 'stage-frame';
+    fr.src = '/racklift/buy-list/';
+    canvasStack.appendChild(fr);
+  }
+  loadingOverlay.classList.add('gone');
+  fr.classList.add('active');
+}
+
+// CIRCUIT page (sim/view_circuit.py): block diagram from docs/hardware/circuit.json
+function openCircuit() {
+  setHash('#circuit');
+  updateViewPicker('circuit');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  document.getElementById('popoutLink').href = '/racklift/circuit/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  let fr = document.getElementById('circuitFrame');
+  if (!fr) {
+    fr = document.createElement('iframe');
+    fr.id = 'circuitFrame';
+    fr.className = 'stage-frame';
+    fr.src = '/racklift/circuit/';
+    canvasStack.appendChild(fr);
+  }
+  loadingOverlay.classList.add('gone');
+  fr.classList.add('active');
+}
+
+// PCB page (sim/view_pcb.py): boards made by pcb/make_pcb.py (sim/build/pcb/)
+function openPcb() {
+  setHash('#pcb');
+  updateViewPicker('pcb');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  document.getElementById('popoutLink').href = '/racklift/pcb/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'circuitFrame']) document.getElementById(id)?.classList.remove('active');
+  let fr = document.getElementById('pcbFrame');
+  if (!fr) {
+    fr = document.createElement('iframe');
+    fr.id = 'pcbFrame';
+    fr.className = 'stage-frame';
+    fr.src = '/racklift/pcb/';
+    canvasStack.appendChild(fr);
+  }
+  loadingOverlay.classList.add('gone');
+  fr.classList.add('active');
+}
+
+// DIAGNOSTICS page (sim/view_diagnostics.py): the robot's report, polled live
+function openDiagnostics() {
+  setHash('#diagnostics');
+  updateViewPicker('diagnostics');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  document.getElementById('popoutLink').href = '/racklift/diagnostics/';
+  frames.forEach((fr) => fr.classList.remove('active'));
+  const ppFr = document.getElementById('printPartsFrame');
+  if (ppFr) ppFr.classList.remove('active');
+  document.getElementById('buyFrame')?.classList.remove('active');
+  document.getElementById('circuitFrame')?.classList.remove('active');
+  document.getElementById('pcbFrame')?.classList.remove('active');
+  let dgFr = document.getElementById('diagFrame');
+  if (!dgFr) {
+    dgFr = document.createElement('iframe');
+    dgFr.id = 'diagFrame';
+    dgFr.className = 'stage-frame';
+    dgFr.src = '/racklift/diagnostics/';
+    canvasStack.appendChild(dgFr);
+  }
+  loadingOverlay.classList.add('gone');
+  dgFr.classList.add('active');
+}
+
+document.querySelectorAll('.fbtn').forEach((btn) => {
+  btn.addEventListener('click', () => applyFilter(btn.dataset.filter));
+});
+
+
+document.getElementById('collapseBtn').addEventListener('click', () => asideEl.classList.add('collapsed'));
+document.getElementById('reopenBtn').addEventListener('click', () => asideEl.classList.remove('collapsed'));
+
+
+init();
+</script>
+<script>
+/* auto-refresh (gentle): every 4 s ask the server if any model file changed. If it did, reload only the ACTIVE
+   stage frame (never the whole dashboard, never while a frame is still loading). Add ?norefresh=1 to turn it off. */
+(function () {
+  if (/[?&]norefresh=1/.test(location.search)) return;
+  let fp = null;
+  async function tick() {
+    try {
+      const r = await fetch('/racklift/api/fingerprint', { cache: 'no-store' });
+      const j = await r.json();
+      if (fp === null) fp = j.fp;
+      else if (j.fp !== fp) {
+        fp = j.fp;
+        const fr = document.querySelector('iframe.stage-frame.active');
+        if (fr && fr.contentDocument && fr.contentDocument.readyState === 'complete') fr.contentWindow.location.reload();
+      }
+    } catch (e) { /* server restarting */ }
+    setTimeout(tick, 4000);
+  }
+  setTimeout(tick, 4000);
+})();
+</script>
+</body>
+</html>
