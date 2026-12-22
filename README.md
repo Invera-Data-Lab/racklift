@@ -60,9 +60,11 @@ The project uses **[pixi](https://pixi.sh)**: one lock file (`pixi.lock`) pins P
 Then once: `git lfs install`. Open a **new** terminal afterwards so the PATH is refreshed.
 
 ### 2. Clone and install the environment
+The repository is [Invera-Data-Lab/racklift](https://github.com/Invera-Data-Lab/racklift) (a fork of the earlier
+`sasada-cam/racklift5`); the dashboard is also online at https://invera-data-lab.github.io/racklift/ (`pixi run dashboard-static`).
 ```
-git clone https://github.com/sasada-cam/racklift5.git
-cd racklift5
+git clone https://github.com/Invera-Data-Lab/racklift.git
+cd racklift
 pixi install                 # CAD + dashboard + print pipeline
 pixi run check-tools         # smoke test: prints the build123d version
 ```

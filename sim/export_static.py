@@ -1,6 +1,6 @@
 """Static copy of the dashboard (for GitHub Pages): every page, its data and every 3D model as plain files.
 
-What it is: `pixi run dashboard-static` (python sim/export_static.py [--base /racklift5] [--out sim/build/static_site]).
+What it is: `pixi run dashboard-static` (python sim/export_static.py [--base /racklift] [--out sim/build/static_site]).
 It starts the dashboard's own request handler (sim/view_dashboard.py) on a free local port, fetches every page, API
 answer, shared JS module, mesh / GLB / drawing / PCB file the pages ask for, and writes them under --out:
   * a page `/pcb/` -> pcb/index.html, an API answer `/api/pcb` -> api/pcb (JSON, no extension), a file keeps its path;
@@ -79,7 +79,7 @@ def rewrite(text, base):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--base", default="/racklift5", help="URL path the site is served under ('' for a domain root)")
+    ap.add_argument("--base", default="/racklift", help="URL path the site is served under ('' for a domain root)")
     ap.add_argument("--out", default=os.path.join(ROOT, "sim", "build", "static_site"))
     a = ap.parse_args()
     base = a.base.rstrip("/")
