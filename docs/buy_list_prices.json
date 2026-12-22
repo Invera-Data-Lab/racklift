@@ -232,5 +232,10 @@
     "rs": 450,
     "src": "estimate, per board",
     "est": true
+  },
+  "H71": {
+    "rs": 240,
+    "src": "estimate, 8 terminals at ~Rs 30",
+    "est": true
   }
 }

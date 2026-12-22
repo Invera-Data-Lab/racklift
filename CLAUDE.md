@@ -15,6 +15,12 @@
   a board's data may give an `OUTLINE` polygon, parts flipped onto the copper side (`BOTTOM`), repo footprints
   (`pcb/footprints/RackLift.pretty`) and hand routes (`ROUTE_PATHS` / `ROUTE_HOPS`); their CAD models live in
   `cad/build_option1_dual_legs.py` (`build_sensor_pcbs`), so the legs collision check covers them.
+  The body (main) board (`pixi run pcb-body`, ESP32-S3 + TMC2209 + CAN carrier) is fully hand-routed: its J1 GPIOs are
+  assigned in the order the parts sit round it so one layer routes with one wire link; a new pin there means re-planning
+  that order (`docs/hardware/electronics.md` keeps the pin table).
+- `pixi run dashboard-static` (`sim/export_static.py`) writes a static copy of the dashboard (every page, its data and every
+  3D model) to `sim/build/static_site`, for the `gh-pages` branch (GitHub Pages, served under `/racklift5/`). A new route
+  in `view_dashboard.py` must be added to its page / API lists or reachable from them.
 - When the README or another file disagrees with the dashboard, the dashboard is right; fix the other file.
 - Older designs (v1/v2/v3, the MuJoCo sims, FEM, the v2/v3 generator) were removed from `main`; they are on the `legacy`
   branch. Never bring them back as a reference for the current robot.

@@ -121,11 +121,16 @@ def text(board, s, x, y, layer, size=1.5, mirror=False, angle=0):
 
 def face_edge(fp, edge, x, y):
     """turn a connector so its wire entry faces the board edge `edge` (top / bottom / left / right) and centre its row of
-    pins on (x, y). The entry side is the side where the body reaches further from the pins (true for KiCad's screw
-    terminals and horizontal JST-XH)."""
+    pins on (x, y). The entry side of a KiCad terminal block is its footprint's +y side; for other parts (horizontal JST-XH) it is
+    the side where the body reaches further from the pins."""
     want = {"top": (0, -1), "bottom": (0, 1), "left": (-1, 0), "right": (1, 0)}[edge]
     best = None
-    for a in (0, 90, 180, 270):
+    if fp.GetFPID().GetLibItemName().wx_str().startswith("TerminalBlock"):
+        # KiCad draws every terminal block with its wire entry on the footprint's +y side (the body is not always deeper
+        # there: the MKDS 5.08 reaches further back), so turn that side to the edge. At orientation a (degrees, counter-
+        # clockwise on screen) the local +y side points along (sin a, cos a).
+        best = max((math.sin(math.radians(a)) * want[0] + math.cos(math.radians(a)) * want[1], a) for a in (0, 90, 180, 270))
+    for a in ((0, 90, 180, 270) if best is None else ()):
         fp.SetOrientationDegrees(a)
         fp.BuildCourtyardCaches()
         bb = fp.GetCourtyard(pcbnew.F_CrtYd).BBox()
@@ -144,6 +149,8 @@ def face_edge(fp, edge, x, y):
 
 
 def oval_pads(fp, mod):
+    if fp.GetReference() in getattr(mod, "ROUND_PADS", ()):  # keep round (e.g. two socket rows only 2.54 mm apart)
+        return
     """home etching + hand drilling: every small THT pad becomes PAD_D wide and PAD_LONG long (oval; pin 1 stays
     square-ish), the long side across the row of pins, so a drill that wanders still leaves copper round the hole."""
     pads = [p for p in fp.Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH]
@@ -200,6 +207,12 @@ def build(mod, out_dir):
             if netname:
                 pad.SetNet(net_of(board, netname, nets))
         oval_pads(fp, mod)
+        if ref in getattr(mod, "SOLID_POUR", ()):             # pads in a narrow spot: joined to the pour solid, not by spokes
+            for pad in fp.Pads():
+                pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+        if ref in getattr(mod, "SECOND_POSITION", ()):        # an alternative position of another part's socket: no
+            for g in [g for g in fp.GraphicalItems() if g.GetLayer() in (pcbnew.F_CrtYd, pcbnew.F_SilkS)]:
+                fp.Remove(g)                                  # courtyard / outline of its own (they would overlap)
     for i, (x, y) in enumerate(mod.MOUNT_HOLES):
         lib, name = mod.LIB["hole"].split(":")
         fp = fp_load(lib, name)
@@ -207,12 +220,14 @@ def build(mod, out_dir):
         fp.SetPosition(pt(x, y))
         board.Add(fp)
     edge_poly(board, outline(mod))
+    keepouts(board, mod)
     for t, x, y, layer, size in getattr(mod, "PAD_TEXTS", []):          # fixed letters (e.g. V G O over lap pads)
         lid = {"F.SilkS": pcbnew.F_SilkS, "B.SilkS": pcbnew.B_SilkS, "F.Cu": pcbnew.F_Cu, "B.Cu": pcbnew.B_Cu,
                "F.Fab": pcbnew.F_Fab, "B.Fab": pcbnew.B_Fab}.get(layer, pcbnew.F_SilkS)
         text(board, t, x, y, lid, size, mirror=(lid in (pcbnew.B_Cu, pcbnew.B_SilkS)))
     if getattr(mod, "TITLE_SILK", True):
-        text(board, f"{mod.TITLE} rev {mod.REV}", mod.BOARD_W / 2, mod.BOARD_H - 2.2, pcbnew.F_SilkS, 1.6)
+        tx, ty = getattr(mod, "TITLE_POS", (mod.BOARD_W / 2, mod.BOARD_H - 2.2))
+        text(board, f"{mod.TITLE} rev {mod.REV}", tx, ty, pcbnew.F_SilkS, 1.6)
 
     # part bodies on the component side (courtyards): no wire link may land on or run under them
     courtyards = []
@@ -246,8 +261,26 @@ def build(mod, out_dir):
         wmax = max([mod.SIGNAL_W] + list(mod.NET_W.values()))
         json.dump({"w": mod.BOARD_W, "h": mod.BOARD_H, "clearance": mod.CLEARANCE, "edge": mod.EDGE_CLEARANCE,
                    "outline": outline(mod), "boundary": inset(outline(mod), mod.EDGE_CLEARANCE + wmax / 2 + 0.05),
+                   "keepouts": getattr(mod, "KEEPOUTS", []),
                    "signal_w": mod.SIGNAL_W, "net_w": mod.NET_W, "pads": pads_out, "courtyards": courtyards}, f, indent=1)
     print(f"built {path}: {len(board.GetFootprints())} footprints, {len(pads_out)} pads, {len(nets)} nets")
+
+
+def keepouts(board, mod):
+    """copper-free rule areas (board frame boxes, mod.KEEPOUTS), e.g. under a radio module's antenna"""
+    for x0, y0, x1, y1 in getattr(mod, "KEEPOUTS", []):
+        z = pcbnew.ZONE(board)
+        z.SetIsRuleArea(True)
+        z.SetDoNotAllowTracks(True)
+        z.SetDoNotAllowVias(True)
+        z.SetDoNotAllowPads(False)
+        z.SetDoNotAllowZoneFills(True)
+        z.SetLayerSet(pcbnew.LSET.AllCuMask())
+        ol = z.Outline()
+        ol.NewOutline()
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            ol.Append(MM(x), MM(y))
+        board.Add(z)
 
 
 def gnd_zone(board, mod, netmap):

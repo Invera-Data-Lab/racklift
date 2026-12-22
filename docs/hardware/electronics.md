@@ -92,18 +92,20 @@ section 4 (E03-E14, H60-H65). Prices were checked on the shops' websites in Dece
 
 ## Body / main controller: E07 ESP32-S3-DevKitC-1 N16R8 pin map
 
-GPIO 35-37 are used by the N16R8's PSRAM and GPIO 0 / 3 / 45 / 46 are strapping pins: none of them is used.
+GPIO 35-37 are used by the N16R8's PSRAM and GPIO 0 / 3 / 45 / 46 are strapping pins: none of them is used. Every pin used
+is on the board's left header row (J1), in the order the parts sit round the body board (`pcb/body_board/body_board.py`), so
+its single copper layer routes with one wire link.
 
 | GPIO | Function | Notes |
 |---|---|---|
-| 4 / 5 | CAN TX / RX (TWAI) -> E09 | |
-| 6 / 7 / 15 | fork stepper STEP / DIR / ENABLE | E14 TMC2209 V2.0 (MT0266); its direction is the reverse of a DRV8825 / A4988 |
-| 18 | TMC2209 single-wire UART (PDN_UART) | through 1 kΩ: the ESP32 sets the motor current (run / low hold current) and reads status (over-temperature, short, open coil) |
-| 11 | TMC2209 DIAG | StallGuard stall output: a jammed fork / lost steps raise FRK-402 at once |
-| 16 / 17 | fork home / reach switch (KW4-3Z-3) | internal pull-up, debounced in software |
-| 8 / 9 | HX711 DOUT / SCK | E06 |
-| 1 | supply voltage (ADC1) | divider 100 k / 15 k: 16.8 V -> 2.2 V (17.2 V -> 2.25 V) |
-| 10 | ENABLE button | must be pressed to start motion from the radio link |
+| 13 / 14 | CAN TX / RX (TWAI) -> E09 | |
+| 17 / 18 / 9 | fork stepper DIR / STEP / ENABLE | E14 TMC2209 V2.0 (MT0266); its direction is the reverse of a DRV8825 / A4988. ENABLE has a 10 k pull-up on the board (R2): the driver stays off while the ESP32 boots |
+| 8 | TMC2209 single-wire UART (PDN_UART) | through 1 kΩ (R1): the ESP32 sets the motor current (run / low hold current) and reads status (over-temperature, short, open coil) |
+| 16 | TMC2209 DIAG | StallGuard stall output: a jammed fork / lost steps raise FRK-402 at once. A jumper wire from the module's DIAG pin to the board's JP2 |
+| 6 / 5 | fork home / reach switch (KW4-3Z-3) | internal pull-up, debounced in software |
+| 15 / 7 | HX711 DOUT / SCK | E06 |
+| 10 | supply voltage (ADC1) | divider 100 k / 15 k + 100 nF: 16.8 V -> 2.2 V (17.2 V -> 2.25 V) |
+| 4 | ENABLE button | must be pressed to start motion from the radio link |
 | 19 / 20 | native USB (USB-C "USB" port) | wired diagnostic port + firmware upload |
 | on-board RGB LED | robot state: green OK, amber warning, red fault | |
 

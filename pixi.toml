@@ -26,6 +26,7 @@ fast-simplification = ">=0.1.7"   # quadric decimation for the light (low-poly) 
 [tasks]
 # official docs: every current part, 3D + 2D drawings (http://127.0.0.1:8860/)
 dashboard = { cmd = "python sim/view_dashboard.py", description = "Web dashboard = the official docs (current robot, part catalog, drawings)" }
+dashboard-static = { cmd = "python sim/export_static.py", description = "Static copy of the dashboard for GitHub Pages (pages + data + every 3D model) -> sim/build/static_site" }
 
 # exact CAD: each builder runs its own clearance check and re-exports STEP/STL to models/components/ and sim/build/
 build-pod = { cmd = "python cad/build_t_slot_option1.py", description = "Option 1 swivel pod (P parts) -> models/components/t_slot_option1/" }
@@ -48,6 +49,7 @@ pcb-leg = { cmd = "python pcb/make_pcb.py pcb/leg_board/leg_board.py", descripti
 pcb-leg-labels = { cmd = "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 pcb/place_labels.py pcb/leg_board/leg_board.py pcb/leg_board/kicad/leg_board.kicad_pcb", description = "Leg board: re-place copper labels beside their parts + small printed-silkscreen labels (close the board in KiCad first)" }
 pcb-p08 = { cmd = "python pcb/make_pcb.py pcb/p08_board/p08_board.py", description = "P08 crossing-sensor head PCB (2 x 49E): build / export" }
 pcb-p09 = { cmd = "python pcb/make_pcb.py pcb/p09_board/p09_board.py", description = "P09 swivel end-stop head PCB (2 x A3144, L-shaped): build / export" }
+pcb-body = { cmd = "python pcb/make_pcb.py pcb/body_board/body_board.py", description = "Body (main) board PCB: ESP32-S3 + TMC2209 + CAN carrier, build / export" }
 
 # C++ sim (sim3d/): raylib + Jolt Physics running the real controller. First build fetches raylib / Jolt / nlohmann_json.
 sim-build = { cmd = "xmake f -P sim3d -m release -y && xmake build -P sim3d", description = "Build the C++ sim and the controller tests (xmake)" }

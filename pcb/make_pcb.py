@@ -115,6 +115,10 @@ def check_modules(mod, pads_json):
         if m["kind"] == "bluepill":
             w, l = m.get("size", [22.9, 53.0])
             r = (cx - w / 2, cy - l / 2, cx + w / 2, cy + l / 2)
+        elif m["kind"] in ("board", "esp32s3", "stepstick"):   # a plain board centred on its sockets (+ offset)
+            w, l = m["size"]
+            ox, oy = m.get("offset", [0, 0])
+            r = (cx + ox - w / 2, cy + oy - l / 2, cx + ox + w / 2, cy + oy + l / 2)
         else:
             along, depth = m.get("size", [16, 14])
             inset = m.get("pin_inset", 1.3)

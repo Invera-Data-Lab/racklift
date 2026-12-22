@@ -184,6 +184,7 @@ the shops' listed prices in December 2026: check stock before buying.
 | H68 | M2 × 6 pan head screw, **brass or nylon** (non-magnetic: it sits between the 49E Hall ICs, over the crossing magnet) | thread-forming into PETG (1.6 mm pilot) | 2 (1 per P08 sensor PCB) | P08 sensor PCB -> P08 tip | Pettah (brass), tronic.lk (nylon M2 kits) |
 | H69 | Double-sided foam tape (3M VHB-type), 1 mm, or 5-min epoxy | | 1 roll | P09 sensor PCB -> P04 underside (where the printed P09 bridge sat) | hardware / stationery shops |
 | H70 | Single-sided copper-clad board (FR-4, 1.6 mm, 35 µm) | toner transfer + ferric chloride | 1 × 100 × 150 mm | the 2 leg boards + 2 P08 + 2 P09 sensor PCBs (pixi run pcb-leg / pcb-p08 / pcb-p09) | tronic.lk / Pettah |
+| H71 | Screw terminal block, 3.5 mm pitch (KF350 / PT 1,5-3.5 type), horizontal entry | PCB mount, wire up to 1.5 mm² (16 AWG) | 7 × 3-pin + 1 × 2-pin | leg boards J3 / J4 / J6 (3 × 3-pin each, 2 boards), body board J2 5 V buck (3-pin) and J1 VBAT IN (2-pin): all one size, the 5.08 mm ones are hard to find here | tronic.lk / Pettah |
 
 Not used in this design (already bought): TB6612FNG ×3 (1.2 A continuous, too weak for the worm motors' ~1.4 A stall),
 PCA9665 / PCA9685 ×1 (part number unconfirmed; the Blue Pills drive the servos). Still to choose: the 4S battery pack
@@ -218,6 +219,6 @@ PCA9665 / PCA9685 ×1 (part number unconfirmed; the Blue Pills drive the servos)
 | M8 × 40 bolts (H30) / nyloc (H31) / washers (H32) / disc springs (H33) | 24 each |
 | Controllers | E07 1 × ESP32-S3 N16R8 · E08 2 × Blue Pill · E09 3 × SN65HVD230 · E10 1 × ESP32-C3 SuperMini |
 | Drivers | E11 2 × L298N (owned) · E14 1 × TMC2209 V2.0 (fork stepper) |
-| Power + bus | E12 3 × 5 V buck · E13 2 × XL4015 6 V buck · H60 2 m 4-core cable · H61 6 × JST-XH 4-pin pairs · H62 ST-Link V2 · H63 8 A CC/CV buck (charger, owned) · H64 20 A CC/CV buck (bench supply, owned) · H65 2 × 1000 µF capacitor · H66 14 × 10 k + 4 × 20 k resistors · H67 18 × 100 nF capacitors |
+| Power + bus | E12 3 × 5 V buck · E13 2 × XL4015 6 V buck · H60 2 m 4-core cable · H61 6 × JST-XH 4-pin pairs · H62 ST-Link V2 · H63 8 A CC/CV buck (charger, owned) · H64 20 A CC/CV buck (bench supply, owned) · H65 2 × 1000 µF capacitor · H66 14 × 10 k + 4 × 20 k resistors · H67 18 × 100 nF capacitors · H71 8 × 3.5 mm screw terminals |
 
 Buy roughly 10 % extra of every screw, nut and washer: small screws get lost.

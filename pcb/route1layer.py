@@ -89,6 +89,8 @@ class Router:
         edge[1:-1, 1:-1] = False
         if d.get("outline"):                                  # an odd-shaped board: every cell outside its outline is edge
             edge |= ~inside_polygon(d["outline"], self.W, self.H)
+        for x0, y0, x1, y1 in d.get("keepouts", []):        # copper keep-outs count as edge too
+            edge[int(y0 / RES):int(y1 / RES) + 1, int(x0 / RES):int(x1 / RES) + 1] = True
         self.edge_dist = ndimage.distance_transform_edt(~edge) * RES
         self.segments, self.hops, self.airwires = [], [], []
 

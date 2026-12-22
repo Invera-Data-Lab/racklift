@@ -326,6 +326,39 @@ function buildModules(b) {
       const wires = swd === 'right' ? put(8.0, 1.6, 12.0, 0xf43f5e, L + 0.5 + 20.0, 0, top + 0.5, ghostMat)
                                     : put(8.0, 12.0, 1.6, 0xf43f5e, L - 1.5, 0, top + 16.5, ghostMat);
       for (const g of [plug, wires]) { g.material.transparent = true; g.material.opacity = 0.45; g.userData.ghost = 'ST-Link plug (SWD, while programming)'; g.visible = false; }   // off by default
+    } else if (mod.kind === 'board' || mod.kind === 'esp32s3' || mod.kind === 'stepstick') {   // a plain board on its sockets
+      const [w, l] = mod.size, [ox, oy] = mod.offset || [0, 0], bxc = cx + ox, byc = cy + oy;
+      mg.add(box(w, PCB_T, l, mod.color ? parseInt(mod.color.slice(1), 16) : 0x1f2937, bxc, base, byc, { r: 0.5 }));
+      const top = base + PCB_T;
+      if (mod.kind === 'esp32s3') {
+        // ESP32-S3-DevKitC-1 v1.1: s = mm from the antenna end along the board, t = mm across (+ = towards +x).
+        // WROOM-1 module (18 x 25.5: its own PCB, shield can, antenna strip at the end), then RGB LED, LDO, CP2102,
+        // BOOT / RST buttons beside the two USB-C ("UART" and "USB") at the far end.
+        const dir = mod.usb === '+y' ? 1 : -1, end0 = byc - dir * l / 2;
+        const put = (bw, bh, bl, color, s, t, y, o) => mg.add(box(bw, bh, bl, color, bxc + t, y, end0 + dir * s, o));
+        put(18, 0.8, 25.5, 0x0f172a, 12.75, 0, top);                                   // module PCB
+        put(15.8, 2.4, 17.6, 0xc0c6cc, 15.0, 0, top + 0.8, { m: 0.9, r: 0.25 });          // shield can
+        put(14, 0.05, 3, 0xd4a017, 3.2, 0, top + 0.8, { m: 0.8, r: 0.3 });               // antenna trace
+        put(1.6, 0.6, 1.6, 0xf1f5f9, 30.5, 7.5, top);                                    // RGB LED (GPIO 38)
+        put(3.0, 1.2, 3.5, 0x111111, 36.0, -6.5, top);                                   // 3.3 V LDO
+        put(5.0, 0.9, 5.0, 0x111111, 47.0, 4.0, top);                                    // CP2102 USB-UART
+        for (const t of [-9.0, 9.0]) {                                                    // BOOT / RST buttons
+          put(3.6, 1.4, 3.0, 0xc0c6cc, l - 9.0, t, top, { m: 0.8, r: 0.3 });
+          put(1.6, 0.6, 1.2, 0x111111, l - 9.0, t, top + 1.4);
+        }
+        for (const t of [-4.8, 4.8]) put(8.9, 3.2, 7.3, 0xc0c6cc, l - 3.0, t, top, { m: 0.9, r: 0.25 });   // 2 x USB-C
+      } else if (mod.kind === 'stepstick') {
+        // BIQU TMC2209 V2.0: the chip is under the board, its stick-on heatsink (9 x 9, 8 fins) on top over the thermal
+        // pad, the current-set trim pot at the EN / VM end, sense resistors + caps around it
+        const put = (bw, bh, bl, color, dx, dy, y, o) => mg.add(box(bw, bh, bl, color, bxc + dx, y, byc + dy, o));
+        put(5.0, 0.9, 5.0, 0x111111, 0, 0, base - 0.9);                                  // TMC2209 (QFN28) underneath
+        put(9.0, 1.2, 9.0, 0x2563eb, 0, -1.5, top, { m: 0.7, r: 0.35 });                  // heatsink base ...
+        for (let k = 0; k < 8; k++) put(0.6, 6.5, 9.0, 0x2563eb, -3.85 + k * 1.1, -1.5, top + 1.2, { m: 0.7, r: 0.35 });   // ... fins
+        put(3.4, 1.6, 3.4, 0xe5e7eb, -3.6, 7.0, top);                                    // trim pot ...
+        put(1.6, 0.4, 0.5, 0x9ca3af, -3.6, 7.0, top + 1.6, { m: 0.8, r: 0.3 });           // ... its screw slot
+        for (const dx of [2.5, 5.0]) put(1.6, 0.5, 3.2, 0x111111, dx, 7.0, top);          // 2 sense resistors
+        for (const dy of [-8.0, 4.0]) put(1.6, 0.9, 0.8, 0xb08850, 5.5, dy, top);         // caps
+      }
     } else if (mod.kind === 'can') {                      // CJMCU-230: one row of 6 pins near an edge, body + 2 holes beyond
       const [along, depth] = mod.size || [16, 14], dir = { '+x': [1, 0], '-x': [-1, 0], '+y': [0, 1], '-y': [0, -1] }[mod.body || '+y'];
       const inset = mod.pin_inset ?? 1.3, rowX = (x0 + x1) / 2, rowY = (y0 + y1) / 2;

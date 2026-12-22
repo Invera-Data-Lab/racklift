@@ -198,7 +198,7 @@ def main():
 
     size = getattr(mod, "LABEL_SIZE", 1.2)
     placed, failed = [], []
-    for s, where in mod.LABELS:
+    for s, where in (mod.LABELS if getattr(mod, "COPPER_LABELS", True) else []):   # COPPER_LABELS = False: silkscreen only
         if isinstance(where, str):
             near = anchor(where)
             if not near:
