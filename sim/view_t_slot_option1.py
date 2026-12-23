@@ -257,6 +257,7 @@ const mats = {
   gear_20t:     new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.40 }),
   carriage_pod: new THREE.MeshStandardMaterial({ color: 0x2e8ee6, roughness: 0.35, transparent: true, opacity: 0.38, depthWrite: false }),
   motor_housing:new THREE.MeshStandardMaterial({ color: 0xb4bcc8, metalness: 0.65, roughness: 0.35 }),
+  gear_40t:     new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.40 }),   // P11, screwed onto P01
   motor_shaft:  new THREE.MeshStandardMaterial({ color: 0xd8dee6, metalness: 0.85, roughness: 0.2 }),
   pinion:       new THREE.MeshStandardMaterial({ color: 0xeb7a24, roughness: 0.42 }),
   retainer:     new THREE.MeshStandardMaterial({ color: 0x333942, roughness: 0.45 }),
@@ -322,6 +323,7 @@ addStl('fasteners_gear', servoPinionPivot);
 addStl('carriage_pod',  carriagePivot);
 addStl('motor_cap',     carriagePivot);
 addStl('pinion_cover',   carriagePivot);
+addStl('gear_40t',      carriagePivot);
 addStl('bearing_pinion', carriagePivot);
 addStl('motor_housing',  carriagePivot);
 addStl('gantry_plate',  carriagePivot);
@@ -366,7 +368,7 @@ const groups = {
   body:   ['body_mount'],
   brg:    ['bearing_bot', 'bearing_top', 'bearing_pinion', 'm8_hardware'],
   servo:  ['servo_body', 'servo_spline', 'alum_horn', 'gear_20t'],
-  pod:    ['carriage_pod'],
+  pod:    ['carriage_pod', 'gear_40t'],
   cap:    ['motor_cap'],
   pcover: ['pinion_cover'],
   screws: ['fasteners_turn', 'fasteners_fixed', 'fasteners_gear', 'screw_pinion', 'screws_pcover', 'screws_cap'],
@@ -415,6 +417,7 @@ window.setExplode = (pct) => {
   if (meshes.bearing_top)  meshes.bearing_top.position.z  = 18 * k;
   if (meshes.gear_20t)     meshes.gear_20t.position.z     = 22 * k;
   if (meshes.alum_horn)    meshes.alum_horn.position.z    = 28 * k;
+  if (meshes.gear_40t)     meshes.gear_40t.position.z     = 14 * k;            // P11 lifts off the pivot post
   if (meshes.servo_body)   meshes.servo_body.position.z   = 36 * k;
   if (meshes.body_mount)   meshes.body_mount.position.z   = 46 * k;
   if (meshes.m8_hardware)  meshes.m8_hardware.position.z  = 54 * k;

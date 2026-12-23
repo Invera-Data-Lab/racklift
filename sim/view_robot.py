@@ -235,7 +235,7 @@ const mats = {
   bearing_top: mat(0xd8dee6, { metalness: 0.85, roughness: 0.25 }), bearing_pinion: mat(0xd8dee6, { metalness: 0.85, roughness: 0.25 }),
   m8_hardware: mat(0x64748b, { metalness: 0.80, roughness: 0.30 }), servo_body: mat(0xc41e24, { metalness: 0.50, roughness: 0.35 }),
   servo_spline: mat(0xd4ad52, { metalness: 0.85, roughness: 0.25 }), alum_horn: mat(0xe04040, { metalness: 0.75, roughness: 0.30 }),
-  gear_20t: mat(0xf59e0b), carriage_pod: mat(0x2e8ee6), motor_housing: mat(0xb4bcc8, { metalness: 0.65, roughness: 0.35 }),
+  gear_20t: mat(0xf59e0b), gear_40t: mat(0xd97706), carriage_pod: mat(0x2e8ee6), motor_housing: mat(0xb4bcc8, { metalness: 0.65, roughness: 0.35 }),
   motor_shaft: mat(0xd8dee6, { metalness: 0.85, roughness: 0.20 }), pinion: mat(0xeb7a24), retainer: mat(0x333942),
   gantry_plate: mat(0x22262d, { metalness: 0.50 }), v_wheels: mat(0x3c414a), pinion_cover: mat(0x8fd0ff), motor_cap: mat(0x1b4a99),
   screw_pinion: mat(0x9aa5b4, { metalness: 0.90 }), screws_pcover: mat(0x9aa5b4, { metalness: 0.90 }), screws_cap: mat(0x9aa5b4, { metalness: 0.90 }),
@@ -372,7 +372,7 @@ function createHubLeg(zc, mirror) {
   carriagePivot.add(climbPivot); podMap.add(fixedG, servoPivot, carriagePivot);
   for (const k of ['body_mount', 'bearing_bot', 'bearing_top', 'm8_hardware', 'servo_body', 'fasteners_fixed']) addMesh('/meshes_pod/' + k + '.stl', fixedG, mats[k]);
   for (const k of ['gear_20t', 'alum_horn', 'servo_spline', 'fasteners_gear']) addMesh('/meshes_pod/' + k + '.stl', servoPivot, mats[k]);
-  for (const k of ['carriage_pod', 'motor_cap', 'pinion_cover', 'bearing_pinion', 'motor_housing', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'screws_cap']) addMesh('/meshes_pod/' + k + '.stl', carriagePivot, mats[k]);
+  for (const k of ['carriage_pod', 'gear_40t', 'motor_cap', 'pinion_cover', 'bearing_pinion', 'motor_housing', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'screws_cap']) addMesh('/meshes_pod/' + k + '.stl', carriagePivot, mats[k]);
   for (const k of ['motor_shaft', 'pinion', 'retainer', 'screw_pinion']) addMesh('/meshes_pod/' + k + '.stl', climbPivot, mats[k]);
   sensorPodHolders.push(addMesh('/meshes_full/sensors_pod_fixed.stl', fixedG, mats.sensors_pod_fixed));
   // deadbolt trigger cam, one per pod (turns with the carriage). H2 is mounted turned 180 deg about its swivel axis, so
@@ -617,7 +617,7 @@ const DISASSEMBLY = [
   { title: 'Swivel axle, both legs: M4 end screws + axle + spacers', detail: 'undo both M4 x 10, push the axle out of the top', moves: [
     { objs: both('m8_hardware'), dir: Z }] },
   { title: 'Carriage, both legs: P01 + MT0134 plate + V-wheels + cam + P08', detail: 'the turning carriage comes away from P04 (off the 608ZZ pair)', moves: [
-    { objs: ['carriage_pod', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'cp_pod_cam', 'sensors_pod_turn', 'sensors_hardware', 'motor_housing',
+    { objs: ['carriage_pod', 'gear_40t', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'cp_pod_cam', 'sensors_pod_turn', 'sensors_hardware', 'motor_housing',
              'motor_cap', 'screws_cap', 'motor_shaft', 'pinion', 'retainer', 'screw_pinion', 'bearing_pinion', 'pinion_cover']
              .flatMap((k) => both(k)).filter((h) => h.parent && h.parent !== lowerHub.climbPivot && h.parent !== upperHub.climbPivot)
              .concat([lowerHub.climbPivot, upperHub.climbPivot]), dir: NZ }] },
@@ -690,7 +690,8 @@ const layoutTimer = setInterval(() => {            // lay the steps out from the
 // ---- parts tree: labels use the part IDs of the dashboard catalog (PRINT_PARTS_CATALOG)
 const podSpec = (sc, label) => ({ label, color: '#2e8ee6', children: [
   { label: 'Turning carriage', color: '#2e8ee6', children: [
-    { label: 'P01 carriage pod + 40T + arm', color: '#2e8ee6', parts: [sc + '/carriage_pod'] },
+    { label: 'P01 carriage pod + arm', color: '#2e8ee6', parts: [sc + '/carriage_pod'] },
+    { label: 'P11 40T swivel gear', color: '#d97706', parts: [sc + '/gear_40t'] },
     { label: 'P02 motor cap', color: '#1b4a99', parts: [sc + '/motor_cap'] },
     { label: 'P03 pinion cover', color: '#8fd0ff', parts: [sc + '/pinion_cover'] },
     { label: 'XP-LCM deadbolt trigger cam', color: '#f59e0b', parts: [sc + '/cp_pod_cam'] },
@@ -763,7 +764,7 @@ for (const [key, holders] of Object.entries(HOLDERS)) holders.forEach((h) => { h
 const PART_LABELS = labelsFromTree(TREE);
 // viewer part -> its rows in the dashboard's Print & Build Parts catalog (PRINT_PARTS_CATALOG ids); click opens the first
 const PART_CATALOG = {
-  carriage_pod: ['P01', 'P11'], motor_cap: ['P02'], pinion_cover: ['P03'], body_mount: ['P04'], gear_20t: ['P05'],
+  carriage_pod: ['P01'], gear_40t: ['P11'], motor_cap: ['P02'], pinion_cover: ['P03'], body_mount: ['P04'], gear_20t: ['P05'],
   pinion: ['P06'], retainer: ['RET'], sensors_pod_turn: ['P08'],   // sensors_pod_fixed = the P09 sensor PCB (P09 retired): no printed part
   cp_pod_cam: ['XP-LCM'],
   leg_hood_upper: ['P10-UP'], leg_hood_lower: ['P10-LO'], column_bar: ['M-COL'], anti_crush_inserts: ['P07', 'P07B'],

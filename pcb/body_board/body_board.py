@@ -5,7 +5,7 @@ Freerouting routes it, pcb/power_finish.py then re-routes the power nets wide an
 (POWER_FINISH / POWER_POURS / POWER_GND_PADS below), pcb/power_check.py verifies the copper that feeds each power pin
 (POWER_PATHS / POWER_LOOPS), and pcb/export_assembly.py writes the Seeed BOM + pick-and-place (MPN / DNP).
 
-REV O over REV N (checked against the datasheets, DRC 0 / 0 at 0.15 mm, power_check all OK):
+REV O over REV N (checked against the datasheets, DRC 0 / 0 at 0.16 mm = 6/6 mil, power_check all OK):
   * L1 / L2 turned 270 deg: their SW pads face the TPS54302 SW pin (3.4 mm) and the XL4015 / D2 (4.9 mm)
   * C_5IN1 / C_5IN2 on the TPS54302's VIN side (VBAT pad 2.0 mm from pin 3), boot cap on its BST side
   * C_5OUT1 right under L1's +5V pad; C_TVM's VBAT pad toward the TMC2209 VS pin (4.0 mm)
@@ -22,7 +22,7 @@ LAYERS = 2
 BOARD_W, BOARD_H = 99.0, 96.0
 MOUNT_HOLES = [(4.0, 4.0), (95.0, 4.0), (4.0, 92.0), (95.0, 92.0)]
 
-SIGNAL_W = 0.15
+SIGNAL_W = 0.16
 NET_W = {
     "VBAT_RAW": 1.6, "VBAT": 1.2, "GND": 0.6,
     "+6V": 1.4, "SW_6V": 1.2,
@@ -31,7 +31,7 @@ NET_W = {
     "TMC_BRA": 0.65, "TMC_BRB": 0.65,
     "H1_MOT_A": 1.0, "H1_MOT_B": 1.0, "H2_MOT_A": 1.0, "H2_MOT_B": 1.0,
 }
-CLEARANCE = 0.15
+CLEARANCE = 0.16
 EDGE_CLEARANCE = 0.5
 PAD_D = 1.75
 PAD_LONG = 2.3
@@ -405,7 +405,8 @@ POWER_POURS = [("VBAT", "F.Cu", [(46.5, 57.5), (67.5, 57.5), (67.5, 80.5), (46.5
 # pcb/power_finish.py (2-layer): power nets re-routed wide with every other track fixed (net: width mm, min neck mm),
 # then widened where room allows, then the F.Cu GND pour, power-pad vias and stitching vias
 POWER_FINISH = {"VBAT": (1.2, 0.9), "H1_MOT_A": (1.0, 0.8), "H1_MOT_B": (1.0, 0.8), "H2_MOT_A": (1.0, 0.8),
-                "H2_MOT_B": (1.0, 0.8), "SW_5V": (0.9, 0.6), "SW_6V": (1.2, 0.9), "+5V": (0.9, 0.5)}
+                "H2_MOT_B": (1.0, 0.8), "SW_5V": (0.9, 0.6), "SW_6V": (1.2, 0.9), "+5V": (0.9, 0.5),
+                "+6V": (1.4, 1.0)}
 POWER_GND_PADS = ["U_6V.1", "D2.2", "U_5V.1", "R_SA.2", "R_SB.2", "U_M1.7", "U_M1.1", "U_M2.7", "U_M2.1", "C_6IN1.2",
                   "C_6IN2.2", "C_6IN3.2", "C_6OUT1.2", "C_6OUT2.2", "C_5IN1.2", "C_5IN2.2", "C_5OUT1.2", "C_5OUT2.2",
                   "C_MOT.2", "C1.2", "C_VBAT.2", "C_TVM.2", "C_M1.2", "C_M2.2", "D_TVS.2", "U_LDO.2", "C_LDO1.2", "C_LDO2.2"]
