@@ -15,7 +15,14 @@
   .box .sl { fill: #7dd3fc; font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; } .box .sl.new { fill: #fbbf24; }
   .box { cursor: pointer; } .box:hover rect.bg, .box.on rect.bg { stroke: #e2e8f0; stroke-width: 1.6; }
   .ln { fill: none; stroke-width: 2.4; opacity: .85; } .ln.hit { stroke: transparent; stroke-width: 12; opacity: 1; cursor: pointer; }
+  .badge { cursor: pointer; }
+  .badge rect { fill: #0b1222; fill-opacity: .92; stroke-width: 1; }
+  .badge text { fill: #e2e8f0; font: 600 9.5px ui-monospace, Menlo, monospace; dominant-baseline: central; text-anchor: middle; }
+  svg.hide-badges .badge { display: none; }
   svg.focus .ln:not(.hit) { opacity: .12; } svg.focus .ln.on { opacity: 1; stroke-width: 3.4; } svg.focus .box:not(.on) { opacity: .45; }
+  svg.focus .badge:not(.on) { opacity: .12; } svg.focus .badge.on rect { stroke-width: 1.6; }
+  .btn { background: #162133; color: #cbd5e1; border: 1px solid var(--edge); border-radius: 6px; padding: 3px 9px; font-size: 11.5px; cursor: pointer; }
+  .btn.on { border-color: #38bdf8; color: #e2e8f0; }
   #tip { position: fixed; pointer-events: none; background: #0b1222; border: 1px solid var(--edge); border-radius: 7px; padding: 6px 9px; font-size: 12px; display: none; z-index: 10; max-width: 360px; }
   h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; } th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid #1d2940; }
@@ -26,7 +33,7 @@
   .err { color: #f87171; padding: 30px; } .note { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
 </style></head>
 <body>
-<header><h1><i class="ph ph-circuitry"></i> Circuit</h1><span class="sub">block diagram: what each part needs · pins in docs/hardware/electronics.md</span><div class="legend" id="legend"></div></header>
+<header><h1><i class="ph ph-circuitry"></i> Circuit</h1><span class="sub">block diagram: what each part needs · pins in docs/hardware/electronics.md</span><button class="btn on" id="toggleBadges" type="button">Wire badges</button><div class="legend" id="legend"></div></header>
 <div class="wrap"><svg id="svg"></svg>
 <p class="note">Hover a part or a line to pick it out. Amber IDs are parts that are not on the shopping list yet.</p>
 <div id="bus"></div><div id="todo"></div><h2>What each part needs</h2><table id="tbl"></table></div>
@@ -74,7 +81,7 @@ const side = (a, b) => { const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x 
   const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
   if (ox > 20) return by > ay ? 'b' : 't';
   return bx > ax ? 'r' : 'l'; };
-const ends = D.links.map(([a, b, label, kind, o = {}]) => ({ a, b, label, kind, sa: o.sa || side(P[a], P[b]), sb: o.sb || side(P[b], P[a]), same: !!o.sa && o.sa === o.sb }));
+const ends = D.links.map(([a, b, label, kind, o = {}]) => ({ a, b, label, kind, conn: o.conn || '', sa: o.sa || side(P[a], P[b]), sb: o.sb || side(P[b], P[a]), same: !!o.sa && o.sa === o.sb }));
 const slots = {};
 ends.forEach((e, i) => { (slots[e.a + e.sa] ??= []).push([i, 'a']); (slots[e.b + e.sb] ??= []).push([i, 'b']); });
 const pt = (p, s, f) => s === 'l' ? [p.x, p.y + p.h * f] : s === 'r' ? [p.x + p.w, p.y + p.h * f] : s === 't' ? [p.x + p.w * f, p.y] : [p.x + p.w * f, p.y + p.h];
@@ -84,9 +91,45 @@ for (const [key, list] of Object.entries(slots)) {
   list.forEach(([i, w], n) => { const e = ends[i]; e[w === 'a' ? 'pa' : 'pb'] = pt(P[e[w]], key.slice(-1), (n + 1) / (list.length + 1)); });
 }
 const norm = { l: [-1, 0], r: [1, 0], t: [0, -1], b: [0, 1] };
-const curve = (e) => { const [x1, y1] = e.pa, [x2, y2] = e.pb, d = e.same ? 24 : Math.max(30, Math.hypot(x2 - x1, y2 - y1) * 0.35);   // same-side links hug the column gap
+const ctrl = (e) => { const [x1, y1] = e.pa, [x2, y2] = e.pb, d = e.same ? 24 : Math.max(30, Math.hypot(x2 - x1, y2 - y1) * 0.35);
   const [n1x, n1y] = norm[e.sa], [n2x, n2y] = norm[e.sb];
-  return `M${x1},${y1} C${x1 + n1x * d},${y1 + n1y * d} ${x2 + n2x * d},${y2 + n2y * d} ${x2},${y2}`; };
+  return [x1, y1, x1 + n1x * d, y1 + n1y * d, x2 + n2x * d, y2 + n2y * d, x2, y2]; };
+const curve = (e) => { const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = ctrl(e); return `M${x1},${y1} C${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`; };
+const bezPt = (e, t) => { const [x1, y1, cx1, cy1, cx2, cy2, x2, y2] = ctrl(e), u = 1 - t;
+  return [u*u*u*x1 + 3*u*u*t*cx1 + 3*u*t*t*cx2 + t*t*t*x2, u*u*u*y1 + 3*u*u*t*cy1 + 3*u*t*t*cy2 + t*t*t*y2]; };
+
+// place connector / wire-count badges along each curve without overlapping boxes, group titles, or other badges
+const placed = [
+  ...Object.values(P).map((p) => ({ x1: p.x - 4, y1: p.y - 4, x2: p.x + p.w + 4, y2: p.y + p.h + 4 })),
+  ...D.groups.map((g) => ({ x1: g.x, y1: g.y, x2: g.x + g.w, y2: g.y + 26 })),
+];
+const overlapArea = (r) => placed.reduce((s, b) => {
+  const ox = Math.max(0, Math.min(r.x2, b.x2) - Math.max(r.x1, b.x1));
+  const oy = Math.max(0, Math.min(r.y2, b.y2) - Math.max(r.y1, b.y1));
+  return s + ox * oy;
+}, 0);
+const badges = ends.map((e) => {
+  if (!e.conn) return null;
+  const pw = Math.round(e.conn.length * 5.8 + 10), ph = 15;
+  const ts = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88];
+  const dys = [0, -18, 18, -36, 36, -54, 54, -72, 72, -90, 90, -110, 110];
+  const dxs = [0, -40, 40, -80, 80, -120, 120, -160, 160];
+  let best = null, bestArea = Infinity;
+  outer: for (const dx of dxs) {
+    for (const dy of dys) {
+      for (const t of ts) {
+        const [bx, by] = bezPt(e, t);
+        const cx = Math.max(pw / 2 + 6, bx + dx), cy = Math.max(ph / 2 + 6, by + dy);
+        const r = { x1: cx - pw / 2, y1: cy - ph / 2, x2: cx + pw / 2, y2: cy + ph / 2, cx, cy, w: pw, h: ph };
+        const area = overlapArea(r);
+        if (area < bestArea) { best = r; bestArea = area; }
+        if (area === 0) break outer;
+      }
+    }
+  }
+  placed.push(best);
+  return best;
+});
 
 const W = Math.max(...D.groups.map((g) => g.x + g.w)) + 20, H = Math.max(...D.groups.map((g) => g.y + g.h), ...Object.values(P).map((p) => p.y + p.h)) + 20;
 svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -98,13 +141,18 @@ html += Object.values(P).map((p) => `<g class="box" data-id="${p.id}"><rect clas
   ${p.lines.map((l, i) => `<text class="n" x="${p.x + 9}" y="${p.y + 36 + i * LH}" xml:space="preserve">${esc(l)}</text>`).join('')}
   <text class="sl ${isNew(p.sl) ? 'new' : ''}" x="${p.x + 9}" y="${p.y + p.h - 9}">${esc((p.sl || '').length * 5.6 > p.w - 16 ? p.sl.slice(0, Math.floor((p.w - 24) / 5.6)) + '…' : p.sl)}</text></g>`).join('');
 html += ends.map((e, i) => `<path class="ln hit" data-i="${i}" d="${curve(e)}"/>`).join('');
+html += ends.map((e, i) => { const b = badges[i]; if (!b) return ''; const k = D.kinds[e.kind] || {};
+  return `<g class="badge" data-i="${i}"><rect x="${b.x1.toFixed(1)}" y="${b.y1.toFixed(1)}" width="${b.w}" height="${b.h}" rx="4" stroke="${k.color || '#64748b'}"/><text x="${b.cx.toFixed(1)}" y="${b.cy.toFixed(1)}">${esc(e.conn)}</text></g>`; }).join('');
 svg.innerHTML = html;
 
-const lines = (i) => svg.querySelectorAll(`.ln[data-i="${i}"]`);
+const btnBadges = document.getElementById('toggleBadges');
+btnBadges.addEventListener('click', () => { btnBadges.classList.toggle('on'); svg.classList.toggle('hide-badges', !btnBadges.classList.contains('on')); });
+
+const lines = (i) => svg.querySelectorAll(`.ln[data-i="${i}"], .badge[data-i="${i}"]`);
 const clear = () => { svg.classList.remove('focus'); svg.querySelectorAll('.on').forEach((n) => n.classList.remove('on')); tip.style.display = 'none'; };
 const show = (ev, h) => { tip.innerHTML = h; tip.style.display = 'block'; tip.style.left = Math.min(ev.clientX + 14, innerWidth - 380) + 'px'; tip.style.top = ev.clientY + 14 + 'px'; };
 svg.addEventListener('mousemove', (ev) => {
-  const box = ev.target.closest('.box'), ln = ev.target.closest('.ln.hit');
+  const box = ev.target.closest('.box'), ln = ev.target.closest('.ln.hit, .badge');
   clear();
   if (box) {
     const id = box.dataset.id, p = P[id]; svg.classList.add('focus'); box.classList.add('on');

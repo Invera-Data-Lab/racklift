@@ -276,7 +276,7 @@ const mats = {
 };
 
 function addStl(key, parent) {
-  loader.load('/racklift/stage/pod_detail/meshes/' + key + '.stl?v=1797917755', (geom) => {
+  loader.load('/racklift/stage/pod_detail/meshes/' + key + '.stl?v=1798017337', (geom) => {
     geom.computeVertexNormals();
     const m = new THREE.Mesh(geom, mats[key]);
     m.castShadow = true;

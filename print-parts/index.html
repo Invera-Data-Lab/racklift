@@ -446,10 +446,11 @@ function makePartRow(p, isSub) {
   const dimTxt = (p.bbox_mm && p.bbox_mm.length === 3) ? `${p.bbox_mm[0].toFixed(0)}×${p.bbox_mm[1].toFixed(0)}×${p.bbox_mm[2].toFixed(0)}` : `${p.size_kb} KB`;
   row.title = `${p.mark} · ${p.name}\n${p.process} · Qty ${p.qty} · ${p.material}\n${p.notes}`;
   const isOpen = hasBlocks && expandedBlocks.has(p.id);
+  const kind = p.split ? ['split pieces', 'ph-squares-four'] : ['glue-assembly LEGO blocks', 'ph-puzzle-piece'];
   const blkBtn = hasBlocks
-    ? `<button type="button" class="blk-toggle${isOpen ? ' open' : ''}" title="Toggle ${p.blocks.length} glue-assembly LEGO blocks"><i class="ph ph-puzzle-piece"></i> ${p.blocks.length} <i class="ph ph-caret-down caret"></i></button>`
+    ? `<button type="button" class="blk-toggle${isOpen ? ' open' : ''}" title="Toggle ${p.blocks.length} ${kind[0]}"><i class="ph ${kind[1]}"></i> ${p.blocks.length} <i class="ph ph-caret-down caret"></i></button>`
     : '';
-  row.innerHTML = `<span class="thumb" data-pid="${esc(p.id)}"><i class="ph ${isSub ? 'ph-puzzle-piece' : procIcon(p.process)}"></i>` +
+  row.innerHTML = `<span class="thumb" data-pid="${esc(p.id)}"><i class="ph ${isSub && p.is_block ? 'ph-puzzle-piece' : procIcon(p.process)}"></i>` +
     `<span class="swatch" style="background:${p.color}"></span></span><span class="pid">${esc(p.mark)}</span>` +
     `<span class="pname2">${esc(p.name)}</span>${blkBtn}<span class="dim2">${dimTxt}</span><span class="qty2">×${esc(p.qty)}</span>` +
     `<i class="ph ${procIcon(p.process)} proc-ic ${procClass(p.process)}" title="${esc(p.process)}"></i>`;
@@ -701,7 +702,7 @@ window.addEventListener('message', (e) => {             // the dashboard restore
 window.addEventListener('message', (e) => {             // the dashboard forwards a click from a 3D view
   if (e.origin !== location.origin || !e.data || e.data.type !== 'rl5-select-part') return;
   const want = String(e.data.id).toUpperCase();
-  const p = parts.find((x) => x.id.toUpperCase() === want || x.mark.toUpperCase() === want);
+  const p = findPartAny(want);                       // a row, a split piece or a LEGO block
   if (!p) return;
   if (curGroup !== 'all' || document.getElementById('q').value) {           // make sure its row is in the list
     curGroup = 'all'; document.getElementById('grpSel').value = 'all'; document.getElementById('q').value = ''; renderList();

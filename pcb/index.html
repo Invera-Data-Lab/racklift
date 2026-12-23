@@ -226,6 +226,18 @@ function buildModules(b) {
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const mg = new THREE.Group(); mg.userData.module = mod.label;
+    if (mod.kind === 'smd_qfn') {                                                       // flush QFN-28 IC shell (TMC2209-LA)
+      const [w, l] = mod.size || [5.0, 5.0];
+      mg.add(box(w, 0.9, l, 0x16181c, cx, TOP, cy, { r: 0.55 }));
+      mg.add(box(0.55, 0.06, 0.55, 0xe5e7eb, cx - w / 2 + 0.9, TOP + 0.9, cy - l / 2 + 0.9));
+      g.add(mg); continue;
+    }
+    if (mod.kind === 'smd_usbc') {                                                      // flush USB-C receptacle shell
+      const [w, l] = mod.size || [8.94, 7.3];
+      mg.add(box(w, 3.2, l, 0xcbd5e1, cx, TOP, cy, { m: 0.88, r: 0.25 }));
+      mg.add(box(w - 1.2, 1.5, 0.6, 0x1e293b, cx, TOP + 0.85, cy + l / 2 - 0.1));
+      g.add(mg); continue;
+    }
     for (const r of mod.refs) for (const [px, py] of pads[r] || []) {                  // male pins + black spacer per pin
       mg.add(box(2.5, SPACER, 2.5, 0x111111, px, TOP + SOCKET, py));
       mg.add(box(0.64, SPACER + PCB_T + 2.0, 0.64, 0xd4a017, px, TOP + SOCKET, py, { m: 0.8, r: 0.3 }));
@@ -267,7 +279,7 @@ function buildModules(b) {
       const wires = swd === 'right' ? put(8.0, 1.6, 12.0, 0xf43f5e, L + 0.5 + 20.0, 0, top + 0.5, ghostMat)
                                     : put(8.0, 12.0, 1.6, 0xf43f5e, L - 1.5, 0, top + 16.5, ghostMat);
       for (const g of [plug, wires]) { g.material.transparent = true; g.material.opacity = 0.45; g.userData.ghost = 'ST-Link plug (SWD, while programming)'; g.visible = false; }   // off by default
-    } else if (mod.kind === 'board' || mod.kind === 'esp32s3' || mod.kind === 'stepstick') {   // a plain board on its sockets
+    } else if (mod.kind === 'board' || mod.kind === 'esp32s3' || mod.kind === 'esp32' || mod.kind === 'stepstick') {   // a plain board on its sockets
       const [w, l] = mod.size, [ox, oy] = mod.offset || [0, 0], bxc = cx + ox, byc = cy + oy;
       mg.add(box(w, PCB_T, l, mod.color ? parseInt(mod.color.slice(1), 16) : 0x1f2937, bxc, base, byc, { r: 0.5 }));
       const top = base + PCB_T;
@@ -288,6 +300,20 @@ function buildModules(b) {
           put(1.6, 0.6, 1.2, 0x111111, l - 9.0, t, top + 1.4);
         }
         for (const t of [-4.8, 4.8]) put(8.9, 3.2, 7.3, 0xc0c6cc, l - 3.0, t, top, { m: 0.9, r: 0.25 });   // 2 x USB-C
+      } else if (mod.kind === 'esp32') {
+        // 30-pin ESP32-WROOM-32 (ESP-32S) DevKit with single centered USB-C port (28.2 x 51.6 mm)
+        const dir = mod.usb === '+y' ? 1 : -1, end0 = byc - dir * l / 2;
+        const put = (bw, bh, bl, color, s, t, y, o) => mg.add(box(bw, bh, bl, color, bxc + t, y, end0 + dir * s, o));
+        put(18, 0.8, 25.5, 0x0f172a, 12.75, 0, top);                                   // WROOM-32 PCB
+        put(15.8, 2.4, 17.6, 0xc0c6cc, 15.0, 0, top + 0.8, { m: 0.9, r: 0.25 });          // RF shield can
+        put(14, 0.05, 3, 0xd4a017, 3.2, 0, top + 0.8, { m: 0.8, r: 0.3 });               // PCB antenna
+        put(6.5, 1.5, 3.5, 0x111111, 33.5, -5.0, top);                                   // AMS1117 3.3 V LDO
+        put(5.0, 0.9, 5.0, 0x111111, 39.0, 1.5, top);                                    // CP2102 USB-UART
+        for (const t of [-8.0, 8.0]) {                                                    // EN / BOOT buttons
+          put(3.6, 1.4, 3.0, 0xc0c6cc, l - 5.5, t, top, { m: 0.8, r: 0.3 });
+          put(1.6, 0.6, 1.2, 0x111111, l - 5.5, t, top + 1.4);
+        }
+        put(9.0, 3.2, 7.5, 0xc0c6cc, l - 2.0, 0, top, { m: 0.9, r: 0.25 });              // single centered USB-C
       } else if (mod.kind === 'stepstick') {
         // BIQU TMC2209 V2.0: the chip is under the board, its stick-on heatsink (9 x 9, 8 fins) on top over the thermal
         // pad, the current-set trim pot at the EN / VM end, sense resistors + caps around it

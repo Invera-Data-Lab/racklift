@@ -67,6 +67,19 @@
     #print .grand { margin-top: 12px; font-size: 13px; font-weight: 700; text-align: right; }
     #print .noimg { width: 52px; height: 52px; border: 1px dashed #bbb; border-radius: 4px; }
   }
+  .pic[data-stl] { cursor: zoom-in; }
+  #stlModal { position: fixed; inset: 0; background: rgba(7, 11, 18, .84); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 999; padding: 20px; }
+  #stlModal.open { display: flex; }
+  #stlCard { width: min(760px, 94vw); height: min(560px, 86vh); background: var(--panel); border: 1px solid #2f5a8a; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  #stlHead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--edge); flex-wrap: wrap; }
+  #stlTitle { font-weight: 700; font-size: 14px; flex: 1; min-width: 180px; }
+  #stlDims { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .mbtn { background: #1e293b; border: 1px solid var(--edge); color: var(--ink); border-radius: 6px; padding: 4px 9px; cursor: pointer; font-size: 11.5px; }
+  .mbtn.on { background: #1d4ed8; border-color: #60a5fa; color: #fff; }
+  #stlView { flex: 1; position: relative; background: #0c121b; overflow: hidden; }
+  #stlHint { position: absolute; bottom: 8px; left: 12px; font-size: 11px; color: var(--muted); pointer-events: none; }
+  #stlMeas { position: absolute; top: 10px; left: 12px; font: 12px ui-monospace, Menlo, monospace; color: #fde047; background: rgba(12,18,27,.82); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(250,204,21,.35); display: none; pointer-events: none; }
+  .dimlbl { position: absolute; font: 700 11px ui-monospace, Menlo, monospace; padding: 2px 5px; border-radius: 4px; background: rgba(12,18,27,.85); pointer-events: none; transform: translate(-50%,-50%); white-space: nowrap; }
 </style></head>
 <body>
 <header><h1><i class="ph ph-shopping-cart"></i> Buy list</h1><span class="sub" id="cnt"></span><span class="net" id="net"></span>
@@ -77,9 +90,21 @@
 <div id="summary"></div>
 <div id="root"></div>
 <div id="print"></div>
+<div id="stlModal"><div id="stlCard">
+  <div id="stlHead">
+    <span id="stlTitle"></span><span id="stlDims"></span>
+    <button class="mbtn on" id="btnGrid">Grid &amp; Axes</button>
+    <button class="mbtn on" id="btnArrows">Dim Arrows</button>
+    <button class="mbtn" id="btnMeas">Measure (2 pts)</button>
+    <button class="mbtn" id="btnWire">Wireframe</button>
+    <button class="mbtn" id="stlClose">Close (Esc)</button>
+  </div>
+  <div id="stlView"><div id="stlMeas"></div><div id="stlLabels"></div><span id="stlHint">Drag to orbit · Scroll to zoom · Right-drag to pan</span></div>
+</div></div>
 <script type="module">
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pick = (cols, names) => { for (const n of names) for (const k of Object.keys(cols)) if (k.toLowerCase().startsWith(n)) return cols[k]; return ''; };
 const { items = [], error, totals = {}, grand = {} } = await (await fetch('/racklift/api/buy-list')).json();
@@ -202,5 +227,167 @@ function render() {
 }
 document.getElementById('q').addEventListener('input', render);
 sec.addEventListener('change', render);
+
+// Individual interactive 3D preview modal with grid/axes, start-to-end dimension arrows, and 2-point click ruler
+const modal = document.getElementById('stlModal'), viewEl = document.getElementById('stlView');
+const measEl = document.getElementById('stlMeas'), lblEl = document.getElementById('stlLabels');
+const btnGrid = document.getElementById('btnGrid'), btnArrows = document.getElementById('btnArrows');
+const btnMeas = document.getElementById('btnMeas'), btnWire = document.getElementById('btnWire');
+let mR = null, mRaf = 0, mCtrl = null, mMesh = null, mGridGrp = null, mArrowGrp = null, mMeasGrp = null, mCam = null, mSc = null;
+let mLabels = [], mPts = [], measMode = false;
+
+function makeArrow(p0, p1, hex) {
+  const g = new THREE.Group(), dir = new THREE.Vector3().subVectors(p1, p0), len = dir.length();
+  if (len < 1e-4) return g;
+  const u = dir.clone().normalize(), hl = Math.min(3.5, len * 0.22), hw = hl * 0.45;
+  g.add(new THREE.ArrowHelper(u, p0, len, hex, hl, hw));
+  g.add(new THREE.ArrowHelper(u.clone().negate(), p1, len, hex, hl, hw));
+  return g;
+}
+function clearMeas() {
+  mPts = []; measEl.style.display = 'none';
+  if (mMeasGrp) mMeasGrp.clear();
+}
+function closeModal() {
+  cancelAnimationFrame(mRaf);
+  modal.classList.remove('open');
+  lblEl.innerHTML = ''; mLabels = []; clearMeas();
+  if (mCtrl) { mCtrl.dispose(); mCtrl = null; }
+  if (mR) { mR.dispose(); mR.forceContextLoss(); mR.domElement.remove(); mR = null; }
+  mMesh = mGridGrp = mArrowGrp = mMeasGrp = mCam = mSc = null;
+}
+function updateLabels() {
+  if (!mCam || !mR) return;
+  const w = viewEl.clientWidth, h = viewEl.clientHeight;
+  for (const l of mLabels) {
+    l.el.style.display = l.show() ? 'block' : 'none';
+    if (!l.show()) continue;
+    const v = l.pos.clone().project(mCam);
+    l.el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
+    l.el.style.top = ((-v.y * 0.5 + 0.5) * h) + 'px';
+  }
+}
+function openPreview(url, title) {
+  closeModal();
+  document.getElementById('stlTitle').textContent = title;
+  document.getElementById('stlDims').textContent = 'loading…';
+  modal.classList.add('open');
+  const w = viewEl.clientWidth || 700, h = viewEl.clientHeight || 460;
+  mR = new THREE.WebGLRenderer({ antialias: true }); mR.setPixelRatio(Math.min(devicePixelRatio, 2)); mR.setSize(w, h);
+  viewEl.appendChild(mR.domElement);
+  mSc = new THREE.Scene(); mSc.background = new THREE.Color(0x0c121b);
+  mSc.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.5));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.1); dl.position.set(1, -1.2, 1.5); mSc.add(dl);
+  mCam = new THREE.PerspectiveCamera(35, w / h, 0.1, 1e5); mCam.up.set(0, 0, 1);
+  mCtrl = new OrbitControls(mCam, mR.domElement); mCtrl.enableDamping = true;
+  mGridGrp = new THREE.Group(); mArrowGrp = new THREE.Group(); mMeasGrp = new THREE.Group();
+  mSc.add(mGridGrp, mArrowGrp, mMeasGrp);
+  mGridGrp.visible = btnGrid.classList.contains('on');
+  mArrowGrp.visible = btnArrows.classList.contains('on');
+
+  loader.load(url, (g) => {
+    if (!mR) return;
+    g.computeBoundingBox(); g.computeVertexNormals();
+    const bb = g.boundingBox, c = new THREE.Vector3(), sz = new THREE.Vector3(); bb.getCenter(c); bb.getSize(sz);
+    document.getElementById('stlDims').textContent = `${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} mm`;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: .25, roughness: .42, wireframe: btnWire.classList.contains('on') });
+    mMesh = new THREE.Mesh(g, mat); mMesh.position.copy(c).negate(); mSc.add(mMesh);
+
+    const hx = sz.x / 2, hy = sz.y / 2, hz = sz.z / 2, pad = Math.max(4, Math.max(sz.x, sz.y, sz.z) * 0.12);
+    const gSpan = Math.ceil(Math.max(sz.x, sz.y) * 1.8 / 10) * 10 || 40;
+    const grid = new THREE.GridHelper(gSpan, gSpan / 5, 0x334155, 0x1e293b);
+    grid.rotation.x = Math.PI / 2; grid.position.z = -hz; mGridGrp.add(grid);
+    const axLen = Math.max(sz.x, sz.y, sz.z) * 0.7;
+    mGridGrp.add(new THREE.AxesHelper(axLen));
+    mGridGrp.children[mGridGrp.children.length - 1].position.set(-hx, -hy, -hz);
+
+    const dims = [
+      { p0: new THREE.Vector3(-hx, -hy - pad, -hz), p1: new THREE.Vector3(hx, -hy - pad, -hz), col: 0xf87171, txt: `X ${sz.x.toFixed(1)} mm`, css: '#fca5a5' },
+      { p0: new THREE.Vector3(hx + pad, -hy, -hz), p1: new THREE.Vector3(hx + pad, hy, -hz), col: 0x4ade80, txt: `Y ${sz.y.toFixed(1)} mm`, css: '#86efac' },
+      { p0: new THREE.Vector3(hx + pad, -hy - pad, -hz), p1: new THREE.Vector3(hx + pad, -hy - pad, hz), col: 0x60a5fa, txt: `Z ${sz.z.toFixed(1)} mm`, css: '#93c5fd' },
+    ];
+    const o = c.clone().negate();
+    const p = (x, y, z) => new THREE.Vector3(x + o.x, y + o.y, z + o.z);
+    const extra = {
+      E01: [
+        { p0: p(-23.0, 0, 0), p1: p(23.0, 0, 0), col: 0x22d3ee, txt: 'Gearbox 46.0 mm', css: '#67e8f9' },
+        { p0: p(-53.7, 0, 0), p1: p(-23.0, 0, 0), col: 0xfacc15, txt: 'Motor can 30.7 × Ø23.9 mm', css: '#fde047' },
+        { p0: p(12.5, 0, 22.2), p1: p(12.5, 0, 38.2), col: 0xf472b6, txt: 'Shaft 16.0 mm (Ø5.8 / 5.3 D)', css: '#f9a8d4' },
+        { p0: p(-16.5, 9.0, 24.5), p1: p(16.5, 9.0, 24.5), col: 0x22d3ee, txt: 'M3 pitch 33.0 × 18.0 mm', css: '#67e8f9' },
+      ],
+      E16: [
+        { p0: new THREE.Vector3(-hx - pad, 0, -hz), p1: new THREE.Vector3(-hx - pad, 0, -hz + 40.3), col: 0x22d3ee, txt: 'Body 40.3 mm', css: '#67e8f9' },
+        { p0: new THREE.Vector3(-hx - pad, 0, -hz + 40.3), p1: new THREE.Vector3(-hx - pad, 0, hz), col: 0xfacc15, txt: 'Shaft 22.7 mm (Ø4.9 / 4.5 D)', css: '#fde047' },
+        { p0: p(-15.5, 20.9 + pad * 0.7, 0.0), p1: p(15.5, 20.9 + pad * 0.7, 0.0), col: 0x22d3ee, txt: 'M3 pitch 31.0 mm', css: '#67e8f9' },
+        { p0: p(-20.9, -15.5, 0.2), p1: p(-15.5, -15.5, 0.2), col: 0xf472b6, txt: 'Hole M3 (4.3 mm edge · 5.4 ctr)', css: '#f9a8d4' },
+        { p0: p(-11.0, 0.0, 2.2), p1: p(11.0, 0.0, 2.2), col: 0xf472b6, txt: 'Pilot Ø22.0 × 2.0 mm', css: '#f9a8d4' },
+      ],
+      E11: [
+        { p0: p(-19.35, -hy - pad * 0.55, -1.6), p1: p(19.35, -hy - pad * 0.55, -1.6), col: 0x22d3ee, txt: 'Holes X 38.7 mm (Ø2.8)', css: '#67e8f9' },
+        { p0: p(-24.35 - pad * 0.6, -16.75, -1.6), p1: p(-24.35 - pad * 0.6, 16.95, -1.6), col: 0x22d3ee, txt: 'Holes Y 33.7 mm', css: '#67e8f9' },
+        { p0: p(-24.35, 16.95, 1.8), p1: p(-19.35, 16.95, 1.8), col: 0xf472b6, txt: 'Top hole Ø2.8 (3.6/3.2 edge · 5.0/4.6 ctr)', css: '#f9a8d4' },
+      ],
+      E07: [
+        { p0: p(-23.3, -14.1 - pad * 0.55, 0.0), p1: p(23.3, -14.1 - pad * 0.55, 0.0), col: 0x22d3ee, txt: 'Holes X 46.6 mm (Ø3.0)', css: '#67e8f9' },
+        { p0: p(-25.8 - pad * 0.6, -11.6, 0.0), p1: p(-25.8 - pad * 0.6, 11.6, 0.0), col: 0x22d3ee, txt: 'Holes Y 23.2 mm', css: '#67e8f9' },
+        { p0: p(-25.8, 14.1 + pad * 0.55, 0.0), p1: p(25.8, 14.1 + pad * 0.55, 0.0), col: 0xfacc15, txt: 'PCB 51.6 mm (+1.7 USB-C)', css: '#fde047' },
+        { p0: p(-25.8, -11.6, 1.8), p1: p(-23.3, -11.6, 1.8), col: 0xf472b6, txt: 'Hole Ø3.0 (1.0 mm edge · 2.5 ctr)', css: '#f9a8d4' },
+      ],
+      E15: [
+        { p0: p(-11.43, -10.65 - pad * 0.55, -1.6), p1: p(11.43, -10.65 - pad * 0.55, -1.6), col: 0x22d3ee, txt: '10-pin span 22.86 mm', css: '#67e8f9' },
+      ],
+    }[url.split('/').pop() ? (items.find((x) => x.stl === url)?.id || '') : ''] || [];
+    for (const d of [...dims, ...extra]) {
+      mArrowGrp.add(makeArrow(d.p0, d.p1, d.col));
+      const el = document.createElement('span'); el.className = 'dimlbl'; el.style.color = d.css; el.textContent = d.txt;
+      lblEl.appendChild(el);
+      mLabels.push({ el, pos: d.p0.clone().lerp(d.p1, 0.5), show: () => mArrowGrp.visible });
+    }
+
+    const d = sz.length() * 0.72 / Math.sin(THREE.MathUtils.degToRad(17.5));
+    mCam.position.set(d * .65, -d * .65, d * .5); mCam.lookAt(0, 0, 0); mCtrl.update();
+    const loop = () => { if (!mR) return; mRaf = requestAnimationFrame(loop); mCtrl.update(); mR.render(mSc, mCam); updateLabels(); };
+    loop();
+  });
+}
+
+btnGrid.addEventListener('click', () => { btnGrid.classList.toggle('on'); if (mGridGrp) mGridGrp.visible = btnGrid.classList.contains('on'); });
+btnArrows.addEventListener('click', () => { btnArrows.classList.toggle('on'); if (mArrowGrp) mArrowGrp.visible = btnArrows.classList.contains('on'); });
+btnWire.addEventListener('click', () => { btnWire.classList.toggle('on'); if (mMesh) mMesh.material.wireframe = btnWire.classList.contains('on'); });
+btnMeas.addEventListener('click', () => {
+  measMode = !measMode; btnMeas.classList.toggle('on', measMode);
+  if (!measMode) clearMeas();
+  else { measEl.textContent = 'Click 2 points on the model to measure…'; measEl.style.display = 'block'; }
+});
+viewEl.addEventListener('click', (e) => {
+  if (!measMode || !mMesh || !mCam || !mR) return;
+  const r = mR.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const rc = new THREE.Raycaster(); rc.setFromCamera(ndc, mCam);
+  const hit = rc.intersectObject(mMesh, false)[0];
+  if (!hit) return;
+  if (mPts.length >= 2) clearMeas();
+  mPts.push(hit.point.clone());
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+  dot.position.copy(hit.point); mMeasGrp.add(dot);
+  if (mPts.length === 1) { measEl.textContent = 'Click 2nd point…'; measEl.style.display = 'block'; }
+  if (mPts.length === 2) {
+    const [a, b] = mPts, dist = a.distanceTo(b), dv = new THREE.Vector3().subVectors(b, a);
+    mMeasGrp.add(makeArrow(a, b, 0xfde047));
+    measEl.textContent = `Dist: ${dist.toFixed(2)} mm  (ΔX ${Math.abs(dv.x).toFixed(2)} · ΔY ${Math.abs(dv.y).toFixed(2)} · ΔZ ${Math.abs(dv.z).toFixed(2)} mm)`;
+    measEl.style.display = 'block';
+  }
+});
+document.getElementById('root').addEventListener('click', (e) => {
+  const pic = e.target.closest('.pic[data-stl]');
+  if (!pic) return;
+  const card = pic.closest('.card');
+  const title = (card?.querySelector('.id')?.textContent || '') + ' · ' + (card?.querySelector('.name')?.textContent || '');
+  openPreview(pic.dataset.stl, title);
+});
+document.getElementById('stlClose').addEventListener('click', closeModal);
+modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.classList.contains('open')) closeModal(); });
+
 render();
 </script></body></html>
