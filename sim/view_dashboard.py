@@ -669,15 +669,34 @@ PRINT_SPLIT_GROUPS = [
     ("R46", "R46A + R46B", "Forklift deck, split for the 220 x 220 bed: front deck + rear motor housing", ["R46A", "R46B"]),
     ("P07-SET", "P07 + P07B", "Column anti-crush plugs: end inserts + mid-column collar plug", ["P07", "P07B"]),
     ("P10", "P10-UP + P10-LO", "Leg protective hoods: upper + lower", ["P10-UP", "P10-LO"]),
-    ("P04-AXLE", "P04-AX1 + SP1-3", "Swivel axle stack: rod + 3 spacers", ["P04-AX1", "P04-SP1", "P04-SP2", "P04-SP3"]),
 ]
+# Separately printed / machined parts that belong to one part's assembly (screwed or pressed onto it): listed in that
+# part's dropdown after its LEGO blocks instead of as rows of their own. parent ID -> member IDs
+PRINT_PART_FAMILIES = {
+    "P01": ["P11", "P01-RET"],                          # 40T swivel gear screwed on, bottom 608ZZ retaining ring
+    "P04": ["P04-AX1", "P04-SP1", "P04-SP2", "P04-SP3"],  # swivel axle rod + its 3 spacers
+}
 
 
 def group_split_parts(items: list) -> list:
-    """one row per PRINT_SPLIT_GROUPS entry (it shows its first piece), the pieces in its dropdown; each piece keeps its
+    """PRINT_PART_FAMILIES members join their parent's dropdown; one row per PRINT_SPLIT_GROUPS entry (it shows its
+    first piece), the pieces in its dropdown; each piece keeps its
     own ID, mark, colour, STL and drawing, so links like #print-parts&part=R46B still open that piece"""
     by_id = {it["id"]: it for it in items}
     out, used = [], set()
+    for parent, members in PRINT_PART_FAMILIES.items():   # assembly members go into their parent's dropdown
+        if parent not in by_id:
+            continue
+        head = by_id[parent]
+        extra = []
+        for m in members:
+            if m in by_id:
+                piece = dict(by_id[m])
+                piece["parent_id"] = parent
+                piece["family"] = True
+                extra.append(piece)
+                used.add(m)
+        head["blocks"] = list(head.get("blocks") or []) + extra
     first_of = {g[3][0]: g for g in PRINT_SPLIT_GROUPS if all(m in by_id for m in g[3])}
     for it in items:
         if it["id"] in used:
@@ -1148,7 +1167,10 @@ function makePartRow(p, isSub) {
   const dimTxt = (p.bbox_mm && p.bbox_mm.length === 3) ? `${p.bbox_mm[0].toFixed(0)}×${p.bbox_mm[1].toFixed(0)}×${p.bbox_mm[2].toFixed(0)}` : `${p.size_kb} KB`;
   row.title = `${p.mark} · ${p.name}\n${p.process} · Qty ${p.qty} · ${p.material}\n${p.notes}`;
   const isOpen = hasBlocks && expandedBlocks.has(p.id);
-  const kind = p.split ? ['split pieces', 'ph-squares-four'] : ['glue-assembly LEGO blocks', 'ph-puzzle-piece'];
+  const nLego = (p.blocks || []).filter((b) => b.is_block).length;
+  const kind = p.split ? ['split pieces', 'ph-squares-four']
+    : nLego === (p.blocks || []).length ? ['glue-assembly LEGO blocks', 'ph-puzzle-piece']
+    : [nLego ? `parts: ${nLego} LEGO blocks + ${(p.blocks || []).length - nLego} assembly parts` : 'assembly parts', 'ph-stack'];
   const blkBtn = hasBlocks
     ? `<button type="button" class="blk-toggle${isOpen ? ' open' : ''}" title="Toggle ${p.blocks.length} ${kind[0]}"><i class="ph ${kind[1]}"></i> ${p.blocks.length} <i class="ph ph-caret-down caret"></i></button>`
     : '';
