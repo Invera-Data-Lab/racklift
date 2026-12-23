@@ -17,7 +17,7 @@ Kept from REV M/N: J4 coil order (OA1 OA2 OB1 OB2), R_PD15 on GPIO15, 0.5 W 1206
 
 NAME = "body_board"
 TITLE = "RackLift5 ASTIK"
-REV = "O4"   # O3 + 8 vias on the 6 V servo rail (one via carried all of it) + R_PD15 2.2k; tests: pcb/body_board_O4/
+REV = "O6"   # O5 (C_6FF) + datasheet parts: HX711 input filter, INB grounded, C_TVM2; tests: pcb/body_board_O6/, ../body_board_O4/
 LAYERS = 2
 BOARD_W, BOARD_H = 99.0, 96.0
 MOUNT_HOLES = [(4.0, 4.0), (95.0, 4.0), (4.0, 92.0), (95.0, 92.0)]
@@ -152,6 +152,8 @@ PARTS = [
     ("C_6IN4", "c1206", "22uF 25V", 65.6, 66.5, 0, {1: "VBAT", 2: "GND"}),     # at XL4015 VIN: short hot loop via GND vias to D2
     ("C_6VC", "c0805", "1uF", 60.2, 56.5, 0, {1: "VC_6V", 2: "VBAT"}),
     ("R_6VH", "r0805", "39k", 60.5, 50.5, 0, {1: "+6V", 2: "FB_6V"}),
+    # REV O5: XL4015 feed-forward capacitor (CFF in the datasheet) across R_6VH
+    ("C_6FF", "c0805", "22nF", 57.6, 50.5, 270, {1: "+6V", 2: "FB_6V"}),
     ("R_6VL", "r0805", "10k", 60.5, 53.5, 0, {1: "FB_6V", 2: "GND"}),
     ("D2", "dsmb", "SS54", 74.0, 67.8, 0, {1: "SW_6V", 2: "GND"}),
     ("L2", "ind22", "22uH 5A", 73.0, 77.5, 270, {1: "SW_6V", 2: "+6V"}),    # rot 270: SW pad faces the XL4015 / D2
@@ -211,6 +213,8 @@ PARTS = [
     ("R_SA", "r1206", "0.11R 0.5W", 71.5, 17.0, 0, {1: "TMC_BRA", 2: "GND"}),
     ("R_SB", "r1206", "0.11R 0.5W", 59.1, 14.3, 180, {1: "TMC_BRB", 2: "GND"}),  # next to pin 27: short sense track
     ("C_TVM", "c0805", "100nF", 68.5, 14.5, 0, {1: "VBAT", 2: "GND"}),     # VBAT pad toward VS (pin 22)
+    # REV O6: second 100 nF at the TMC2209's other VS pin (datasheet)
+    ("C_TVM2", "c0805", "100nF", 57.0, 16.45, 180, {1: "VBAT", 2: "GND"}),
     ("R1", "r0805", "1k", 54.5, 27.5, 0, {1: "TMC_TX", 2: "PDN"}),
     ("R2", "r0805", "10k", 54.5, 30.5, 0, {1: "TMC_EN", 2: "+3V3"}),
     ("C1", "cp220", "220uF 35V", 80.5, 16.5, 0, {1: "VBAT", 2: "GND"}),
@@ -241,7 +245,7 @@ PARTS = [
 
     ("U_HX", "soic16", "HX711", 36.5, 40.5, 90, {
         1: "+3V3_LC", 3: "+3V3_LC", 4: "GND", 5: "GND", 6: "HX_VBG",
-        7: "LC_AN", 8: "LC_AP", 11: "HX_SCK", 12: "HX_DT",
+        7: "LC_AN_F", 8: "LC_AP_F", 9: "GND", 10: "GND", 11: "HX_SCK", 12: "HX_DT",
         14: "GND", 15: "GND", 16: "+3V3",
     }),
     ("C6", "c0805", "100nF", 36.5, 47.0, 0, {1: "HX_VBG", 2: "GND"}),
@@ -250,6 +254,10 @@ PARTS = [
     ("RF1", "r0805", "10R", 31.8, 50.85, 0, {1: "+3V3", 2: "+3V3_LC"}),
     ("CF1", "c0805", "10uF", 31.9, 48.85, 180, {1: "+3V3_LC", 2: "GND"}),
     ("C8", "c0805", "100nF", 30.2, 43.0, 270, {1: "+3V3", 2: "GND"}),
+    # REV O6: HX711 input filter (datasheet): 100R in each load-cell line + 100 nF across the filtered pair
+    ("R_LN", "r0805", "100R", 40.35, 48.2, 0, {1: "LC_AN_F", 2: "LC_AN"}),
+    ("R_LP", "r0805", "100R", 43.75, 48.2, 0, {1: "LC_AP_F", 2: "LC_AP"}),
+    ("C_LC", "c0805", "100nF", 40.9, 46.2, 0, {1: "LC_AN_F", 2: "LC_AP_F"}),
 
     # --- 7. DIVIDERS (VBAT + 49E WITH 100 nF RC FILTERS!), UNIVERSAL ENCODER CLAMPS, I2C PULL-UPS ---
     ("R3", "r0805", "100k", 27.5, 26.5, 0, {1: "VBAT", 2: "VSENSE"}),
@@ -374,6 +382,7 @@ MPN = {
     ('led0805', 'GREEN PWR'): '17-21SYGC/S530-E2/4T',
     ('qfn28', 'TMC2209-LA'): 'TMC2209-LA-T',
     ('r0805', '100k'): 'RC0805FR-07100KL',
+    ('r0805', '100R'): 'RC0805FR-07100RL',
     ('r0805', '10R'): 'RC0805FR-0710RL',
     ('r0805', '10k'): 'RC0805FR-0710KL',
     ('r0805', '1k'): 'RC0805FR-071KL',
