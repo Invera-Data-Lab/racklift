@@ -49,6 +49,13 @@ curl -fsSL https://xmake.io/shget.text | bash
 # Optional — for PCB tasks (pcb-*): install KiCad 10 from https://www.kicad.org/download/linux/
 ```
 
+**Linux without sudo (e.g. Fedora):** `pixi global install git-lfs`, then put `~/.pixi/bin` on your PATH
+(add `export PATH="$HOME/.pixi/bin:$PATH"` to `~/.bashrc`, or `ln -s ~/.pixi/bin/git-lfs ~/.local/bin/git-lfs`);
+otherwise `git status` fails with `clean filter 'lfs' failed` and `git push` is blocked by the LFS pre-push hook.
+If the 3D models do not show in the dashboard, either git-lfs was missing at clone time (STL files are then ~130-byte
+text pointers: run `git lfs install && git lfs pull`) or the generated meshes in `sim/build/` (git-ignored) do not
+exist yet: build them once with `pixi run build-all`.
+
 > After installing, **open a new terminal** so `PATH` is refreshed, then enable Git LFS once:
 > ```bash
 > git lfs install
