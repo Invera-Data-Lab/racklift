@@ -68,9 +68,10 @@ export class HoverLabel {
       this.buttons = e.buttons; this.cx = e.clientX; this.cy = e.clientY;
       const r = dom.getBoundingClientRect();
       this.mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      if (e.buttons) { this.hide(); return; }
+      if (e.buttons || window.__rlInteracting) { this.hide(); return; }
       this.schedule();
     });
+    dom.addEventListener('wheel', () => this.hide(), { passive: true });
     dom.addEventListener('pointerleave', () => this.hide());
     dom.addEventListener('pointerdown', (e) => { this.down = { x: e.clientX, y: e.clientY, cur: this.current }; this.hide(); });
     dom.addEventListener('pointerup', (e) => {     // a click (not an orbit / pan drag) on a linked part follows its link
@@ -93,8 +94,8 @@ export class HoverLabel {
   schedule() {
     if (this.pending) return;
     this.pending = true;
-    const wait = Math.max(0, 60 - (performance.now() - this.last));
-    setTimeout(() => { this.pending = false; this.last = performance.now(); if (!this.buttons) this.pick(); }, wait);
+    const wait = Math.max(0, 140 - (performance.now() - this.last));
+    setTimeout(() => { this.pending = false; this.last = performance.now(); if (!this.buttons && !window.__rlInteracting) this.pick(); }, wait);
   }
 
   static visibleChain(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }

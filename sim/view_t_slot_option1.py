@@ -194,6 +194,7 @@ HTML = r"""<!doctype html>
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { attachPerfOptimizer } from '/web/perf_opt.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12161f);
@@ -201,9 +202,9 @@ scene.background = new THREE.Color(0x12161f);
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 1400);
 camera.position.set(130, 105, 145);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true;
 document.getElementById('canvas-wrap').appendChild(renderer.domElement);
 
@@ -211,6 +212,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 22, 0);
 controls.update();
+const perf = attachPerfOptimizer({ renderer, camera, controls });
 
 scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.3));
 const key = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -255,9 +257,9 @@ const mats = {
   servo_spline: new THREE.MeshStandardMaterial({ color: 0xd4ad52, metalness: 0.85, roughness: 0.25 }),
   alum_horn:    new THREE.MeshStandardMaterial({ color: 0xe04040, metalness: 0.75, roughness: 0.30 }),
   gear_20t:     new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.40 }),
+  gear_40t:     new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.40 }),   // P11, screwed onto P01
   carriage_pod: new THREE.MeshStandardMaterial({ color: 0x2e8ee6, roughness: 0.35, transparent: true, opacity: 0.38, depthWrite: false }),
   motor_housing:new THREE.MeshStandardMaterial({ color: 0xb4bcc8, metalness: 0.65, roughness: 0.35 }),
-  gear_40t:     new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.40 }),   // P11, screwed onto P01
   motor_shaft:  new THREE.MeshStandardMaterial({ color: 0xd8dee6, metalness: 0.85, roughness: 0.2 }),
   pinion:       new THREE.MeshStandardMaterial({ color: 0xeb7a24, roughness: 0.42 }),
   retainer:     new THREE.MeshStandardMaterial({ color: 0x333942, roughness: 0.45 }),
@@ -321,9 +323,9 @@ addStl('alum_horn',     servoPinionPivot);
 addStl('servo_spline',  servoPinionPivot);
 addStl('fasteners_gear', servoPinionPivot);
 addStl('carriage_pod',  carriagePivot);
+addStl('gear_40t',      carriagePivot);
 addStl('motor_cap',     carriagePivot);
 addStl('pinion_cover',   carriagePivot);
-addStl('gear_40t',      carriagePivot);
 addStl('bearing_pinion', carriagePivot);
 addStl('motor_housing',  carriagePivot);
 addStl('gantry_plate',  carriagePivot);
@@ -415,9 +417,9 @@ window.setExplode = (pct) => {
   if (meshes.screw_pinion)   meshes.screw_pinion.position.y   = -58 * k;             // M3 into the shaft tip: between 623ZZ and P03
   if (meshes.screws_cap)     meshes.screws_cap.position.set(0, 76 * k, 12 * k);      // P02's 4 screws out behind it
   if (meshes.bearing_top)  meshes.bearing_top.position.z  = 18 * k;
+  if (meshes.gear_40t)     meshes.gear_40t.position.z     = 14 * k;            // P11 lifts off the pivot post
   if (meshes.gear_20t)     meshes.gear_20t.position.z     = 22 * k;
   if (meshes.alum_horn)    meshes.alum_horn.position.z    = 28 * k;
-  if (meshes.gear_40t)     meshes.gear_40t.position.z     = 14 * k;            // P11 lifts off the pivot post
   if (meshes.servo_body)   meshes.servo_body.position.z   = 36 * k;
   if (meshes.body_mount)   meshes.body_mount.position.z   = 46 * k;
   if (meshes.m8_hardware)  meshes.m8_hardware.position.z  = 54 * k;

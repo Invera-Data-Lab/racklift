@@ -277,12 +277,14 @@ def build_sensors_and_magnets():
             bd.Cylinder(1.50, 3.5, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
     sensors_hardware = bd.Compound(children=[m3_bolt, hn.part, p08_screw], label="Sensors_Pocket_M3_Hardware")
 
-    # World-frame target magnets mounted on all 4 M12 crossing brackets (Z_pod = -30.475 .. -29.3 -> 1.0 mm air gap below 49E)
+    # World-frame target magnets mounted on all 4 M12 crossing brackets (Z_pod = -30.475 .. -29.3 -> ~2.2 mm air gap to 49E).
+    # Lower leg H2 is mirrored 180 deg (HUB_SIGN["lower"] = -1), so JZ_LO magnets sit at pod mx=+42 (world dz=+42)!
     cross_mags = []
     for bx in BAY_XS:
-        for zc in (JZ_LO, JZ_UP):
+        for tag, zc in (("lower", JZ_LO), ("upper", JZ_UP)):
             loc = hub_world_loc(zc, 0.0, bx)
-            for mx, my in ((-42.0, 42.0), (-42.0, -42.0)):
+            mx = -42.0 * HUB_SIGN[tag]
+            for my in (42.0, -42.0):
                 m = bd.Cylinder(2.5, 1.2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((mx, my, -30.475)))
                 cross_mags.append(to_hub(m, loc))
     crossing_magnets = bd.Compound(children=cross_mags, label="Crossing_Target_Magnets_NdFeB")

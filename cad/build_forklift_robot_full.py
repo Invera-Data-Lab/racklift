@@ -23,6 +23,7 @@ import build_option1_body as OB             # noqa: E402
 import build_option1_full as OF             # noqa: E402
 import build_objects_compartment as OC      # noqa: E402
 import build_pcb_mounts as PM                 # noqa: E402
+import build_wire_harness as WH               # noqa: E402
 
 OUT_DIR = os.path.abspath(os.path.join(HERE, "..", "models", "components", "forklift_robot_full"))
 SIM_MESH_DIR = os.path.abspath(os.path.join(HERE, "..", "sim", "build", "meshes_forklift_robot_full"))
@@ -76,8 +77,9 @@ def check_full_forklift_clearances(
     )
     move_body_keys = (
         "body_collar", "battery_pod", "battery_lid", "battery_pack", "body_fasteners",
-        "pcb_body_mount", "pcb_body_board", "pcb_leg_up_mount", "pcb_leg_up_board",
-        "pcb_leg_lo_mount", "pcb_leg_lo_board",
+        "pcb_body_mount", "pcb_body_cover", "pcb_body_board",
+        "pcb_leg_up_mount", "pcb_leg_up_cover", "pcb_leg_up_board",
+        "pcb_leg_lo_mount", "pcb_leg_lo_cover", "pcb_leg_lo_board",
     )
 
     # Poses: (label, dx, dz, rot_y, fork_ext_y)
@@ -139,8 +141,9 @@ def check_full_forklift_clearances(
                       "fork_limit_switches", "fork_hold_rails", "fork_hold_fasteners",
                       "fork_mid_stage", "fork_pinion_left", "fork_pinion_right", "fork_t8_nut", "fork_mid_fasteners", "fork_tines",
                       "fork_drive", "base_boom", "live_wishbone", "load_cell", "body_collar", "battery_pod",
-                      "pcb_body_mount", "pcb_body_board", "pcb_leg_up_mount", "pcb_leg_up_board",
-                      "pcb_leg_lo_mount", "pcb_leg_lo_board")
+                      "pcb_body_mount", "pcb_body_cover", "pcb_body_board",
+                      "pcb_leg_up_mount", "pcb_leg_up_cover", "pcb_leg_up_board",
+                      "pcb_leg_lo_mount", "pcb_leg_lo_cover", "pcb_leg_lo_board")
         for bk in check_keys:
             bs = b_world[bk]
             for h_idx, h_s in enumerate(hoods):
@@ -190,6 +193,7 @@ def main():
     bat_box, bat_lid, bat_pack = OB.build_battery_pod()
     pcb_parts = PM.build_pcb_mounts()
     forklift_parts = OC.build_objects_base_and_forklift()
+    wire_harness, wire_cutters = WH.build_wire_harness(clearance_mm=1.5)
 
     # Merge collar fasteners + loadcell/compartment fasteners cleanly (drop ref_rack_bay from Stage 14 since env has full 2-bay racks)
     fast_all = bd.Compound(
@@ -197,12 +201,36 @@ def main():
         label="Robot_Body_Hood_Forklift_Fasteners",
     )
 
+    # Auto-carve wire-routing channels & open U-slots strictly out of 3D-printed plastic parts
+    carve_pool = {
+        "battery_pod": bat_box,
+        "leg_hood_upper": p10_cover,
+        "leg_hood_lower": p11_cover,
+        "pcb_body_mount": pcb_parts["pcb_body_mount"],
+        "pcb_leg_up_mount": pcb_parts["pcb_leg_up_mount"],
+        "pcb_leg_lo_mount": pcb_parts["pcb_leg_lo_mount"],
+        "tray_boom": forklift_parts["base_boom"],
+        "fork_rear_cradle": forklift_parts["fork_rear_cradle"],
+        "compartment_deck": forklift_parts["compartment_deck"],
+    }
+    WH.apply_wire_carves(carve_pool, wire_cutters, verbose=True)
+    bat_box = carve_pool["battery_pod"]
+    p10_cover = carve_pool["leg_hood_upper"]
+    p11_cover = carve_pool["leg_hood_lower"]
+    pcb_parts["pcb_body_mount"] = carve_pool["pcb_body_mount"]
+    pcb_parts["pcb_leg_up_mount"] = carve_pool["pcb_leg_up_mount"]
+    pcb_parts["pcb_leg_lo_mount"] = carve_pool["pcb_leg_lo_mount"]
+    forklift_parts["base_boom"] = carve_pool["tray_boom"]
+    forklift_parts["fork_rear_cradle"] = carve_pool["fork_rear_cradle"]
+    forklift_parts["compartment_deck"] = carve_pool["compartment_deck"]
+
     robot_parts = {
         "body_collar": collar,
         "body_fasteners": fast_all,
         "battery_pod": bat_box,
         "battery_lid": bat_lid,
         "battery_pack": bat_pack,
+        "wire_harness": wire_harness,
         **pcb_parts,
     }
 
@@ -263,6 +291,8 @@ def main():
         col, plugs, p10_cover, p11_cover, env, c_mags, s_fix, s_turn, s_hw,
         robot_parts, forklift_parts,
     )
+    import check_sensors
+    ok = check_sensors.run_sensor_checks(env, c_mags) and ok
     sys.exit(0 if ok else 1)
 
 

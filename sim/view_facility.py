@@ -108,6 +108,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadRig, RackModule, RobotInstance, loadMesh, LOAD_REST_DZ } from '/web/rig_scene.js';
 import { HoverLabel } from '/web/hover_label.js';
+import { attachPerfOptimizer } from '/web/perf_opt.js';
 
 const Q = new URLSearchParams(location.search);
 const ROW_PITCH = 1000;            // mm between rows: shelf frames 180 + robot 340 deep + aisle
@@ -119,12 +120,13 @@ const wrap = document.getElementById('wrap');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b101b);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 5, 30000);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 wrap.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+const perf = attachPerfOptimizer({ renderer, camera, controls });
 scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.35));
 const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(3500, 7500, 5200); scene.add(key);
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);      // rack frame (z up) -> y-up scene

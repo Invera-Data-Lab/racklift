@@ -50,13 +50,15 @@ def build_compact_railing_and_magnets():
             r, k = DL.build_vert_rail_and_rack(z0, z1, bx)
             v_rails.append(r)
             v_racks.append(k)
-        for zc in (DL.JZ_LO, DL.JZ_UP):
+        for tag, zc in (("lower", DL.JZ_LO), ("upper", DL.JZ_UP)):
             loc = DL.hub_world_loc(zc, 0.0, bx)
             for fk in ("fx_pivot_housing", "fx_housing_screws", "fx_bracket"):
                 fx_cross.extend(s.moved(loc * DL.LOC_POD_TO_HUB) for s in (
                     fixed_tpl[fk].solids() if isinstance(fixed_tpl[fk], bd.Compound) else [fixed_tpl[fk]]
                 ))
-            for mx, my in ((-42.0, 42.0), (-42.0, -42.0)):
+            # Mirror lower crossing magnets to match mirrored H2 pod (HUB_SIGN["lower"] = -1 -> dz = +42 mm)
+            mx = -42.0 * DL.HUB_SIGN[tag]
+            for my in (42.0, -42.0):
                 m = bd.Cylinder(2.5, 1.2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).moved(bd.Location((mx, my, -30.475)))
                 cross_mags.append(DL.to_hub(m, loc))
 
@@ -141,13 +143,13 @@ def build_compact_railing_and_magnets():
                 + box(bx + 48.0, bx + 52.0, -16.0, -0.1, zc + 18.0, zc + 44.0)
                 + box(bx + 48.0, bx + 68.0, -6.0, -0.1, zc + 18.0, zc + 44.0)
             )
-            for cx, cz in ((bx - 38.0, zc + 36.0), (bx - 38.0, zc - 36.0)):
+            for cx, cz in ((bx - 38.0, zc + 33.0), (bx - 38.0, zc - 33.0)):
                 br_l = br_l - OB._cyl_axis(3.25, -24.0, -14.0, "y", cx, cz)
                 holes_cross.append(OB._cyl_axis(3.25, -34.0, -20.0, "y", cx, cz))
                 add_m6_hex_bolt_nut_y(cx, cz, -33.2, -15.9)
-            br_r = br_r - OB._cyl_axis(3.25, -24.0, -14.0, "y", bx + 38.0, zc + 36.0)
-            holes_cross.append(OB._cyl_axis(3.25, -34.0, -20.0, "y", bx + 38.0, zc + 36.0))
-            add_m6_hex_bolt_nut_y(bx + 38.0, zc + 36.0, -33.2, -15.9)
+            br_r = br_r - OB._cyl_axis(3.25, -24.0, -14.0, "y", bx + 38.0, zc + 33.0)
+            holes_cross.append(OB._cyl_axis(3.25, -34.0, -20.0, "y", bx + 38.0, zc + 33.0))
+            add_m6_hex_bolt_nut_y(bx + 38.0, zc + 33.0, -33.2, -15.9)
             for cx, cz in ((bx - 59.0, zc + 36.0), (bx - 59.0, zc - 36.0)):
                 br_l = br_l - OB._cyl_axis(3.25, -8.0, 4.0, "y", cx, cz)
                 holes_post.append(OB._cyl_axis(3.25, -1.0, 4.0, "y", cx, cz))

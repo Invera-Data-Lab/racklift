@@ -175,6 +175,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PartTree } from '/web/part_tree.js';
 import { HoverLabel, labelsFromTree } from '/web/hover_label.js';
 import { Disassembly } from '/web/disassembly.js';
+import { attachPerfOptimizer } from '/web/perf_opt.js';
 
 const BAY_P = 76 * Math.PI * 1.5; // 358.14 mm
 const JZ_LO = 90.0;
@@ -187,8 +188,8 @@ scene.background = new THREE.Color(0x10151f);
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 6000);
 camera.position.set(520, 440, 680);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 wrap.appendChild(renderer.domElement);
 
@@ -196,6 +197,22 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(180, 250, -40);
 controls.update();
+
+const MICRO_RE = /(fastener|screw|_hw$|hardware|tnuts|m5_bolts|m8_hardware)/i;
+const perf = attachPerfOptimizer({
+  renderer, camera, controls,
+  lod: {
+    midDist: 560,
+    farDist: 920,
+    getMicroObjects: () => {
+      const out = [];
+      for (const [k, arr] of Object.entries(HOLDERS)) {
+        if (MICRO_RE.test(k)) for (const o of arr) out.push(o);
+      }
+      return out;
+    },
+  },
+});
 
 scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.35));
 const key = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -256,9 +273,10 @@ const mats = {
   body_collar: mat(0x1f7a4d), body_fasteners: mat(0x334155, { metalness: 0.80 }),
   tray_boom: mat(0x2563eb, { metalness: 0.25 }), live_wishbone: mat(0x1d4ed8), load_cell: mat(0xe2e8f0, { metalness: 0.80 }),
   battery_pod: mat(0x66bb6a), battery_lid: mat(0x388e3c), battery_pack: mat(0x334155),
-  pcb_body_mount: mat(0x33b873), pcb_body_board: mat(0x15803d, { metalness: 0.15 }),
-  pcb_leg_up_mount: mat(0x2e8ee6), pcb_leg_up_board: mat(0x1e40af, { metalness: 0.15 }),
-  pcb_leg_lo_mount: mat(0x2e8ee6), pcb_leg_lo_board: mat(0x1e40af, { metalness: 0.15 }),
+  pcb_body_mount: mat(0x33b873), pcb_body_cover: mat(0x22c55e, { transparent: true, opacity: 0.45, depthWrite: false }), pcb_body_board: mat(0x15803d, { metalness: 0.15 }),
+  pcb_leg_up_mount: mat(0x2e8ee6), pcb_leg_up_cover: mat(0x3b82f6, { transparent: true, opacity: 0.45, depthWrite: false }), pcb_leg_up_board: mat(0x1e40af, { metalness: 0.15 }),
+  pcb_leg_lo_mount: mat(0x2e8ee6), pcb_leg_lo_cover: mat(0x3b82f6, { transparent: true, opacity: 0.45, depthWrite: false }), pcb_leg_lo_board: mat(0x1e40af, { metalness: 0.15 }),
+  wire_harness: mat(0xf97316, { roughness: 0.42, metalness: 0.05 }),
   compartment_deck: mat(0x26a69a), fork_rear_cradle: mat(0x0d9488), fork_under_tie: mat(0x2e7d32), fork_top_cover: mat(0x0e7490),
   fork_cover_fasteners: mat(0x334155, { metalness: 0.78 }),
   fork_bay_cover: mat(0x0284c7), fork_bay_cover_fasteners: mat(0x334155, { metalness: 0.78 }), fork_limit_switches: mat(0x16a34a),
@@ -427,8 +445,12 @@ regBody('battery_pod', batGroup, mats.battery_pod);
 regBody('battery_lid', batGroup, mats.battery_lid);
 regBody('battery_pack', batGroup, mats.battery_pack);
 regBody('pcb_body_mount', collarGroup, mats.pcb_body_mount);
+regBody('pcb_body_cover', collarGroup, mats.pcb_body_cover);
 regBody('pcb_leg_up_mount', collarGroup, mats.pcb_leg_up_mount);
+regBody('pcb_leg_up_cover', collarGroup, mats.pcb_leg_up_cover);
 regBody('pcb_leg_lo_mount', collarGroup, mats.pcb_leg_lo_mount);
+regBody('pcb_leg_lo_cover', collarGroup, mats.pcb_leg_lo_cover);
+regBody('wire_harness', collarGroup, mats.wire_harness);
 const addPcbGlb = (key, glbUrl, pos, rotZ) => {
   const g = new THREE.Group();
   g.position.set(pos[0], pos[1], pos[2]);
@@ -439,9 +461,9 @@ const addPcbGlb = (key, glbUrl, pos, rotZ) => {
   bodyMeshes[key] = g;
   gltfLoader.load(glbUrl, (gltf) => { g.add(gltf.scene); PartTree.refresh(g); });
 };
-addPcbGlb('pcb_body_board', '/pcb-files/body_board/body_board_light.glb', [50.0, -187.0, 115.0], Math.PI);
-addPcbGlb('pcb_leg_up_board', '/pcb-files/leg_hub/leg_hub_light.glb', [22.0, -183.8, 282.0], Math.PI);
-addPcbGlb('pcb_leg_lo_board', '/pcb-files/leg_hub/leg_hub_light.glb', [22.0, -183.8, 46.0], Math.PI);
+addPcbGlb('pcb_body_board', '/pcb-files/body_board/body_board_light.glb', [53.5, -187.0, 129.0], Math.PI);
+addPcbGlb('pcb_leg_up_board', '/pcb-files/leg_hub/leg_hub_light.glb', [27.0, -183.8, 282.0], Math.PI);
+addPcbGlb('pcb_leg_lo_board', '/pcb-files/leg_hub/leg_hub_light.glb', [27.0, -183.8, 46.0], Math.PI);
 
 let mode = 'auto', poseX = 0, poseZ = 0, swL = 0, swU = 0, forkMm = 0;
 let tx = 0, tz = 0, tsw = 0, tFork = 0;
@@ -600,6 +622,12 @@ const DISASSEMBLY = [
     { objs: H('live_wishbone'), dir: Z }] },
   { title: 'TAL220 load cell', detail: 'undo 2x M5 x 20 into the R41 boom, lift off', moves: [
     { objs: H('load_cell'), dir: Z }] },
+  { title: 'PCB vented protective lids (Zone A/C/D)', detail: 'undo the 4x M3 corner lid screws per enclosure, pull the vented covers forward (-y)', moves: [
+    { objs: [...H('pcb_body_cover'), ...H('pcb_leg_up_cover'), ...H('pcb_leg_lo_cover')], dir: NY }] },
+  { title: 'Body board REV O + H1/H2 leg_hub PCBs', detail: 'unplug the 14-pin JST-XH umbilicals, undo M3 standoff screws, lift PCBs forward (-y)', moves: [
+    { objs: [...H('pcb_body_board'), ...H('pcb_leg_up_board'), ...H('pcb_leg_lo_board')], dir: NY }] },
+  { title: '3D-printed PCB enclosures + wire guides (Zone A/C/D)', detail: 'pull the 3 fitted PCB casings off R40, P10-UP and P10-LO (-y)', moves: [
+    { objs: [...H('pcb_body_mount'), ...H('pcb_leg_up_mount'), ...H('pcb_leg_lo_mount')], dir: NY }] },
   { title: 'R43 battery lid + battery pack', detail: 'lift the lid, take the pack out', moves: [
     { objs: H('battery_lid'), dir: Z, at: [0, 0.6] }, { objs: H('battery_pack'), dir: Z, at: [0.35, 1] }] },
   { title: 'R41 tray boom + R42 battery pod', detail: 'undo the collar-wing M4 bolts, slide both off sideways', moves: [
@@ -720,10 +748,14 @@ const TREE = { label: 'Everything', open: true, children: [
       { label: 'B03 battery pod + pack', color: '#66bb6a', parts: ['battery_pod', 'battery_lid', 'battery_pack'] },
       { label: 'Load-cell boom + wishbone (TAL220)', color: '#2563eb', parts: ['tray_boom', 'live_wishbone', 'load_cell'] },
     ] },
-    { label: 'Electronics (PCBs + mounts)', color: '#15803d', children: [
-      { label: 'Body board + wire channels (Zone A)', color: '#15803d', parts: ['pcb_body_mount', 'pcb_body_board'] },
-      { label: 'H1 passive leg_hub + guide (Zone D)', color: '#1e40af', parts: ['pcb_leg_up_mount', 'pcb_leg_up_board'] },
-      { label: 'H2 passive leg_hub + guide (Zone C)', color: '#1e40af', parts: ['pcb_leg_lo_mount', 'pcb_leg_lo_board'] },
+    { label: 'Electronics (PCBs + mounts + vented lids)', color: '#15803d', children: [
+      { label: 'Body board + shroud + wire guides (Zone A)', color: '#15803d', parts: ['pcb_body_mount', 'pcb_body_board'] },
+      { label: 'Body vented protective cover (Zone A)', color: '#22c55e', parts: ['pcb_body_cover'] },
+      { label: 'H1 leg_hub + shroud + guide (Zone D)', color: '#1e40af', parts: ['pcb_leg_up_mount', 'pcb_leg_up_board'] },
+      { label: 'H1 vented protective cover (Zone D)', color: '#3b82f6', parts: ['pcb_leg_up_cover'] },
+      { label: 'H2 leg_hub + shroud + guide (Zone C)', color: '#1e40af', parts: ['pcb_leg_lo_mount', 'pcb_leg_lo_board'] },
+      { label: 'H2 vented protective cover (Zone C)', color: '#3b82f6', parts: ['pcb_leg_lo_cover'] },
+      { label: 'Wire harness (non-printed reference)', color: '#f97316', parts: ['wire_harness'] },
     ] },
     { label: 'Forklift (Objects Compartment)', color: '#f97316', children: [
       { label: 'R46A/B deck, R47 cradle, R48 tie', color: '#26a69a', parts: ['compartment_deck', 'fork_rear_cradle', 'fork_under_tie'] },

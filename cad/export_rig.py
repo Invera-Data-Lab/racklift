@@ -52,8 +52,10 @@ GROUPS = {
                                   "load_cell", "compartment_deck", "fork_rear_cradle", "fork_under_tie", "fork_top_cover",
                                   "fork_cover_fasteners", "fork_bay_cover", "fork_bay_cover_fasteners", "fork_limit_switches",
                                   "fork_hold_rails", "fork_hold_fasteners", "fork_base_rails", "fork_drive",
-                                  "pcb_body_mount", "pcb_body_board", "pcb_leg_up_mount", "pcb_leg_up_board",
-                                  "pcb_leg_lo_mount", "pcb_leg_lo_board")],
+                                  "pcb_body_mount", "pcb_body_cover", "pcb_body_board",
+                                  "pcb_leg_up_mount", "pcb_leg_up_cover", "pcb_leg_up_board",
+                                  "pcb_leg_lo_mount", "pcb_leg_lo_cover", "pcb_leg_lo_board",
+                                  "wire_harness")],
     "fork.mid": [(FULL, k) for k in ("fork_mid_stage", "fork_t8_nut", "fork_mid_fasteners")],
     "fork.pinion": [(FULL, k) for k in ("fork_pinion_left", "fork_pinion_right")],
     "fork.tines": [(FULL, "fork_tines")],
@@ -77,6 +79,7 @@ MASS_OVERRIDES_KG = {           # bought parts whose CAD is an envelope, not the
     "fork_drive": 0.42,         # 17HS4401 NEMA 17 (0.28) + T8 lead screw, nut, coupler, bearings
     "battery_pack": PV.BAT_MASS,
     "load_cell": 0.032,         # TAL220 5 kg
+    "wire_harness": 0.080,      # 14-wire umbilicals + VBAT + motor/sensor harness (non-printed)
     "ref_load": 0.0,            # the payload is a sim setting, not part of the robot
 }
 STEEL = re.compile(r"fastener|screw|_hw$|hardware|bearing|shaft|pivot|stop_pin|tnuts|cp_pin|spring|piv_pin|m5_bolts|t8_nut|retainer")

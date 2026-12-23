@@ -198,8 +198,17 @@ def export(mod, pcb, out, work, routes):
     shutil.copy(pcb, os.path.join(out, mod.NAME + ".kicad_pcb"))
     svg = lambda layers, name, *more: run([CLI, "pcb", "export", "svg", "--layers", layers, "--mode-single", "--page-size-mode", "2",
                                             "--exclude-drawing-sheet", *more, "-o", os.path.join(out, name), pcb])
-    svg("F.SilkS,F.Cu,B.Cu,Edge.Cuts", "top.svg")
-    svg("B.Cu,Edge.Cuts", "copper.svg", "--mirror")
+    if getattr(mod, "LAYERS", 1) >= 2:
+        svg("F.Cu,F.SilkS,Edge.Cuts", "top.svg")
+        svg("B.Cu,B.SilkS,Edge.Cuts", "copper.svg", "--mirror")
+    else:
+        svg("F.SilkS,F.Cu,B.Cu,Edge.Cuts", "top.svg")
+        svg("B.Cu,Edge.Cuts", "copper.svg", "--mirror")
+    # Individual aligned layer SVGs (same Edge.Cuts bbox) for interactive transparent stacking in the PCB viewer
+    svg("F.Cu,Edge.Cuts", "layer_f_cu.svg")
+    svg("F.SilkS,Edge.Cuts", "layer_f_silks.svg")
+    svg("B.Cu,Edge.Cuts", "layer_b_cu.svg")
+    svg("B.SilkS,Edge.Cuts", "layer_b_silks.svg")
     run([CLI, "pcb", "export", "pdf", "--layers", "B.Cu,Edge.Cuts", "--mode-single", "--black-and-white", "--drill-shape-opt", "1",
          "--scale", "1", "-o", os.path.join(out, "toner_B.Cu.pdf"), pcb])
     run([CLI, "pcb", "export", "glb", "--force", "--include-tracks", "--include-pads", "--include-zones", "--include-silkscreen",

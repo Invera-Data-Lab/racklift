@@ -143,6 +143,7 @@ HTML = r"""<!doctype html>
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { attachPerfOptimizer } from '/web/perf_opt.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d121c);
@@ -150,8 +151,8 @@ scene.background = new THREE.Color(0x0d121c);
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 4000);
 camera.position.set(420, 340, 380);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('canvas-wrap').appendChild(renderer.domElement);
 
@@ -160,6 +161,7 @@ controls.target.set(180, 195, 130);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.update();
+const perf = attachPerfOptimizer({ renderer, camera, controls });
 
 scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.1));
 const d1 = new THREE.DirectionalLight(0xffffff, 1.1); d1.position.set(350, 520, 420); scene.add(d1);

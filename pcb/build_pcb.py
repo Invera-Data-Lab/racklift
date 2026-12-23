@@ -259,11 +259,14 @@ def build(mod, out_dir):
         board.Add(fp)
     for netname, w_mm, x1, y1, x2, y2 in getattr(mod, "PRE_TRACKS", []):
         tr = pcbnew.PCB_TRACK(board)
-        tr.SetLayer(pcbnew.F_Cu)
+        is_1l = getattr(mod, "LAYERS", 1) == 1
+        tr.SetLayer(pcbnew.B_Cu if is_1l else pcbnew.F_Cu)
         tr.SetWidth(MM(w_mm))
         tr.SetStart(pt(x1, y1))
         tr.SetEnd(pt(x2, y2))
         tr.SetNet(net_of(board, netname, nets))
+        if is_1l:
+            tr.SetLocked(True)
         board.Add(tr)
     edge_poly(board, outline(mod))
     keepouts(board, mod)

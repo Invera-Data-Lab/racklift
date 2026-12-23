@@ -75,12 +75,28 @@ PCB_HTML = r"""<!doctype html>
   header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 18px; background: #0f1625; border-bottom: 1px solid var(--edge); }
   header h1 { font-size: 15px; margin: 0; white-space: nowrap; } .sub { color: var(--muted); font-size: 12px; }
   select, .tab { background: #0b1222; border: 1px solid var(--edge); border-radius: 7px; color: var(--text); padding: 6px 10px; font-size: 12.5px; cursor: pointer; }
-  .tabs { display: flex; gap: 6px; margin-left: auto; } .tab.on { background: #1e3a5f; border-color: #2f5a8a; }
+  .tabs { display: flex; gap: 6px; margin-left: auto; align-items: center; } .tab.on { background: #1e3a5f; border-color: #2f5a8a; }
+  .ddwrap { position: relative; }
+  .ddmenu { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 245px;
+    background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.55); font-size: 12.5px; }
+  .ddmenu.open { display: flex; flex-direction: column; gap: 7px; }
+  .ddmenu .ddh { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin-top: 2px; }
+  .ddmenu label { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; color: var(--text); }
+  .ddmenu .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .ddmenu .sep { height: 1px; background: #1e293b; margin: 2px 0; }
+  .ddmenu .presets { display: flex; gap: 5px; }
+  .ddmenu .presets button { flex: 1; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; padding: 4px 6px; font-size: 11.5px; cursor: pointer; }
+  .ddmenu .presets button:hover { background: #26354d; color: #fff; }
   .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; padding: 14px 18px; }
   .view { position: relative; background: #0d1422; border: 1px solid var(--edge); border-radius: 10px; height: calc(100vh - 110px); min-height: 480px; overflow: hidden; }
   .view canvas { display: block; } .view .pane { position: absolute; inset: 0; display: none; } .view .pane.on { display: block; }
   .view .img { background: #f8fafc; align-items: center; justify-content: center; } .view .img.on { display: flex; }
-  .view .img img { width: 96%; height: 96%; object-fit: contain; }
+  .layer-stack { position: relative; width: 96%; height: 96%; transition: transform .15s ease; }
+  .layer-stack.mirrored { transform: scaleX(-1); }
+  .layer-stack img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .layer-stack.xray img { mix-blend-mode: multiply; opacity: 0.72; }
+  .layer-stack:not(.xray) img { mix-blend-mode: multiply; opacity: 1; }
   .view .hint { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: var(--dim); background: rgba(11,18,34,.8); padding: 2px 7px; border-radius: 5px; }
   .side { display: flex; flex-direction: column; gap: 12px; overflow: auto; height: calc(100vh - 110px); }
   .card { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 11px 13px; }
@@ -119,7 +135,29 @@ PCB_HTML = r"""<!doctype html>
 </style></head>
 <body>
 <header><h1><i class="ph ph-cpu"></i> PCB</h1><select id="board"></select><span class="sub" id="sub"></span>
-  <div class="tabs"><button class="tab on" data-v="3d"><i class="ph ph-cube"></i> 3D</button><button class="tab" data-v="top"><i class="ph ph-squares-four"></i> Component side</button><button class="tab" data-v="copper"><i class="ph ph-path"></i> Copper side</button><button class="tab" data-v="sch"><i class="ph ph-circuitry"></i> Schematic</button></div></header>
+  <div class="tabs">
+    <button class="tab on" data-v="3d"><i class="ph ph-cube"></i> 3D</button>
+    <div class="ddwrap">
+      <button class="tab" id="tab2d" data-v="2d"><i class="ph ph-stack"></i> 2D Layers <i class="ph ph-caret-down"></i></button>
+      <div class="ddmenu" id="layerMenu">
+        <div class="ddh">PCB Layout &amp; Silkscreen Layers</div>
+        <label><input type="checkbox" data-layer="f_cu" checked/><span class="dot" style="background:#dc2626"></span>Top PCB layout (F.Cu)</label>
+        <label><input type="checkbox" data-layer="f_silks" checked/><span class="dot" style="background:#d97706"></span>Top silkscreen (F.SilkS)</label>
+        <label><input type="checkbox" data-layer="b_cu"/><span class="dot" style="background:#2563eb"></span>Bottom PCB layout (B.Cu)</label>
+        <label><input type="checkbox" data-layer="b_silks"/><span class="dot" style="background:#0891b2"></span>Bottom silkscreen (B.SilkS)</label>
+        <div class="sep"></div>
+        <label><input type="checkbox" id="chkXray" checked/>Transparent overlay</label>
+        <label><input type="checkbox" id="chkMirror"/>Mirror view (from bottom)</label>
+        <div class="sep"></div>
+        <div class="presets">
+          <button type="button" data-preset="top">Top</button>
+          <button type="button" data-preset="bottom">Bottom</button>
+          <button type="button" data-preset="all">All X-Ray</button>
+        </div>
+      </div>
+    </div>
+    <button class="tab" data-v="sch"><i class="ph ph-circuitry"></i> Schematic</button>
+  </div></header>
 <div id="main"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -142,8 +180,15 @@ function show(i) {
   const issues = Object.entries(d.violations).sort((a, c) => c[1] - a[1]).map(([k, v]) => `<li>${esc(k.replace(/_/g, ' '))}: ${v}</li>`).join('');
   main.innerHTML = `<div class="wrap"><div class="view">
       <div class="pane on" id="p3d"><span class="hint">drag to turn · scroll to zoom · right-drag to move</span></div>
-      <div class="pane img" id="ptop"><img alt="" src="${F(b.files.top)}"><span class="hint">component side: parts, wire links (red), copper seen through</span></div>
-      <div class="pane img" id="pcopper"><img alt="" src="${F(b.files.copper)}"><span class="hint">copper side, seen from below</span></div>
+      <div class="pane img" id="p2d">
+        <div class="layer-stack xray" id="layerStack">
+          <img data-layer="b_cu" alt="" src="${F('layer_b_cu.svg')}" style="display:none"/>
+          <img data-layer="b_silks" alt="" src="${F('layer_b_silks.svg')}" style="display:none"/>
+          <img data-layer="f_cu" alt="" src="${F('layer_f_cu.svg')}"/>
+          <img data-layer="f_silks" alt="" src="${F('layer_f_silks.svg')}"/>
+        </div>
+        <span class="hint" id="hint2d">2D Layers: Top PCB (F.Cu) + Top Silkscreen (F.SilkS)</span>
+      </div>
       <div class="pane sch" id="psch">${schematic(b)}</div></div>
     <div class="side">
       <div class="card"><h2>Board</h2><div class="stats">
@@ -164,11 +209,41 @@ function show(i) {
       <div class="card"><h2>Connectors: pin order</h2><table>${conns.map((p) => `<tr><td class="ref">${esc(p.ref)}</td><td>${esc(p.value)}<div class="pins">${pinList(p)}</div></td></tr>`).join('')}</table></div>
       <div class="card"><h2>Parts on the board</h2><table>${b.parts.map((p) => `<tr><td class="ref">${esc(p.ref)}</td><td>${esc(p.value)}<div class="pins" style="color:#64748b">${esc(p.footprint)}</div></td></tr>`).join('')}</table></div>
     </div></div>`;
-  document.querySelectorAll('.tab').forEach((t) => t.onclick = () => {
+  const menu = document.getElementById('layerMenu'), stack = document.getElementById('layerStack');
+  const syncLayers = () => {
+    const active = [];
+    menu.querySelectorAll('input[data-layer]').forEach((cb) => {
+      const k = cb.dataset.layer, img = stack.querySelector(`img[data-layer="${k}"]`);
+      if (img) img.style.display = cb.checked ? 'block' : 'none';
+      if (cb.checked) active.push(cb.parentElement.textContent.trim());
+    });
+    const xray = document.getElementById('chkXray').checked;
+    const mir = document.getElementById('chkMirror').checked;
+    stack.classList.toggle('xray', xray);
+    stack.classList.toggle('mirrored', mir);
+    const h = document.getElementById('hint2d');
+    if (h) h.textContent = (active.length ? active.join(' + ') : 'No layers selected') + (mir ? ' · mirrored' : '') + (xray ? ' · transparent' : '');
+  };
+  menu.querySelectorAll('input').forEach((cb) => cb.onchange = syncLayers);
+  menu.querySelectorAll('[data-preset]').forEach((btn) => btn.onclick = () => {
+    const p = btn.dataset.preset;
+    const set = (k, v) => { const el = menu.querySelector(`input[data-layer="${k}"]`); if (el) el.checked = v; };
+    if (p === 'top')    { set('f_cu', true);  set('f_silks', true);  set('b_cu', false); set('b_silks', false); document.getElementById('chkMirror').checked = false; }
+    if (p === 'bottom') { set('f_cu', false); set('f_silks', false); set('b_cu', true);  set('b_silks', true);  document.getElementById('chkMirror').checked = true; }
+    if (p === 'all')    { set('f_cu', true);  set('f_silks', true);  set('b_cu', true);  set('b_silks', true);  document.getElementById('chkXray').checked = true; document.getElementById('chkMirror').checked = false; }
+    syncLayers();
+  });
+  syncLayers();
+  document.querySelectorAll('.tab').forEach((t) => t.onclick = (e) => {
+    const is2d = t.dataset.v === '2d';
+    const wasOn = t.classList.contains('on');
     document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
     document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p' + t.dataset.v));
+    if (is2d) { menu.classList.toggle('open', !wasOn || !menu.classList.contains('open')); e.stopPropagation(); }
+    else { menu.classList.remove('open'); }
     if (t.dataset.v === '3d') resize();
   });
+  document.onclick = (e) => { if (!e.target.closest('.ddwrap')) menu.classList.remove('open'); };
   current = b;
   schematicHover(document.getElementById('psch'));
   load3d(F(b.files.glb));
