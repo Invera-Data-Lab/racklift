@@ -118,6 +118,9 @@ public:
     double rated_force_total() const { return rated_force_; }
     double fork_force_limit() const { return fork_force_limit_; }
     const Metrics& metrics() const { return m_; }
+    const PowerSystem& power() const { return pow_; }
+    // something blocks this leg's pod at this angle (jammed servo); 1e9 = free
+    void jam_servo(control::Leg leg, double at_deg) { jam_deg_[leg] = at_deg; }
     const std::vector<std::string>& faults() const { return faults_; }
 
 private:
@@ -138,6 +141,9 @@ private:
     double t_ = 0, duty_[2] = {0, 0}, enc_[2] = {0, 0};
     double servo_us_[2] = {0, 0};      // last pulse width (0 = limp)
     double servo_target_[2] = {0, 0};  // pod angle the pulse asks for
+    double jam_deg_[2] = {1e9, 1e9};
+    bool jammed_[2] = {false, false};
+    PowerSystem pow_;
     int swivel_bay_ = -1;
     const char* block_ = "";
     double fork_spm_ = 100;            // real steps per mm at the tines

@@ -122,8 +122,16 @@ Trouble codes (full table with the suggested fix in `src/control/diag.cpp`): DRV
 disagree, DRV-103 encoder counts at rest, DRV-104 no motor current, DRV-105 wrong direction, DRV-140 hot motor (pause),
 SWV-201 swivel end not reached, SWV-202 swivel switches disagree, HAL-301 crossing not seen, HAL-303 49E out of range,
 FRK-401 both fork switches, FRK-402 fork switch not made, LDC-701 load cell out of range, LDC-702 load does not match
-pick / place, BUS-501 node missing, PWR-601 supply voltage, CAL-801 not calibrated, CAL-802 servo end point out of
+pick / place, BUS-501 node missing, PWR-601 supply voltage, PWR-602 battery low (finishes the job, parks, refuses new ones), CAL-801 not calibrated, CAL-802 servo end point out of
 range, CAL-803 calibration step failed, MOT-901 step timeout.
+
+## Power run (`pixi run power`)
+`racklift_sim --power` runs the demo cycle with the body board's electrical side (`src/sim/power.*`, values in
+`config/robot.json` "power", many of them ESTIMATES): battery with its resistance and BMS cut-off, copper and wire losses,
+the 6 V converter's current limit, servo start / stall current, chip temperatures over time. It prints the extremes and
+what the robot was doing at that moment. `--minutes M` (0 = until the battery is low), `--charge 0..1`,
+`--jam H1|both` (blocks a swivel mid-job), `--trace FILE.csv`; `pcb/body_board_O6/plot_power.py` draws the traces.
+Without `--power` nothing changes. The 6 V loop is idealised: for millisecond dips use `pcb/body_board_O4/converter_sim.py`.
 
 ## Performance
 Measured with `--bench 300` on a Retina MacBook (2880 x 1800): physics + controller take about 0.15 ms per frame, so

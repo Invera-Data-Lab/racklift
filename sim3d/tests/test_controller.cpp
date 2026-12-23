@@ -233,6 +233,39 @@ int main() {
         run(c, h, 10, [&] { return false; });
         check(h.servo_push_s == 0, "STOP during a jam releases the servos");
     }
+    {   // 13. the battery runs low while a load is on board: put it down, park at the bottom, refuse the rest, recover when charged
+        FakeHal h(cfg);
+        Controller c(h, cfg);
+        c.home();
+        c.run_demo_cycle(true);                            // would go on for ever
+        run(c, h, 120, [&] { return c.status().carrying && c.status().task.find("place") == 0; });
+        h.supply = 13.0;
+        const bool idle = run(c, h, 120, [&] { return c.idle() || c.status().mode == "fault"; });
+        bool dtc = false;
+        for (const auto& d : c.dtcs()) dtc = dtc || (d.code == "PWR-602" && d.active);
+        check(idle && dtc && c.status().mode == "idle" && !h.load_on, "low battery: PWR-602, the load is put down, then the robot stops by itself");
+        check(std::abs(h.z) < 1.0 && std::abs(h.swivel) < 3.0 && h.fork_mm() < 1.0, "low battery: parked at the bottom, legs straight, fork in");
+        const double x0 = h.x;
+        c.go_to(1, 2);
+        run(c, h, 20, [&] { return false; });
+        check(std::abs(h.z) < 1.0 && std::abs(h.x - x0) < 1.0 && c.idle(), "low battery: a new job is refused");
+        h.supply = 16.0;                                   // charged
+        run(c, h, 15, [&] { return false; });
+        c.go_to(1, 2);
+        run(c, h, 120, [&] { return c.idle() || c.status().mode == "fault"; });
+        check(!c.low_battery() && std::abs(h.z - cfg.rack.shelves_z[2]) < 1.0, "charged again: jobs are accepted");
+    }
+    {   // 14. a short dip (a servo starting) is not a low battery
+        FakeHal h(cfg);
+        Controller c(h, cfg);
+        c.go_to(0, 2);
+        run(c, h, 1.0, [&] { return false; });
+        h.supply = 12.5;
+        run(c, h, 0.3, [&] { return false; });
+        h.supply = 14.8;
+        run(c, h, 60, [&] { return c.idle() || c.status().mode == "fault"; });
+        check(!c.low_battery() && std::abs(h.z - cfg.rack.shelves_z[2]) < 1.0, "a 0.3 s dip to 12.5 V does not stop the robot");
+    }
     std::printf("\n%s (%d failed)\n", failures ? "TESTS FAILED" : "ALL TESTS PASSED", failures);
     return failures ? 1 : 0;
 }

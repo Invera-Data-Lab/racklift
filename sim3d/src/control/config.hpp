@@ -63,6 +63,9 @@ struct Config {
     double servo_us_per_pod_deg = 20.0;                     // nominal: 180 deg servo over 1800 us, 1:2 to the pod
     double centre_tol_mm = 0.3;                             // horizontal centring on a crossing (49E)
     double hall_present_v = 0.25;                           // 49E pair mean above 2.5 V + this = crossing magnet seen
+    // 4S battery, averaged over battery_avg_s so a servo's start does not count: below low the robot finishes the job it
+    // is on, parks and refuses new jobs (the BMS would otherwise cut the power mid-swivel, at about 12 V)
+    double battery_low_v = 13.2, battery_ok_v = 14.0, battery_avg_s = 3.0;
     double step_timeout_s = 20.0;                           // any single motion step
 };
 

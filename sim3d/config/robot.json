@@ -84,6 +84,19 @@
     "load_cell_gain": 0.1,
     "wiring_reversed_chance": 0.5
   },
+  "power": {
+    "_about": "Body board REV O6 for racklift_sim --power (sim3d/src/sim/power.hpp): it replaces the L298N drive_driver and the simple supply model above. ESTIMATE values need measuring on the real board.",
+    "_battery": "4S1P 18650 (what the R42 box fits, 25R / HG2 class) + 20 A BMS + 10 A fuse + switch + wires: resistances are ESTIMATES",
+    "cells": 4, "parallel": 1, "cell_ah": 2.5, "cell_ohm": 0.025, "cell_slow_ohm": 0.02, "wire_ohm": 0.07, "start_charge": 1.0, "bms_cutoff_v": 12.0,
+    "_driver": "DRV8871: 0.565 ohm bridge, 24 k ILIM = 2.67 A; path = board copper (copper_test.py) + motor wires (ESTIMATE)",
+    "driver_v0": 0.0, "driver_ohm": 0.565, "driver_limit_a": 2.67, "motor_path_ohm": 0.10,
+    "_v6": "XL4015: 7 A switch limit less half the ripple; 240 uF on the board + 2 x 1000 uF on the leg hubs; path = copper + umbilical (ESTIMATE)",
+    "v6_set": 6.125, "v6_limit_a": 6.5, "v6_cap_f": 0.00224, "servo_path_ohm": 0.12,
+    "_servo": "TD-8125MG: idle < 40 mA, running 0.21-0.26 A (datasheet), stall about 3 A at 6 V (2.6 A at 4.8 V, 3.4 A at 7.2 V)",
+    "servo_idle_a": 0.04, "servo_run_a": 0.26, "servo_stall_a": 3.0,
+    "stepper_run_a": 1.0, "stepper_hold_a": 0.5, "stepper_ohm": 1.5, "_stepper": "RMS per coil, set in firmware; hold = standstill current",
+    "logic_a": 0.13, "radio_a": 0.35, "sensors_a": 0.06, "ambient_c": 25
+  },
   "payload_kg": 0.5,
   "deadbolt_tolerance_mm": 1.0,
   "_deadbolt": "the pod's cam lifts the deadbolt pin only within this distance of the crossing centre",

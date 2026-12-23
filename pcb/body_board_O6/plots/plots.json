@@ -1,0 +1,47 @@
+{
+ "title": "Body board REV O6: simulated tests",
+ "note": "Simulated on the copper of the real Gerber files, and with the real controller and robot physics (racklift_sim --power). Loads, wires and battery are estimates: the board has not been built or measured yet.",
+ "facts": [
+  "Datasheet parts: 50 of 50 on the board",
+  "Gerber electrical test: 554 pads, 97 nets, 0 opens, 0 shorts",
+  "DRC: 0 errors, 0 unconnected",
+  "Power check: 33 of 33 OK"
+ ],
+ "items": [
+  {
+   "file": "6_power_cycle.png",
+   "title": "One job cycle",
+   "text": "Battery and 6 V supply while the robot picks and places. The peaks are both servos starting together."
+  },
+  {
+   "file": "7_power_long_run.png",
+   "title": "Long run, battery and jam",
+   "text": "30 minutes non-stop, a full battery until the robot parks itself, and both servos jamming mid-job."
+  },
+  {
+   "file": "1_heat_map.png",
+   "title": "Heat if a load never stops",
+   "text": "Steady state. The code releases jammed servos in under 3 seconds, so the right-hand picture should not happen."
+  },
+  {
+   "file": "2_servo_supply_dip.png",
+   "title": "6 V servo supply",
+   "text": "The first milliseconds of a jam, for a fast and a slow converter loop."
+  },
+  {
+   "file": "5_switch_on.png",
+   "title": "Switch-on",
+   "text": "The capacitor added in REV O5 (C_6FF) limits the 6 V peak. Measure it before connecting the servos."
+  },
+  {
+   "file": "3_load_cell_noise.png",
+   "title": "Load cell noise",
+   "text": "Share of 3.3 V ripple that reaches the HX711, before and after the RF1 / CF1 filter."
+  },
+  {
+   "file": "4_capacitor_distance.png",
+   "title": "Capacitor distance",
+   "text": "Copper length from each capacitor to its chip pin, REV O against now."
+  }
+ ]
+}

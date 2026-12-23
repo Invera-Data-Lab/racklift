@@ -23,7 +23,7 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 CIRCUIT_JSON = os.path.join(HERE, "..", "docs", "hardware", "circuit.json")
 IMAGES = os.path.join(HERE, "..", "docs", "buy_list_images.json")
-BOARD_TESTS = os.path.join(HERE, "..", "pcb", "body_board_O4", "plots")
+BOARD_TESTS = os.path.join(HERE, "..", "pcb", "body_board_O6", "plots")
 
 
 def _attach_images(data: dict) -> dict:

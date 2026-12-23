@@ -60,6 +60,7 @@ public:
 
     void step();                       // one control tick
     Status status() const;
+    bool low_battery() const { return low_battery_; }   // PWR-602: parks, refuses jobs until charged
     bool idle() const { return tasks_.empty() && steps_.empty() && fault_.empty(); }
     const Config& config() const { return cfg_; }
 
@@ -108,6 +109,8 @@ private:
     void update_estimate();
     void rezero(double x, double z);
     void update_health(double dt);
+    void update_battery(double dt);
+    bool allowed_on_low_battery(const Task& t) const;
     FreezeFrame frame() const;
 
     Hal& hal_;
@@ -123,6 +126,8 @@ private:
     bool step_started_ = false;
     double step_t0_ = 0;
     bool demo_loop_ = false;
+    bool low_battery_ = false, low_parked_ = false;
+    double supply_avg_ = 0;
 
     // state estimate
     Axis axis_ = Axis::Vertical;

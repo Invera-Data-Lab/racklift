@@ -28,6 +28,7 @@ const std::vector<DtcInfo>& dtc_table() {
         // bus, power, calibration, motion
         {"BUS-501", Severity::Fault, "a node does not answer on the bus", "check that node's bus plug (12 V, GND, CAN-H, CAN-L) and its power LED"},
         {"PWR-601", Severity::Warning, "supply voltage out of range", "charge or replace the battery; check the main fuse"},
+        {"PWR-602", Severity::Warning, "battery low: robot parked, new jobs refused", "charge the battery (jobs are accepted again above 14 V)"},
         {"CAL-801", Severity::Warning, "robot not calibrated: running on nominal values", "run CALIBRATE after assembly or after replacing a motor, servo or sensor"},
         {"CAL-802", Severity::Fault, "servo end point outside the PWM range", "the servo horn is too far off: refit the 20T gear one tooth towards the neutral mark"},
         {"CAL-803", Severity::Fault, "calibration step failed", "see the calibration certificate for the failed item"},

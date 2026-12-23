@@ -11,6 +11,8 @@
 
 #include "control/config.hpp"
 
+#include "sim/power.hpp"
+
 namespace rl::sim {
 
 struct Part {
@@ -63,6 +65,7 @@ struct RobotParams {
     double spread_horn_deg = 4.0, spread_hall_mm = 1.5, spread_magnet_mm = 0.2, spread_hall_zero_v = 0.08;
     double spread_pinion = 0.004, spread_fork = 0.01, spread_lc_offset_g = 300.0, spread_lc_gain = 0.1, spread_reversed = 0.5;
     double sw_trip = 0.5, sw_hyst = 0.15, sw_bounce_s = 0.003;
+    PowerParams power;                      // battery, converters, servo current, chip heat (racklift_sim --power)
     // misc
     double payload_kg = 0.5, deadbolt_tol_mm = 1.0, hall_window_mm = 1.5, wheel_span_mm = 240.33;
     int physics_hz = 500;

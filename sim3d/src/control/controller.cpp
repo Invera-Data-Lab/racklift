@@ -122,6 +122,26 @@ void Controller::fail(const std::string& why) {
     fault_ = why;
 }
 
+void Controller::update_battery(double dt) {
+    const double v = hal_.supply_v();
+    supply_avg_ = supply_avg_ <= 0 ? v : supply_avg_ + (v - supply_avg_) * std::clamp(dt / cfg_.battery_avg_s, 0.0, 1.0);
+    if (!low_battery_ && supply_avg_ < cfg_.battery_low_v) {
+        low_battery_ = true;
+        low_parked_ = false;
+        demo_loop_ = false;
+        raise("PWR-602", fmt("%.1f V (low below %.1f V): finishing this job, then parking", supply_avg_, cfg_.battery_low_v));
+    } else if (low_battery_ && supply_avg_ > cfg_.battery_ok_v) {
+        low_battery_ = false;
+        for (auto& d : dtcs_) if (d.code == "PWR-602") d.active = false;
+        ++report_ver_;
+    }
+}
+
+// on a low battery only: put down the load already on board, go home, look for faults
+bool Controller::allowed_on_low_battery(const Task& t) const {
+    return (t.kind == Task::Place && carrying_) || t.kind == Task::Home || t.kind == Task::SelfTest;
+}
+
 void Controller::update_health(double dt) {
     health_.run_s += dt;
     for (int i = 0; i < 2; ++i) {
@@ -420,14 +440,29 @@ bool Controller::run_step(Step& s, bool first) {
 void Controller::step() {
     const double t = hal_.now_s();
     update_health(t - last_tick_);
+    update_battery(t - last_tick_);
     last_tick_ = t;
     update_estimate();
     if (!fault_.empty()) { drive_out(0.0); return; }
     if (steps_.empty()) {
-        if (tasks_.empty()) { task_label_.clear(); return; }
-        Task tk = tasks_.front();
-        tasks_.pop_front();
-        plan(tk);
+        while (low_battery_ && !tasks_.empty() && !allowed_on_low_battery(tasks_.front())) {
+            tasks_.pop_front();
+            raise("PWR-602", fmt("%.1f V: job refused", supply_avg_));
+        }
+        if (tasks_.empty() && low_battery_ && !low_parked_) {     // down on the crossings, fork in: safe when the power goes
+            low_parked_ = true;
+            task_label_ = "low battery";
+            steps_.push_back({Step::ForkHome, 0, "home the forklift"});
+            if (axis_ == Axis::Vertical) steps_.push_back({Step::Drive, 0.0, "descend to the crossings"});
+            steps_.push_back({Step::Centre, 0, "park on the crossings"});
+            step_started_ = false;
+        } else {
+            if (tasks_.empty()) { task_label_.clear(); return; }
+            Task tk = tasks_.front();
+            tasks_.pop_front();
+            if (low_battery_) low_parked_ = false;
+            plan(tk);
+        }
         step_started_ = false;
         if (steps_.empty()) return;
     }

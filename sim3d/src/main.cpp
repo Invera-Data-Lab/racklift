@@ -11,6 +11,9 @@
 //                                (config/robot.json "assembly_spread"); without it the robot is exactly as designed
 //            --self-test         power-on self-test first      --calibrate   CALIBRATE first (then the demo)
 //            --diag              headless: self-test -> CALIBRATE -> self-test, print the report, no demo (exit 1 = fault)
+//            --power             headless: demo cycles with the body board's battery, converters, servo current and chip heat
+//                                (config/robot.json "power")   --minutes M (default: 1 cycle; 0 = until the battery is empty)
+//                                --jam H1|both (blocks that swivel at 40 deg on the 3rd one)   --charge 0..1   --trace FILE.csv
 //            the report (schema racklift5.diag/1) is written to sim/build/diag/report.json: the dashboard's DIAGNOSTICS
 //            page reads it. In the window the robot runs self-test + CALIBRATE by itself when --assembly-seed is given.
 //
@@ -53,6 +56,9 @@ struct Args {
     int cycles = 1;
     long seed = -1;                                 // --assembly-seed
     bool self_test = false, calibrate = false, diag = false;
+    bool power = false;                             // --power and its options
+    double minutes = -1, charge = -1;
+    std::string jam, trace;
     std::string rig = "sim/build/rig/robot_rig.json", config = "sim3d/config/robot.json", build = "sim/build";
 };
 
@@ -79,6 +85,11 @@ Args parse(int argc, char** argv) {
         else if (is("--self-test")) a.self_test = true;
         else if (is("--calibrate")) a.calibrate = true;
         else if (is("--diag")) a.diag = true;
+        else if (is("--power")) a.power = true;
+        else if (is("--minutes") && i + 1 < argc) a.minutes = std::atof(argv[++i]);
+        else if (is("--charge") && i + 1 < argc) a.charge = std::atof(argv[++i]);
+        else if (is("--jam") && i + 1 < argc) a.jam = argv[++i];
+        else if (is("--trace") && i + 1 < argc) a.trace = argv[++i];
         else if (is("--rig") && i + 1 < argc) a.rig = argv[++i];
         else if (is("--config") && i + 1 < argc) a.config = argv[++i];
         else if (is("--screenshot") && i + 1 < argc) a.shot = argv[++i];
@@ -131,6 +142,67 @@ int run_headless(const sim::Rig& rig, const sim::RobotParams& p, const control::
     const sim::Report r = sim::make_report(rig, p, hal, st, t, expected);
     std::printf("%s", r.text().c_str());
     return r.level >= 2 ? 1 : 0;
+}
+
+// headless electrical run: demo cycles back to back (no pause between jobs: the hardest use) with the body board's power model
+int run_power(const sim::Rig& rig, sim::RobotParams p, const control::Config& cfg, const Args& a) {
+    p.power.on = true;
+    if (a.charge >= 0) p.power.start_soc = a.charge;
+    sim::SimHal hal(rig, p, cfg, sim::Fidelity::Realistic);
+    control::Controller ctl(hal, cfg);
+    const sim::PowerSystem& w = hal.power();
+    using PS = sim::PowerSystem;
+    const double dt = 1.0 / p.physics_hz, limit = a.minutes < 0 ? 150 : a.minutes == 0 ? 24 * 3600.0 : a.minutes * 60;
+    std::FILE* tr = a.trace.empty() ? nullptr : std::fopen(a.trace.c_str(), "w");
+    if (tr) std::fprintf(tr, "t,vbat,ibat,v6,i6,servo1_a,servo2_a,charge,buck6_c,d2_c,drv1_c,drv2_c,tmc_c,ldo_c,board_c,motor1_c,motor2_c,step\n");
+    const double bucket = limit > 600 ? 1.0 : 0.02;
+    double next = 0, b_v = 99, b_i = 0, b_6 = 99, b_i6 = 0, b_s[2] = {0, 0}, motor_max = 0, end_t = -1, first_wh = 0, first_t = 0;
+    std::string at_i, at_v6, at_v;
+    int cycles = 0, seen = 0, last_sw = 0;
+    ctl.home();
+    ctl.run_demo_cycle(false);
+    while (hal.now_s() < limit) {
+        const double i0 = w.ibat_max, v0 = w.v6_min, b0 = w.vbat_min;
+        const int sw = hal.metrics().swivels;                    // the 3rd turn to 90 deg is the one that jams
+        if (!a.jam.empty() && sw != last_sw) last_sw = sw;
+        if (!a.jam.empty() && sw >= 4) { hal.jam_servo(control::H1, 40.0); if (a.jam == "both") hal.jam_servo(control::H2, 40.0); }
+        hal.tick(dt);
+        const auto st = ctl.status();
+        const std::string what = st.task + ": " + st.step;
+        if (w.ibat_max > i0) at_i = what;
+        if (w.v6_min < v0) at_v6 = what;
+        if (w.vbat_min < b0) at_v = what;
+        ctl.step();
+        b_v = std::min(b_v, w.vbat()); b_i = std::max(b_i, w.ibat()); b_6 = std::min(b_6, w.v6()); b_i6 = std::max(b_i6, w.i6());
+        for (int k = 0; k < 2; ++k) { b_s[k] = std::max(b_s[k], w.servo_a(k)); motor_max = std::max(motor_max, hal.motor_temp_c(k ? control::H2 : control::H1)); }
+        if (tr && hal.now_s() >= next) {
+            std::fprintf(tr, "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f", hal.now_s(), b_v, b_i, b_6, b_i6, b_s[0], b_s[1], w.soc());
+            for (int c = 0; c < PS::CHIPS; ++c) std::fprintf(tr, ",%.1f", w.chip_c(c));
+            std::fprintf(tr, ",%.1f,%.1f,%.1f,\"%s\"\n", w.board_c(), hal.motor_temp_c(control::H1), hal.motor_temp_c(control::H2), what.c_str());
+            next = hal.now_s() + bucket; b_v = b_6 = 99; b_i = b_i6 = b_s[0] = b_s[1] = 0;
+        }
+        if (w.cut_off()) break;
+        if (st.mode == "fault") { if (end_t < 0) end_t = hal.now_s(); if (hal.now_s() - end_t > 60) break; }   // a minute after the fault
+        else if (ctl.idle()) {
+            ++cycles;
+            if (!seen++) { first_wh = w.used_wh(); first_t = hal.now_s(); }
+            if (ctl.low_battery()) break;                        // parked itself
+            if (a.minutes < 0 && a.jam.empty()) break;
+            ctl.run_demo_cycle(false);
+        }
+    }
+    if (tr) std::fclose(tr);
+    const auto st = ctl.status();
+    std::printf("RackLift5 power run: %.1f min of non-stop work, %d cycles (4 jobs each)%s\n", hal.now_s() / 60, cycles, a.jam.empty() ? "" : ("; swivel jammed: " + a.jam).c_str());
+    std::printf("  ended: %s\n", w.cut_off() ? ("battery empty: the BMS cut the power during " + st.task + ": " + ctl.status().step).c_str() : ctl.low_battery() ? "battery low: the robot parked itself (PWR-602)" : st.mode == "fault" ? st.fault.c_str() : "time / job done");
+    std::printf("  battery       lowest %.2f V at %.1f s (%s)\n", w.vbat_min, w.t_vbat_min, at_v.c_str());
+    std::printf("  battery       highest %.2f A at %.1f s (%s)\n", w.ibat_max, w.t_ibat_max, at_i.c_str());
+    std::printf("  6 V supply    lowest %.2f V at %.1f s (%s); at a servo plug %.2f V; highest %.2f A\n", w.v6_min, w.t_v6_min, at_v6.c_str(), w.servo_v_min, w.i6_max);
+    std::printf("  used          %.2f Wh, charge left %.0f %%, average %.1f W; one cycle %.0f s, %.3f Wh\n", w.used_wh(), 100 * w.soc(), w.used_wh() * 3600 / hal.now_s(), first_t, first_wh);
+    for (int c = 0; c < PS::CHIPS; ++c) std::printf("  %-16s hottest %5.1f C, now %5.1f C (limit %.0f)\n", PS::chip_name(c), w.chip_max[c], w.chip_c(c), PS::chip_limit_c(c));
+    std::printf("  board         now %.1f C;  drive motors hottest %.1f C;  motor current peak %.2f / %.2f A\n", w.board_c(), motor_max, hal.metrics().motor_current_max_a[0], hal.metrics().motor_current_max_a[1]);
+    std::printf("  jobs done     %d;  rack faults: %s\n", st.tasks_done, hal.faults().empty() ? "none" : hal.faults().front().c_str());
+    return st.mode == "fault" && a.jam.empty() ? 1 : 0;
 }
 
 // headless diagnostic session, like plugging the laptop into a freshly built robot: self-test, CALIBRATE, self-test
@@ -693,6 +765,7 @@ int main(int argc, char** argv) {
         const std::string report = a.build + "/diag/report.json";
         if (a.diag) return run_diag(rig, p, cfg, fid, as, report);
         Session ses{a.self_test, a.calibrate, report};
+        if (a.power) return run_power(rig, p, cfg, a);
         if (a.headless) return run_headless(rig, p, cfg, a.cycles, fid, as, ses);
         if (a.seed >= 0) ses.self_test = ses.calibrate = true;
         SetTraceLogLevel(LOG_WARNING);

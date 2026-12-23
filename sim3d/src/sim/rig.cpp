@@ -157,6 +157,36 @@ RobotParams load_params(const std::string& path) {
         p.spread_lc_gain = a.value("load_cell_gain", p.spread_lc_gain);
         p.spread_reversed = a.value("wiring_reversed_chance", p.spread_reversed);
     }
+    if (j.contains("power")) {
+        const json& w = j["power"];
+        PowerParams& q = p.power;
+        q.cells = w.value("cells", q.cells);
+        q.parallel = w.value("parallel", q.parallel);
+        q.cell_ah = w.value("cell_ah", q.cell_ah);
+        q.cell_r = w.value("cell_ohm", q.cell_r);
+        q.wire_r = w.value("wire_ohm", q.wire_r);
+        q.polar_r = w.value("cell_slow_ohm", q.polar_r);
+        q.start_soc = w.value("start_charge", q.start_soc);
+        q.cutoff_v = w.value("bms_cutoff_v", q.cutoff_v);
+        q.drv_v0 = w.value("driver_v0", q.drv_v0);
+        q.drv_ohm = w.value("driver_ohm", q.drv_ohm);
+        q.drv_limit_a = w.value("driver_limit_a", q.drv_limit_a);
+        q.motor_path_ohm = w.value("motor_path_ohm", q.motor_path_ohm);
+        q.v6_set = w.value("v6_set", q.v6_set);
+        q.v6_limit_a = w.value("v6_limit_a", q.v6_limit_a);
+        q.v6_cap_f = w.value("v6_cap_f", q.v6_cap_f);
+        q.servo_path_ohm = w.value("servo_path_ohm", q.servo_path_ohm);
+        q.servo_idle_a = w.value("servo_idle_a", q.servo_idle_a);
+        q.servo_run_a = w.value("servo_run_a", q.servo_run_a);
+        q.servo_stall_a = w.value("servo_stall_a", q.servo_stall_a);
+        q.stepper_run_a = w.value("stepper_run_a", q.stepper_run_a);
+        q.stepper_hold_a = w.value("stepper_hold_a", q.stepper_hold_a);
+        q.stepper_ohm = w.value("stepper_ohm", q.stepper_ohm);
+        q.logic_a = w.value("logic_a", q.logic_a);
+        q.radio_a = w.value("radio_a", q.radio_a);
+        q.sensors_a = w.value("sensors_a", q.sensors_a);
+        q.ambient_c = w.value("ambient_c", q.ambient_c);
+    }
     p.payload_kg = j.value("payload_kg", p.payload_kg);
     p.deadbolt_tol_mm = j.value("deadbolt_tolerance_mm", p.deadbolt_tol_mm);
     p.hall_window_mm = j.value("hall_window_mm", p.hall_window_mm);

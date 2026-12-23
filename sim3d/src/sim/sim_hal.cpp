@@ -68,8 +68,8 @@ SimHal::SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg,
         m.r_ohm = m.k * 12.0 * m.eff / p.drive_stall_nm;
         m.ratio = p.motor_ratio;
         m.ppr = p.encoder_ppr;
-        m.drv_v0 = p.drv_v0;
-        m.drv_ohm = p.drv_ohm;
+        m.drv_v0 = p.power.on ? p.power.drv_v0 : p.drv_v0;
+        m.drv_ohm = p.power.on ? p.power.drv_ohm + p.power.motor_path_ohm : p.drv_ohm;
         srv_[i].speed_dps = 60.0 / (p.servo_s_per_60 * p.swivel_ratio);
         srv_[i].deadband_deg = p.servo_deadband;
         LinearHall& h = hall_[i];
@@ -85,6 +85,7 @@ SimHal::SimHal(const Rig& rig, const RobotParams& p, const control::Config& cfg,
     mot_[1].k_tol = p.h2_k; mot_[1].r_tol = p.h2_r; mot_[1].pitch_tol *= p.h2_pitch; srv_[1].speed_tol = p.h2_servo;
     fork_spm_ = cfg.fork.steps_per_mm() * as_.fork_scale;
     supply_v_ = p.supply_v;
+    if (p.power.on) { pow_.init(p.power); supply_v_ = pow_.vbat(); }
     for (LimitSwitch* w : {&sw_home_, &sw_max_}) { w->trip_mm = p.sw_trip; w->hyst_mm = p.sw_hyst; w->bounce_s = p.sw_bounce_s; }
     lc_.rate_hz = p.lc_rate; lc_.noise_g = p.lc_noise; lc_.counts_per_g = p.lc_counts_per_g;
     // rotor inertia reflected through the gearbox acts as extra mass at the pinion (per motor)
@@ -178,6 +179,7 @@ void SimHal::update_servos(double dt) {
     bool moved = false;
     for (int i = 0; i < 2; ++i) {
         Servo& v = srv_[i];
+        jammed_[i] = false;
         if (servo_us_[i] <= 0) { v.cmd = v.angle; continue; }               // limp: stays where it is
         const double goal = std::clamp(servo_target_[i], -0.5, 90.5);         // hard stops
         if (b < 0) {
@@ -188,7 +190,10 @@ void SimHal::update_servos(double dt) {
             continue;
         }
         v.cmd = goal;
-        if (v.moving()) { v.step(dt, fid_, load); moved = true; }
+        if (v.moving() && v.angle >= jam_deg_[i] && v.cmd > v.angle) { jammed_[i] = true; continue; }     // blocked: the servo pushes and stalls
+        // on the board's 6 V rail a servo slows down with its voltage
+        const double slow = p_.power.on ? std::clamp(pow_.servo_v(i) / 6.0, 0.05, 1.2) : 1.0;
+        if (v.moving()) { v.step(dt * slow, fid_, load); moved = true; }
     }
     if (moved && b >= 0) { swivel_bay_ = b; crossing_deg_[b] = swivel(); }
     // the drive runs along a rail only with both legs lined up with it
@@ -298,7 +303,7 @@ void SimHal::tick(double dt) {
     const double w = hold ? 0.0 : phys_->robot_speed_mm_s() / 1000.0 / r;
     // the leg board scales its PWM to the live supply: a full command gives at most motor_v_max at the motor after the
     // bridge's fixed loss (the 4S pack would otherwise put up to ~15 V on the 12 V motors)
-    const double cap = std::min(1.0, p_.motor_v_max / std::max(1.0, supply_v_ - p_.drv_v0));
+    const double cap = std::min(1.0, p_.motor_v_max / std::max(1.0, supply_v_ - mot_[0].drv_v0));
     const double pw[2] = {u[0] * cap, u[1] * cap};
     for (int i = 0; i < 2; ++i) {
         mot_[i].bridge_v = supply_v_;
@@ -311,7 +316,7 @@ void SimHal::tick(double dt) {
         heat_[i].update(mot_[i].current * mot_[i].current * mot_[i].r_ohm * mot_[i].r_tol, dt);
         amps += std::abs(mot_[i].current);
     }
-    supply_v_ = p_.supply_v - p_.supply_sag_v_a * amps;
+    if (!p_.power.on) supply_v_ = p_.supply_v - p_.supply_sag_v_a * amps;
 
     // ---- fork: open-loop step ramp. A stepper follows its steps exactly while its torque suffices: the tines get the
     // step rate as velocity plus a stiff position correction, through a motor limited to the stepper's force.
@@ -331,6 +336,24 @@ void SimHal::tick(double dt) {
     phys_->fork_velocity(fork_rate_mm_s + 200.0 * (fork_cmd_mm - phys_->fork_mm()));
 
     phys_->step(dt);
+
+    // ---- the body board: battery, 6 V rail, servo current, chip heat
+    if (p_.power.on) {
+        PowerLoad l;
+        for (int i = 0; i < 2; ++i) {
+            l.motor_a[i] = std::abs(mot_[i].current);
+            l.motor_v[i] = std::abs(mot_[i].v_terminal);
+            l.driver_w[i] = mot_[i].current * mot_[i].current * p_.power.drv_ohm * 1.4;      // 1.4: hot silicon + switching
+            l.servo_powered[i] = servo_us_[i] > 0;
+            l.servo_moving[i] = srv_[i].moving();
+            l.servo_jammed[i] = jammed_[i];
+        }
+        l.servo_load = p_.pod_drag_nm / (p_.servo_nm * p_.swivel_ratio);
+        l.stepper_moving = fork_rate_cur_ != 0;
+        l.stepper_mech_w = std::abs(phys_->fork_force_n() * fork_rate_mm_s / 1000.0) * p_.stage_ratio / p_.screw_eff;
+        pow_.step(t_, dt, l);
+        supply_v_ = pow_.vbat();
+    }
 
     // ---- encoder, metrics
     const double along1 = phys_->horizontal() ? phys_->robot_x_mm() : phys_->robot_z_mm();

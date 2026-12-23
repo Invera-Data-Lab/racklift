@@ -57,5 +57,6 @@ sim-build = { cmd = "xmake f -P sim3d -m release -y && xmake build -P sim3d", de
 sim-test = { cmd = "xmake run -P sim3d control_tests", depends-on = ["sim-build"], description = "Controller unit tests (no graphics, no physics)" }
 sim = { cmd = "xmake run -P sim3d racklift_sim", depends-on = ["rig", "sim-build"], description = "The robot in its rack: real controller + Jolt physics + raylib window" }
 sim-check = { cmd = "xmake run -P sim3d racklift_sim --headless", depends-on = ["rig", "sim-build"], description = "Feasibility report of the demo cycle (exit 1 = the robot cannot do it)" }
+power = { cmd = "xmake run -P sim3d racklift_sim --power --minutes 30", depends-on = ["rig", "sim-build"], description = "30 min of non-stop jobs with the body board's battery, converters, servo current and chip heat (options: sim3d/README.md, Power run)" }
 diag = { cmd = "xmake run -P sim3d racklift_sim --diag", depends-on = ["rig", "sim-build"], description = "Diagnostic session on the sim robot: self-test -> CALIBRATE -> self-test, report -> sim/build/diag/report.json (add --assembly-seed N for a randomly assembled robot)" }
 diag-test = { cmd = "xmake run -P sim3d sim_tests", depends-on = ["rig", "sim-build"], description = "CALIBRATE on randomly assembled sim robots (both device models) + fault injection" }
