@@ -149,6 +149,7 @@ PARTS = [
     ("C_6IN1", "c1206", "22uF 25V", 60.2, 62.5, 180, {1: "VBAT", 2: "GND"}),
     ("C_6IN2", "c1206", "22uF 25V", 60.2, 65.8, 180, {1: "VBAT", 2: "GND"}),
     ("C_6IN3", "c0805", "100nF", 60.2, 59.5, 180, {1: "VBAT", 2: "GND"}),
+    ("C_6IN4", "c1206", "22uF 25V", 65.6, 66.5, 0, {1: "VBAT", 2: "GND"}),     # at XL4015 VIN: short hot loop via GND vias to D2
     ("C_6VC", "c0805", "1uF", 60.2, 56.5, 0, {1: "VC_6V", 2: "VBAT"}),
     ("R_6VH", "r0805", "39k", 60.5, 50.5, 0, {1: "+6V", 2: "FB_6V"}),
     ("R_6VL", "r0805", "10k", 60.5, 53.5, 0, {1: "FB_6V", 2: "GND"}),
@@ -197,7 +198,7 @@ PARTS = [
     ("U_TMC", "qfn28", "TMC2209-LA", 63.0, 19.5, 0, {
         1: "M_OB2", 2: "TMC_EN", 3: "GND", 4: "TMC_CPO", 5: "TMC_CPI", 6: "TMC_VCP",
         8: "TMC_5VOUT", 9: "GND", 10: "GND", 11: "TMC_DIAG", 13: "GND", 14: "PDN",
-        15: "+3V3", 16: "TMC_STEP", 17: "TMC_VREF", 18: "GND", 19: "TMC_DIR",
+        15: "+3V3", 16: "TMC_STEP", 17: "TMC_VREF", 18: "GND", 19: "TMC_DIR", 20: "GND",  # STDBY low = run
         21: "M_OA2", 22: "VBAT", 23: "TMC_BRA", 24: "M_OA1", 26: "M_OB1", 27: "TMC_BRB",
         28: "VBAT", 29: "GND",
     }),
@@ -208,7 +209,7 @@ PARTS = [
     ("R_VR1", "r0805", "10k", 66.0, 27.5, 0, {1: "+3V3", 2: "TMC_VREF"}),
     ("R_VR2", "r0805", "10k", 66.0, 30.5, 0, {1: "TMC_VREF", 2: "GND"}),
     ("R_SA", "r1206", "0.11R 0.5W", 71.5, 17.0, 0, {1: "TMC_BRA", 2: "GND"}),
-    ("R_SB", "r1206", "0.11R 0.5W", 71.5, 21.0, 0, {1: "TMC_BRB", 2: "GND"}),
+    ("R_SB", "r1206", "0.11R 0.5W", 59.1, 14.3, 180, {1: "TMC_BRB", 2: "GND"}),  # next to pin 27: short sense track
     ("C_TVM", "c0805", "100nF", 68.5, 14.5, 0, {1: "VBAT", 2: "GND"}),     # VBAT pad toward VS (pin 22)
     ("R1", "r0805", "1k", 54.5, 27.5, 0, {1: "TMC_TX", 2: "PDN"}),
     ("R2", "r0805", "10k", 54.5, 30.5, 0, {1: "TMC_EN", 2: "+3V3"}),
