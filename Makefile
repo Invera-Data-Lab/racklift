@@ -5,7 +5,7 @@
 
 PIXI ?= pixi
 .DEFAULT_GOAL := help
-.PHONY: help setup dashboard build-all build-pod build-crossing build-legs build-body build-full build-compartment \
+.PHONY: help setup hooks dashboard build-all build-pod build-crossing build-legs build-body build-full build-compartment \
         build-forklift check-pod drawings machining-drawings light-models rig sim sim-check sim-test sim-build diag diag-test check clean
 
 help:  ## list the commands
@@ -13,6 +13,9 @@ help:  ## list the commands
 
 setup:  ## install the Python environment (once, and after pixi.toml changes)
 	$(PIXI) install
+
+hooks:  ## enable the smart Git pre-commit hook (.githooks/pre-commit)
+	git config core.hooksPath .githooks
 
 dashboard:  ## web dashboard = the official docs (http://127.0.0.1:8860/)
 	$(PIXI) run dashboard

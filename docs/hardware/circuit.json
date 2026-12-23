@@ -1,893 +1,795 @@
 {
-  "_about": "Block diagram of the robot's electronics for the dashboard's Circuit page (sim/view_circuit.py): what each part needs (supply, current, signals) and what it connects to. Not exact wiring: pin maps are in docs/hardware/electronics.md. parts: label, sl = shopping-list ID(s) or 'proposed' / 'new: <what to buy>', group, x / y (top-left, px), w (optional), needs (lines shown in the box), img (optional picture; default: the Buy list photo of the first ID in sl). links: [from, to, label, kind, {\"sa\": side, \"sb\": side}]: kind picks the colour (see kinds); the optional sides (l / r / t / b) route a link along the gap beside a column instead of through the boxes. A group with 'copies' (the leg board) is drawn once per copy: its parts get ids '<id>.<key>' moved down by dy, 'parts' in a copy override fields of that copy's parts, links between the group's own parts repeat in every copy, a link from outside goes to the first copy, and a link may name a copy's part directly ('BUS.H2').",
-  "kinds": {
-    "bat": {
-      "color": "#dc2626",
-      "label": "battery raw (4S: 13.2-16.8 V)"
-    },
-    "p12": {
-      "color": "#ef4444",
-      "label": "VBAT bus (4S pack: 13.2-16.8 V)"
-    },
-    "p6": {
-      "color": "#a855f7",
-      "label": "6 V (servo)"
-    },
-    "p5": {
-      "color": "#f97316",
-      "label": "5 V"
-    },
-    "p3": {
-      "color": "#ec4899",
-      "label": "3.3 V"
-    },
-    "chg": {
-      "color": "#f43f5e",
-      "label": "charging",
-      "dash": "6 4"
-    },
-    "can": {
-      "color": "#eab308",
-      "label": "CAN bus"
-    },
-    "sig": {
-      "color": "#38bdf8",
-      "label": "control signals"
-    },
-    "ana": {
-      "color": "#2dd4bf",
-      "label": "sensor signals"
-    },
-    "mot": {
-      "color": "#d97706",
-      "label": "motor power"
-    },
-    "rf": {
-      "color": "#94a3b8",
-      "label": "radio / USB",
-      "dash": "3 4"
-    }
+ "_about": "Block diagram of the robot's electronics for the dashboard's Circuit page (sim/view_circuit.py): one 2-layer SMD body board REV O (ESP32-WROOM-32E, 2x DRV8871, TMC2209, PCA9685, MCP23017, HX711, XL4015 6 V + TPS54302 5 V bucks, Seeed PCBA) and a passive leg hub on each leg over a 14-pin umbilical. Pins: docs/hardware/electronics.md.",
+ "kinds": {
+  "bat": {
+   "color": "#dc2626",
+   "label": "battery raw (4S: 13.2-16.8 V)"
   },
-  "groups": [
-    {
-      "id": "dock",
-      "title": "Dock (off the robot)",
-      "x": 20,
-      "y": 20,
-      "w": 250,
-      "h": 250
-    },
-    {
-      "id": "power",
-      "title": "Power (on the body)",
-      "x": 290,
-      "y": 20,
-      "w": 550,
-      "h": 250
-    },
-    {
-      "id": "body",
-      "title": "Body board",
-      "x": 20,
-      "y": 290,
-      "w": 820,
-      "h": 640
-    },
-    {
-      "id": "laptop",
-      "title": "Laptop",
-      "x": 20,
-      "y": 950,
-      "w": 820,
-      "h": 150
-    },
-    {
-      "id": "leg",
-      "title": "Leg board",
-      "x": 860,
-      "y": 20,
-      "w": 840,
-      "h": 1080,
-      "copies": [
-        {
-          "key": "H1",
-          "title": "Leg board H1 (middle of the bus)",
-          "dy": 0,
-          "parts": {
-            "BUS": {
-              "label": "Bus cable: in from body, out to H2",
-              "needs": [
-                "4 wires: VBAT, GND, CANH, CANL",
-                "two connectors: from the body + on to H2",
-                "only these cross the swivel"
-              ]
-            },
-            "LCAN": {
-              "needs": [
-                "3.3 V from the Blue Pill",
-                "TX / RX to the Blue Pill",
-                "remove its 120 ohm: H1 is the middle of the bus"
-              ]
-            },
-            "STRAP": {
-              "needs": [
-                "jumper fitted: PB10 to GND = H1",
-                "same firmware on both legs"
-              ]
-            }
-          }
-        },
-        {
-          "key": "H2",
-          "title": "Leg board H2 (end of the bus)",
-          "dy": 1100,
-          "parts": {
-            "BUS": {
-              "label": "Bus cable: in from H1 (end of the bus)",
-              "needs": [
-                "4 wires: VBAT, GND, CANH, CANL",
-                "one connector: from H1",
-                "only these cross the swivel"
-              ]
-            },
-            "LCAN": {
-              "needs": [
-                "3.3 V from the Blue Pill",
-                "TX / RX to the Blue Pill",
-                "keep its 120 ohm: H2 is the end of the bus"
-              ]
-            },
-            "STRAP": {
-              "needs": [
-                "no jumper: PB10 open = H2",
-                "same firmware on both legs"
-              ]
-            }
-          }
-        }
-      ]
-    }
-  ],
-  "parts": {
-    "CHG": {
-      "label": "H63 charger (8 A CC/CV buck)",
-      "sl": "H63 + new: 24 V adapter, SS54 diode, 2 dock contact plates",
-      "group": "dock",
-      "x": 35,
-      "y": 60,
-      "w": 220,
-      "needs": [
-        "in: 24 V adapter (19 V is too close to the 16.4 V output for the buck)",
-        "out: 16.4 V (CV, 4.1 V a cell for long life), 2.0 A limit (CC)",
-        "SS54 diode on the output",
-        "2 plates touch the robot's contacts"
-      ]
-    },
-    "BAT": {
-      "label": "Battery 4S2P 18650",
-      "sl": "proposed: 8 x 18650 cells",
-      "group": "power",
-      "x": 305,
-      "y": 60,
-      "needs": [
-        "gives 13.2-16.8 V (14.8 V nominal), about 5 Ah",
-        "4 cells in series, 2 in parallel"
-      ],
-      "img": "https://tronic.lk/assets/uploads/3bdc19b2b52f18a19b6894a6536b261b.jpg"
-    },
-    "BMS": {
-      "label": "4S balanced BMS",
-      "sl": "proposed: 4S 40 A BMS",
-      "group": "power",
-      "x": 560,
-      "y": 60,
-      "w": 260,
-      "needs": [
-        "cells + 2 balance wires from the pack",
-        "cuts off on over / under voltage, short",
-        "charging comes in through 2 spring contacts + F2 3 A fuse"
-      ],
-      "img": "https://tronic.lk/assets/uploads/27c255d5ab6f3b1fca9e5d781c896410.jpg"
-    },
-    "MAIN": {
-      "label": "F1 10 A fuse + main switch",
-      "sl": "new: blade fuse holder + 10 A fuse, 10 A rocker switch",
-      "group": "power",
-      "x": 560,
-      "y": 175,
-      "w": 260,
-      "needs": [
-        "everything on the robot goes through it",
-        "VBAT out to the body board and the legs"
-      ],
-      "img": "https://tronic.lk/assets/uploads/bc05dc2babb9f48c09a43558b7247dbb.jpg"
-    },
-    "BBUCK": {
-      "label": "E12 buck VBAT -> 5 V",
-      "sl": "E12",
-      "group": "body",
-      "x": 35,
-      "y": 330,
-      "needs": [
-        "in: VBAT (13.2-16.8 V)",
-        "out: 5.0 V for the ESP32 (under 0.5 A)"
-      ]
-    },
-    "ESP": {
-      "label": "E07 ESP32-S3: main controller",
-      "sl": "E07",
-      "group": "body",
-      "x": 300,
-      "y": 330,
-      "w": 250,
-      "needs": [
-        "5 V in -> its own 3.3 V regulator",
-        "runs the controller, radio + USB diagnostics",
-        "gives 3.3 V to the CAN module, HX711, TMC2209 logic"
-      ]
-    },
-    "BCAN": {
-      "label": "E09 CAN transceiver",
-      "sl": "E09",
-      "group": "body",
-      "x": 610,
-      "y": 330,
-      "needs": [
-        "3.3 V from the ESP32",
-        "TX / RX to the ESP32",
-        "keep its 120 ohm: end of the bus"
-      ]
-    },
-    "SENSE": {
-      "label": "Battery voltage sense",
-      "sl": "new: 100 k + 15 k resistors",
-      "group": "body",
-      "x": 35,
-      "y": 460,
-      "needs": [
-        "100 k / 15 k divider from the battery",
-        "16.8 V -> 2.2 V into the ESP32 (stays in its accurate ADC range)"
-      ],
-      "img": "https://tronic.lk/assets/uploads/09ff193cfe46c1a09f2ab2afc198af25.jpg"
-    },
-    "BTN": {
-      "label": "ENABLE button",
-      "sl": "new: push button",
-      "group": "body",
-      "x": 35,
-      "y": 565,
-      "needs": [
-        "to GND, no power needed",
-        "must be pressed for radio-started motion"
-      ],
-      "img": "https://tronic.lk/assets/uploads/268d1ee5a0873e315e663f21ed9340e1.jpg"
-    },
-    "FSW": {
-      "label": "Fork switches x 2 (home, reach)",
-      "sl": "forklift BOM (KW4-3Z-3)",
-      "group": "body",
-      "x": 35,
-      "y": 660,
-      "needs": [
-        "to GND, no power needed",
-        "the ESP32's internal pull-ups"
-      ],
-      "img": "https://tronic.lk/assets/uploads/d06571f18d1e47ef4bbfdac14a772c0a.jpg"
-    },
-    "HX": {
-      "label": "E06 HX711 load-cell amplifier",
-      "sl": "E06",
-      "group": "body",
-      "x": 300,
-      "y": 520,
-      "w": 250,
-      "needs": [
-        "3.3 V from the ESP32",
-        "2 signal wires to the ESP32 (data, clock)",
-        "4 wires to the load cell"
-      ]
-    },
-    "LC": {
-      "label": "E05 load cell 5 kg",
-      "sl": "E05",
-      "group": "body",
-      "x": 300,
-      "y": 660,
-      "w": 250,
-      "needs": [
-        "powered by the HX711 (no other supply)",
-        "red E+, black E-, green A+, white A-"
-      ]
-    },
-    "TMC": {
-      "label": "E14 TMC2209 stepper driver",
-      "sl": "E14 + new: 100 uF 35 V capacitor, 1 k resistor",
-      "group": "body",
-      "x": 610,
-      "y": 520,
-      "w": 215,
-      "needs": [
-        "motor power: VBAT (100 uF 35 V at VM)",
-        "logic: 3.3 V from the ESP32",
-        "5 control wires: STEP, DIR, EN, UART, DIAG"
-      ]
-    },
-    "STEP": {
-      "label": "Fork stepper 17HS4401",
-      "sl": "forklift BOM",
-      "group": "body",
-      "x": 610,
-      "y": 700,
-      "w": 215,
-      "needs": [
-        "4 coil wires from the TMC2209",
-        "A: black / green, B: red / blue",
-        "about 1 A per coil (set over UART)"
-      ],
-      "img": "https://tronic.lk/assets/uploads/128ef2581edeb9ec4b109bb6c636a197.jpg"
-    },
-    "LAPTOP": {
-      "label": "Laptop: dashboard + diagnostics",
-      "sl": "owned",
-      "group": "laptop",
-      "x": 300,
-      "y": 990,
-      "w": 250,
-      "needs": [
-        "keeps its own Wi-Fi",
-        "wireless: the E10 dongle",
-        "wired: USB-C cable to the ESP32-S3 (also firmware upload)"
-      ]
-    },
-    "DONGLE": {
-      "label": "E10 ESP32-C3 radio dongle",
-      "sl": "E10",
-      "group": "laptop",
-      "x": 35,
-      "y": 990,
-      "needs": [
-        "powered by the laptop's USB",
-        "ESP-NOW radio to the ESP32-S3"
-      ]
-    },
-    "BUS": {
-      "label": "Bus cable in (from body) / out (to H2)",
-      "sl": "H60 + H61",
-      "group": "leg",
-      "x": 875,
-      "y": 60,
-      "w": 250,
-      "needs": [
-        "4 wires: VBAT, GND, CANH, CANL",
-        "only these cross the swivel"
-      ]
-    },
-    "LBUCK5": {
-      "label": "E12 buck VBAT -> 5 V",
-      "sl": "E12",
-      "group": "leg",
-      "x": 875,
-      "y": 330,
-      "w": 250,
-      "needs": [
-        "in: VBAT (13.2-16.8 V)",
-        "out: 5.0 V for the Blue Pill, encoder, Hall sensors"
-      ]
-    },
-    "LBUCK6": {
-      "label": "E13 XL4015 VBAT -> 6 V",
-      "sl": "E13",
-      "group": "leg",
-      "x": 875,
-      "y": 460,
-      "w": 250,
-      "needs": [
-        "in: VBAT (13.2-16.8 V)",
-        "out: 6.0 V, current limit ~3 A",
-        "servo only"
-      ]
-    },
-    "BP": {
-      "label": "E08 Blue Pill: leg controller",
-      "sl": "E08",
-      "group": "leg",
-      "x": 1160,
-      "y": 260,
-      "w": 265,
-      "needs": [
-        "5 V in -> its own 3.3 V regulator",
-        "counts the encoder, drives motor + servo",
-        "reads the Hall sensors, current, temperature",
-        "gives 3.3 V to the CAN module + NTC"
-      ]
-    },
-    "LCAN": {
-      "label": "E09 CAN transceiver",
-      "sl": "E09",
-      "group": "leg",
-      "x": 875,
-      "y": 185,
-      "w": 250,
-      "needs": [
-        "3.3 V from the Blue Pill",
-        "H1: remove its 120 ohm (middle of the bus)",
-        "H2: keep it (end of the bus)"
-      ]
-    },
-    "L298": {
-      "label": "E11 L298N motor driver (both channels in parallel)",
-      "sl": "E11",
-      "group": "leg",
-      "x": 875,
-      "y": 600,
-      "w": 250,
-      "needs": [
-        "motor power: battery 13.2-16.8 V; the Blue Pill caps the PWM so the motor never gets more than 12 V",
-        "3 control wires (3.3 V is enough), each to both channels: IN1+IN4, IN2+IN3, ENA+ENB",
-        "OUT1+OUT4 / OUT2+OUT3 -> motor: half the current per bridge",
-        "0.5 ohm sense resistor on SENSE A+B -> current",
-        "3 x 10 k pull-downs on the leg board (R8-R10: ENA, IN1, IN2 to GND): motor off while the Blue Pill resets"
-      ]
-    },
-    "MOT": {
-      "label": "E01 worm motor + encoder",
-      "sl": "E01",
-      "group": "leg",
-      "x": 875,
-      "y": 750,
-      "w": 250,
-      "needs": [
-        "motor: max 12 V from the L298N (PWM capped to the battery voltage), ~1.4 A at stall",
-        "encoder: 5 V from the leg board's E12, 2 signal wires (A / B)"
-      ],
-      "img": "https://tronic.lk/assets/uploads/8f6bbf0db37bbb936e22e684941b1cd8.jpg"
-    },
-    "NTC": {
-      "label": "Motor temperature sensor",
-      "sl": "new: 10 k NTC + 10 k resistor",
-      "group": "leg",
-      "x": 875,
-      "y": 900,
-      "w": 250,
-      "needs": [
-        "10 k NTC glued on the motor can",
-        "3.3 V divider, 1 signal wire"
-      ],
-      "img": "https://tronic.lk/assets/uploads/73188f76cb6109902b3ee7bda6ddbd93.jpg"
-    },
-    "SERVO": {
-      "label": "E02 TD-8125MG swivel servo",
-      "sl": "E02 + H65",
-      "group": "leg",
-      "x": 1445,
-      "y": 470,
-      "w": 240,
-      "needs": [
-        "6 V from the XL4015, 2-3 A at stall",
-        "1000 uF capacitor at the servo",
-        "1 signal wire (3.3 V pulses are fine)"
-      ],
-      "img": "https://tronic.lk/assets/uploads/0bb71b672d5d4ca844e6c4179c9c1ae1.jpg"
-    },
-    "H49": {
-      "label": "P08 sensor PCB: 2 x 49E crossing sensors",
-      "sl": "E03 + H66 + H67",
-      "group": "leg",
-      "x": 1445,
-      "y": 140,
-      "w": 240,
-      "needs": [
-        "5 V from the leg board's E12 (not 3.3 V: rated 4.5-6 V)",
-        "2 analog outputs via 10 k / 20 k dividers",
-        "100 nF at each sensor",
-        "on the P08 sensor PCB (pcb/p08_board): lap-soldered, face down, JST-XH to J8"
-      ]
-    },
-    "H31": {
-      "label": "P09 sensor PCB: 2 x A3144 swivel end-stops",
-      "sl": "E04 + H67",
-      "group": "leg",
-      "x": 1445,
-      "y": 640,
-      "w": 240,
-      "needs": [
-        "5 V from the leg board's E12 (needs 4.5 V or more)",
-        "2 on / off outputs, Blue Pill pull-ups",
-        "100 nF at each sensor",
-        "on the P09 sensor PCB (pcb/p09_board), glued under P04: JST-XH to J9"
-      ]
-    },
-    "STRAP": {
-      "label": "ID strap",
-      "sl": "new: 2-pin header + jumper",
-      "group": "leg",
-      "x": 1445,
-      "y": 820,
-      "w": 240,
-      "needs": [
-        "jumper to GND = H1, open = H2",
-        "same firmware on both legs"
-      ],
-      "img": "https://tronic.lk/assets/uploads/571d7e792e26986aa27352a2184dab9e.jpg"
-    }
+  "p12": {
+   "color": "#ef4444",
+   "label": "VBAT bus (4S pack: 13.2-16.8 V)"
   },
-  "links": [
-    [
-      "BAT",
-      "BMS",
-      "cells + 2 balance wires",
-      "bat"
-    ],
-    [
-      "CHG",
-      "BMS",
-      "charging 16.4 V, 2 A (dock contacts, F2 3 A fuse)",
-      "chg"
-    ],
-    [
-      "BMS",
-      "MAIN",
-      "battery 13.2-16.8 V (4S)",
-      "bat"
-    ],
-    [
-      "MAIN",
-      "BBUCK",
-      "VBAT",
-      "p12"
-    ],
-    [
-      "MAIN",
-      "TMC",
-      "VBAT motor power",
-      "p12"
-    ],
-    [
-      "MAIN",
-      "SENSE",
-      "VBAT to measure",
-      "p12"
-    ],
-    [
-      "MAIN",
-      "BUS",
-      "VBAT + GND to both legs (H60 cable)",
-      "p12"
-    ],
-    [
-      "BBUCK",
-      "ESP",
-      "5 V",
-      "p5"
-    ],
-    [
-      "ESP",
-      "BCAN",
-      "TX / RX",
-      "sig"
-    ],
-    [
-      "BCAN",
-      "BUS",
-      "CAN bus: CANH / CANL (H60 cable)",
-      "can"
-    ],
-    [
-      "SENSE",
-      "ESP",
-      "battery voltage (analog)",
-      "ana"
-    ],
-    [
-      "BTN",
-      "ESP",
-      "ENABLE button",
-      "sig"
-    ],
-    [
-      "FSW",
-      "ESP",
-      "fork home / reach switches",
-      "sig"
-    ],
-    [
-      "ESP",
-      "HX",
-      "data / clock",
-      "sig"
-    ],
-    [
-      "LC",
-      "HX",
-      "load-cell bridge (4 wires)",
-      "ana"
-    ],
-    [
-      "ESP",
-      "TMC",
-      "STEP, DIR, EN, UART, DIAG",
-      "sig"
-    ],
-    [
-      "TMC",
-      "STEP",
-      "4 coil wires",
-      "mot"
-    ],
-    [
-      "LAPTOP",
-      "DONGLE",
-      "USB",
-      "rf"
-    ],
-    [
-      "DONGLE",
-      "ESP",
-      "ESP-NOW radio (wireless diagnostics)",
-      "rf"
-    ],
-    [
-      "BUS",
-      "LBUCK5",
-      "VBAT",
-      "p12",
-      {
-        "sa": "r",
-        "sb": "r"
-      }
-    ],
-    [
-      "BUS",
-      "LBUCK6",
-      "VBAT",
-      "p12",
-      {
-        "sa": "r",
-        "sb": "r"
-      }
-    ],
-    [
-      "BUS",
-      "L298",
-      "VBAT motor power",
-      "p12",
-      {
-        "sa": "r",
-        "sb": "r"
-      }
-    ],
-    [
-      "BUS",
-      "LCAN",
-      "CAN bus: CANH / CANL",
-      "can"
-    ],
-    [
-      "LCAN",
-      "BP",
-      "TX / RX",
-      "sig"
-    ],
-    [
-      "LBUCK5",
-      "BP",
-      "5 V",
-      "p5"
-    ],
-    [
-      "LBUCK6",
-      "SERVO",
-      "6 V",
-      "p6"
-    ],
-    [
-      "BP",
-      "L298",
-      "speed (PWM) + direction",
-      "sig"
-    ],
-    [
-      "L298",
-      "MOT",
-      "motor, max 12 V average (2 wires)",
-      "mot"
-    ],
-    [
-      "L298",
-      "BP",
-      "motor current (analog)",
-      "ana"
-    ],
-    [
-      "MOT",
-      "BP",
-      "encoder A / B",
-      "ana"
-    ],
-    [
-      "NTC",
-      "BP",
-      "motor temperature (analog)",
-      "ana"
-    ],
-    [
-      "BP",
-      "SERVO",
-      "servo pulse",
-      "sig"
-    ],
-    [
-      "H49",
-      "BP",
-      "2 analog Hall voltages",
-      "ana"
-    ],
-    [
-      "H31",
-      "BP",
-      "0 deg / 90 deg switches",
-      "ana"
-    ],
-    [
-      "STRAP",
-      "BP",
-      "node ID",
-      "sig"
-    ],
-    [
-      "BUS.H1",
-      "BUS.H2",
-      "CAN bus on to H2: CANH / CANL (H60 cable)",
-      "can",
-      {
-        "sa": "l",
-        "sb": "l"
-      }
-    ],
-    [
-      "ESP",
-      "BCAN",
-      "3.3 V",
-      "p3"
-    ],
-    [
-      "ESP",
-      "HX",
-      "3.3 V",
-      "p3"
-    ],
-    [
-      "ESP",
-      "TMC",
-      "3.3 V logic (VIO)",
-      "p3"
-    ],
-    [
-      "BP",
-      "LCAN",
-      "3.3 V",
-      "p3"
-    ],
-    [
-      "BP",
-      "NTC",
-      "3.3 V",
-      "p3"
-    ],
-    [
-      "LBUCK5",
-      "MOT",
-      "5 V encoder supply",
-      "p5",
-      {
-        "sa": "r",
-        "sb": "r"
-      }
-    ],
-    [
-      "BP",
-      "H49",
-      "5 V (from E12, through the board)",
-      "p5"
-    ],
-    [
-      "BP",
-      "H31",
-      "5 V (from E12, through the board)",
-      "p5"
-    ],
-    [
-      "BUS.H1",
-      "BUS.H2",
-      "VBAT + GND on to H2 (H60 cable)",
-      "p12",
-      {
-        "sa": "l",
-        "sb": "l"
-      }
-    ]
-  ],
-  "ground_note": "GND: every part shares one ground, run beside its supply wire (not drawn)",
-  "bus": {
-    "_about": "The CAN bus drawing under the block diagram: nodes in chain order, the cable between each pair, the wires in each cable (connector pin order), notes.",
-    "title": "CAN 2.0 bus: how the 3 nodes connect",
-    "wires": [
-      {
-        "pin": 1,
-        "name": "VBAT",
-        "color": "#ef4444"
-      },
-      {
-        "pin": 2,
-        "name": "GND",
-        "color": "#94a3b8"
-      },
-      {
-        "pin": 3,
-        "name": "CANH",
-        "color": "#eab308",
-        "pair": true
-      },
-      {
-        "pin": 4,
-        "name": "CANL",
-        "color": "#22c55e",
-        "pair": true
-      }
-    ],
-    "nodes": [
-      {
-        "label": "Body board",
-        "parts": "E07 ESP32-S3 + E09 SN65HVD230",
-        "term": true,
-        "conn": "1 × JST-XH 4 (H61)",
-        "msgs": [
-          "sends 0x110 → H1, 0x120 → H2 (500 Hz): motor duty + servo",
-          "receives 0x190 / 0x1A0 (500 Hz): encoder, current, switches",
-          "receives 0x290 / 0x2A0 (50 Hz): Hall volts, temperature",
-          "receives 0x710 / 0x720 (2 Hz): heartbeats"
-        ]
-      },
-      {
-        "label": "Leg board H1",
-        "parts": "E08 Blue Pill + E09 SN65HVD230",
-        "term": false,
-        "conn": "2 × JST-XH 4 (in + out, joined on the board)",
-        "msgs": [
-          "receives 0x110 (its commands)",
-          "sends 0x190 (500 Hz), 0x290 (50 Hz)",
-          "sends heartbeat 0x710 (2 Hz)"
-        ]
-      },
-      {
-        "label": "Leg board H2",
-        "parts": "E08 Blue Pill + E09 SN65HVD230",
-        "term": true,
-        "conn": "1 × JST-XH 4 (H61)",
-        "msgs": [
-          "receives 0x120 (its commands)",
-          "sends 0x1A0 (500 Hz), 0x2A0 (50 Hz)",
-          "sends heartbeat 0x720 (2 Hz)"
-        ]
-      }
-    ],
-    "cables": [
-      {
-        "label": "cable 1: body → H1",
-        "note": "≈ 1 m of H60 · loops through the H1 swivel"
-      },
-      {
-        "label": "cable 2: H1 → H2",
-        "note": "≈ 1 m of H60 · loops through the H2 swivel"
-      }
-    ],
-    "notes": [
-      "1 Mbit/s; the whole bus is under 2 m",
-      "120 Ω only at the two ends (body + H2): with the power off, CANH to CANL measures about 60 Ω",
-      "H1 is in the middle: remove its module's 120 Ω (or cut its jumper), or the bus measures 40 Ω and errors grow",
-      "twist CANH with CANL along the whole cable; ground the shield at the body end only",
-      "no branches: H1's in and out connectors are joined on its board, so the bus runs straight through",
-      "the same cable carries VBAT + GND to both legs, so the 4 cores are all that cross each swivel"
-    ]
+  "p6": {
+   "color": "#a855f7",
+   "label": "6 V (servo)"
+  },
+  "p5": {
+   "color": "#f97316",
+   "label": "5 V"
+  },
+  "p3": {
+   "color": "#ec4899",
+   "label": "3.3 V"
+  },
+  "chg": {
+   "color": "#f43f5e",
+   "label": "charging",
+   "dash": "6 4"
+  },
+  "i2c": {
+   "color": "#eab308",
+   "label": "I2C bus (D21 SDA / D22 SCL)"
+  },
+  "sig": {
+   "color": "#38bdf8",
+   "label": "control signals"
+  },
+  "ana": {
+   "color": "#2dd4bf",
+   "label": "sensor signals"
+  },
+  "mot": {
+   "color": "#d97706",
+   "label": "motor power"
+  },
+  "rf": {
+   "color": "#94a3b8",
+   "label": "radio / USB",
+   "dash": "3 4"
   }
+ },
+ "groups": [
+  {
+   "id": "dock",
+   "title": "Dock (off the robot)",
+   "x": 20,
+   "y": 20,
+   "w": 250,
+   "h": 250
+  },
+  {
+   "id": "power",
+   "title": "Power (on the body)",
+   "x": 290,
+   "y": 20,
+   "w": 690,
+   "h": 250
+  },
+  {
+   "id": "body",
+   "title": "Body board (1 central PCB + body-mounted L298N)",
+   "x": 20,
+   "y": 290,
+   "w": 960,
+   "h": 760
+  },
+  {
+   "id": "laptop",
+   "title": "Laptop",
+   "x": 20,
+   "y": 1070,
+   "w": 960,
+   "h": 150
+  },
+  {
+   "id": "leg",
+   "title": "Leg hardware (passive leg_hub PCB — no MCU)",
+   "x": 1010,
+   "y": 20,
+   "w": 520,
+   "h": 580,
+   "copies": [
+    {
+     "key": "H1",
+     "title": "H1 upper leg (sensors + motor + servo)",
+     "dy": 0,
+     "parts": {}
+    },
+    {
+     "key": "H2",
+     "title": "H2 lower leg (sensors + motor + servo)",
+     "dy": 610,
+     "parts": {}
+    }
+   ]
+  }
+ ],
+ "parts": {
+  "CHG": {
+   "label": "H63 charger (8 A CC/CV buck)",
+   "sl": "H63 + new: 24 V adapter, SS54 diode, 2 dock contact plates",
+   "group": "dock",
+   "x": 35,
+   "y": 60,
+   "w": 220,
+   "needs": [
+    "in: 24 V adapter",
+    "out: 16.4 V (CV), 2.0 A limit (CC)",
+    "SS54 diode + 2 dock contact plates"
+   ]
+  },
+  "BAT": {
+   "label": "Battery 4S2P 18650",
+   "sl": "proposed: 8 x 18650 cells (in enlarged R42)",
+   "group": "power",
+   "x": 305,
+   "y": 60,
+   "needs": [
+    "13.2-16.8 V (14.8 V nominal), ~5 Ah",
+    "4 cells in series, 2 in parallel"
+   ],
+   "img": "https://tronic.lk/assets/uploads/3bdc19b2b52f18a19b6894a6536b261b.jpg"
+  },
+  "BMS": {
+   "label": "4S balanced BMS",
+   "sl": "proposed: 4S 40 A BMS (in R42)",
+   "group": "power",
+   "x": 540,
+   "y": 60,
+   "w": 210,
+   "needs": [
+    "cells + balance wires",
+    "over/under-voltage & short protection",
+    "dock charge via F2 3 A fuse"
+   ],
+   "img": "https://tronic.lk/assets/uploads/27c255d5ab6f3b1fca9e5d781c896410.jpg"
+  },
+  "MAIN": {
+   "label": "F1 10 A fuse + main switch",
+   "sl": "new: blade fuse holder + 10 A fuse, 10 A switch",
+   "group": "power",
+   "x": 540,
+   "y": 175,
+   "w": 210,
+   "needs": [
+    "everything on the robot goes through it",
+    "VBAT out to the body board J1 (AO4407A reverse-polarity FET + SMBJ18A on board)"
+   ],
+   "img": "https://tronic.lk/assets/uploads/bc05dc2babb9f48c09a43558b7247dbb.jpg"
+  },
+  "BBUCK": {
+   "label": "TPS54302 3 A sync buck VBAT -> 5 V (on body board)",
+   "sl": "body board REV O (PCBA)",
+   "group": "power",
+   "x": 775,
+   "y": 60,
+   "w": 190,
+   "needs": [
+    "in: VBAT (13.2-16.8 V)",
+    "out: 5.10 V for 49E, A3144, encoders + AP2112K 3.3 V for the logic"
+   ]
+  },
+  "SBUCK": {
+   "label": "XL4015 5 A buck VBAT -> 6 V (on body board)",
+   "sl": "body board REV O (PCBA)",
+   "group": "power",
+   "x": 775,
+   "y": 165,
+   "w": 190,
+   "needs": [
+    "in: VBAT (13.2-16.8 V)",
+    "out: 6.1 V (~4 A, inductor-limited) for H1 + H2 servos"
+   ]
+  },
+  "ESP": {
+   "label": "ESP32-WROOM-32E (on body board)",
+   "sl": "body board REV O (PCBA)",
+   "group": "body",
+   "x": 310,
+   "y": 330,
+   "w": 265,
+   "needs": [
+    "3.3 V from AP2112K (USB-C or 5 V buck)",
+    "runs controller, ESP-NOW radio, USB-C diag (CH340C)",
+    "PCNT: H1 + H2 encoders; ADC1: VBAT + 4x 49E",
+    "LEDC 20 kHz: both DRV8871; UART: TMC2209",
+    "I2C (IO21 / IO22): PCA9685 + MCP23017"
+   ]
+  },
+  "PCA": {
+   "label": "PCA9685 16-ch PWM (on body board)",
+   "sl": "body board REV O (PCBA), I2C 0x40",
+   "group": "body",
+   "x": 620,
+   "y": 330,
+   "w": 260,
+   "needs": [
+    "3.3 V + I2C from ESP32",
+    "drives H1 & H2 servos (50 Hz, 220 R series)",
+    "14 spare PWM outputs"
+   ]
+  },
+  "MCP": {
+   "label": "MCP23017 I/O expander (on body board)",
+   "sl": "body board REV O (PCBA), I2C 0x20",
+   "group": "body",
+   "x": 620,
+   "y": 465,
+   "w": 260,
+   "needs": [
+    "3.3 V + I2C from ESP32",
+    "reads 4x A3144 swivel switches (10 k pull-ups)",
+    "reads fork home / reach + ENABLE button",
+    "TMC2209 EN + DIAG, status LED"
+   ]
+  },
+  "SENSE": {
+   "label": "Battery voltage sense",
+   "sl": "body board REV O: 100 k + 20 k + 100 nF",
+   "group": "body",
+   "x": 35,
+   "y": 330,
+   "w": 230,
+   "needs": [
+    "100 k / 20 k divider from VBAT",
+    "16.8 V -> 2.8 V into ESP32 IO36 (ADC1)"
+   ],
+   "img": "https://tronic.lk/assets/uploads/09ff193cfe46c1a09f2ab2afc198af25.jpg"
+  },
+  "HX": {
+   "label": "HX711 load-cell amp (on body board)",
+   "sl": "body board REV O (PCBA)",
+   "group": "body",
+   "x": 35,
+   "y": 450,
+   "w": 230,
+   "needs": [
+    "3.3 V on board, load cell on J5",
+    "DOUT (IO33), SCK (IO25) to ESP32"
+   ]
+  },
+  "LC": {
+   "label": "E05 load cell 5 kg",
+   "sl": "E05",
+   "group": "body",
+   "x": 35,
+   "y": 565,
+   "w": 230,
+   "needs": [
+    "4 wires to HX711 (E+, E-, A+, A-)"
+   ]
+  },
+  "BTN": {
+   "label": "ENABLE button",
+   "sl": "new: push button",
+   "group": "body",
+   "x": 310,
+   "y": 520,
+   "w": 230,
+   "needs": [
+    "to GND -> MCP23017 GPA6 (pull-up)"
+   ],
+   "img": "https://tronic.lk/assets/uploads/268d1ee5a0873e315e663f21ed9340e1.jpg"
+  },
+  "FSW": {
+   "label": "Fork switches x 2 (home, reach)",
+   "sl": "forklift BOM (KW4-3Z-3)",
+   "group": "body",
+   "x": 310,
+   "y": 625,
+   "w": 230,
+   "needs": [
+    "to GND -> MCP23017 GPA4/5 (pull-ups)"
+   ],
+   "img": "https://tronic.lk/assets/uploads/d06571f18d1e47ef4bbfdac14a772c0a.jpg"
+  },
+  "TMC": {
+   "label": "TMC2209 stepper driver (on body board)",
+   "sl": "body board REV O (PCBA)",
+   "group": "body",
+   "x": 35,
+   "y": 695,
+   "w": 230,
+   "needs": [
+    "VBAT (220 uF + 100 nF at VS) + 3.3 V VIO",
+    "0.11 R 0.5 W sense; STEP, DIR, UART -> ESP32; EN, DIAG -> MCP23017"
+   ]
+  },
+  "STEP": {
+   "label": "E16 NEMA 17 (17HS4401)",
+   "sl": "E16",
+   "group": "body",
+   "x": 35,
+   "y": 835,
+   "w": 230,
+   "needs": [
+    "4 coil wires from TMC2209",
+    "41.8 x 41.8 x 40.3 mm"
+   ],
+   "img": "https://tronic.lk/assets/uploads/128ef2581edeb9ec4b109bb6c636a197.jpg"
+  },
+  "L298_H1": {
+   "label": "DRV8871 H1 motor driver (on body board)",
+   "sl": "body board REV O (PCBA)",
+   "group": "body",
+   "x": 620,
+   "y": 650,
+   "w": 260,
+   "needs": [
+    "VBAT (>= 1.2 mm copper, 100 nF + 220 uF)",
+    "IN1 / IN2 from ESP32 (20 kHz), ILIM 24 k = 2.67 A",
+    "2 motor wires out to H1 (J8 pins 13 / 14)"
+   ]
+  },
+  "L298_H2": {
+   "label": "DRV8871 H2 motor driver (on body board)",
+   "sl": "body board REV O (PCBA)",
+   "group": "body",
+   "x": 620,
+   "y": 825,
+   "w": 260,
+   "needs": [
+    "VBAT (>= 1.2 mm copper, 100 nF + 220 uF)",
+    "IN1 / IN2 from ESP32 (20 kHz), R_PD15 off at boot",
+    "2 motor wires out to H2 (J9 pins 13 / 14)"
+   ]
+  },
+  "LAPTOP": {
+   "label": "Laptop: dashboard + diagnostics",
+   "sl": "owned",
+   "group": "laptop",
+   "x": 310,
+   "y": 1110,
+   "w": 265,
+   "needs": [
+    "wireless: E10 ESP-NOW dongle",
+    "wired: USB-C to 30-pin ESP32"
+   ]
+  },
+  "DONGLE": {
+   "label": "E10 ESP32-C3 radio dongle",
+   "sl": "E10",
+   "group": "laptop",
+   "x": 35,
+   "y": 1110,
+   "w": 230,
+   "needs": [
+    "USB powered, ESP-NOW to ESP32"
+   ]
+  },
+  "HARNESS": {
+   "label": "Passive leg hub PCB",
+   "sl": "H72 14-pin JST-XH umbilical",
+   "group": "leg",
+   "x": 1025,
+   "y": 60,
+   "w": 225,
+   "needs": [
+    "J1: 14-pin JST-XH from body J8 / J9 (separate sensor / servo GND)",
+    "no MCU / no CAN: passive breakout only",
+    "J2 P08, J3 P09, J4 encoder, J5 servo, J6 motor"
+   ]
+  },
+  "MOT": {
+   "label": "E01 4632-370 motor + DIY Hall enc",
+   "sl": "E01",
+   "group": "leg",
+   "x": 1270,
+   "y": 60,
+   "w": 240,
+   "needs": [
+    "2 motor wires from body HW-093 L298N",
+    "DIY Hall encoder on P06 -> 5V + A/B to ESP32 PCNT"
+   ],
+   "img": "https://tronic.lk/assets/uploads/8f6bbf0db37bbb936e22e684941b1cd8.jpg"
+  },
+  "SERVO": {
+   "label": "E02 TD-8125MG swivel servo",
+   "sl": "E02 + H65",
+   "group": "leg",
+   "x": 1270,
+   "y": 215,
+   "w": 240,
+   "needs": [
+    "6 V from body XL4015 + 1000 uF cap",
+    "PWM signal from body PCA9685"
+   ],
+   "img": "https://tronic.lk/assets/uploads/0bb71b672d5d4ca844e6c4179c9c1ae1.jpg"
+  },
+  "H49": {
+   "label": "P08 PCB: 2 x 49E crossing Hall",
+   "sl": "E03 + H66 + H67",
+   "group": "leg",
+   "x": 1025,
+   "y": 240,
+   "w": 225,
+   "needs": [
+    "5 V from body MP1584",
+    "2 analog signals -> 10k/20k dividers -> ESP32 ADC1"
+   ]
+  },
+  "H31": {
+   "label": "P09 PCB: 2 x A3144 end-stops",
+   "sl": "E04 + H67",
+   "group": "leg",
+   "x": 1025,
+   "y": 405,
+   "w": 225,
+   "needs": [
+    "5 V from body MP1584",
+    "0 deg & 90 deg outputs -> body MCP23017"
+   ]
+  }
+ },
+ "links": [
+  [
+   "BAT",
+   "BMS",
+   "cells + balance (JST-XH 5p + 2w pack)",
+   "bat",
+   {
+    "conn": "XH 5p + 2w"
+   }
+  ],
+  [
+   "CHG",
+   "BMS",
+   "16.4 V, 2 A (F2 3 A) via 2 dock plates",
+   "chg",
+   {
+    "conn": "Dock 2w"
+   }
+  ],
+  [
+   "BMS",
+   "MAIN",
+   "4S 13.2-16.8 V (2x 16 AWG)",
+   "bat",
+   {
+    "conn": "2w (16 AWG)"
+   }
+  ],
+  [
+   "MAIN",
+   "BBUCK",
+   "VBAT (2-pin screw, 2w)",
+   "p12",
+   {
+    "conn": "Screw 2p (2w)"
+   }
+  ],
+  [
+   "MAIN",
+   "SBUCK",
+   "VBAT (2-pin screw, 2w)",
+   "p12",
+   {
+    "conn": "Screw 2p (2w)"
+   }
+  ],
+  [
+   "MAIN",
+   "SENSE",
+   "VBAT (PCB trace)",
+   "p12",
+   {
+    "conn": "PCB trace"
+   }
+  ],
+  [
+   "MAIN",
+   "TMC",
+   "VBAT via J1 3.5mm screw 2p (2w)",
+   "p12",
+   {
+    "conn": "J1 Screw 2p (2w)"
+   }
+  ],
+  [
+   "MAIN",
+   "L298_H1",
+   "VBAT via J3 3.5mm screw 2p (2w)",
+   "p12",
+   {
+    "conn": "J3 Screw 2p (2w)"
+   }
+  ],
+  [
+   "MAIN",
+   "L298_H2",
+   "VBAT via J3 3.5mm screw 2p (2w)",
+   "p12",
+   {
+    "conn": "J3 Screw 2p (2w)"
+   }
+  ],
+  [
+   "BBUCK",
+   "ESP",
+   "5 V via J2 3.5mm screw 3p (2w: 5V/GND)",
+   "p5",
+   {
+    "conn": "J2 Screw 3p (2w)"
+   }
+  ],
+  [
+   "BBUCK",
+   "HARNESS.H1",
+   "5 V via body_board J8 (pin 1, XH 12p)",
+   "p5",
+   {
+    "conn": "J8 XH 12p (1w)"
+   }
+  ],
+  [
+   "BBUCK",
+   "HARNESS.H2",
+   "5 V via body_board J9 (pin 1, XH 12p)",
+   "p5",
+   {
+    "conn": "J9 XH 12p (1w)"
+   }
+  ],
+  [
+   "SBUCK",
+   "HARNESS.H1",
+   "6 V (3 A) via body_board J13 -> J8 (pin 9)",
+   "p6",
+   {
+    "conn": "J8 XH 12p (1w)"
+   }
+  ],
+  [
+   "SBUCK",
+   "HARNESS.H2",
+   "6 V (3 A) via body_board J13 -> J9 (pin 9)",
+   "p6",
+   {
+    "conn": "J9 XH 12p (1w)"
+   }
+  ],
+  [
+   "ESP",
+   "PCA",
+   "I2C (D21/D22) via J10 4p header (4w)",
+   "i2c",
+   {
+    "conn": "J10 Hdr 4p (4w)"
+   }
+  ],
+  [
+   "ESP",
+   "MCP",
+   "I2C + INTA via J11 5p header (5w)",
+   "i2c",
+   {
+    "conn": "J11 Hdr 5p (5w)"
+   }
+  ],
+  [
+   "SENSE",
+   "ESP",
+   "VP (ADC1) via PCB trace",
+   "ana",
+   {
+    "conn": "PCB trace"
+   }
+  ],
+  [
+   "ESP",
+   "HX",
+   "3.3 V via J5 JST-XH 4p (pins 1-2)",
+   "p3",
+   {
+    "conn": "J5 XH 4p (2w)"
+   }
+  ],
+  [
+   "HX",
+   "ESP",
+   "DT / SCK via J5 JST-XH 4p (pins 3-4)",
+   "ana",
+   {
+    "conn": "J5 XH 4p (2w)"
+   }
+  ],
+  [
+   "LC",
+   "HX",
+   "4-wire bridge (E+, E-, A+, A-)",
+   "ana",
+   {
+    "conn": "4w soldered"
+   }
+  ],
+  [
+   "ESP",
+   "TMC",
+   "STEP/DIR/EN/UART/DIAG (PCB traces)",
+   "sig",
+   {
+    "conn": "PCB traces"
+   }
+  ],
+  [
+   "TMC",
+   "STEP",
+   "4 coil wires: J4 JST-XH 4p -> JST-PH 6p",
+   "mot",
+   {
+    "conn": "XH 4p->PH 6p (4w)"
+   }
+  ],
+  [
+   "BTN",
+   "MCP",
+   "GPA6 + GND (Dupont 2p, 2w)",
+   "sig",
+   {
+    "conn": "Dupont 2p (2w)"
+   }
+  ],
+  [
+   "FSW",
+   "MCP",
+   "GPA4/5 + GND (Dupont 3p, 3w)",
+   "sig",
+   {
+    "conn": "Dupont 3p (3w)"
+   }
+  ],
+  [
+   "PCA",
+   "L298_H1",
+   "ENA, IN1, IN2 (HW-093 JST 6p plug, 3w)",
+   "sig",
+   {
+    "conn": "JST 6p (3w)"
+   }
+  ],
+  [
+   "PCA",
+   "L298_H2",
+   "ENA, IN1, IN2 (HW-093 JST 6p plug, 3w)",
+   "sig",
+   {
+    "conn": "JST 6p (3w)"
+   }
+  ],
+  [
+   "L298_H1",
+   "HARNESS.H1",
+   "2 motor wires via J14 -> J8 (pins 11-12)",
+   "mot",
+   {
+    "conn": "J14->J8 (2w)"
+   }
+  ],
+  [
+   "L298_H2",
+   "HARNESS.H2",
+   "2 motor wires via J15 -> J9 (pins 11-12)",
+   "mot",
+   {
+    "conn": "J15->J9 (2w)"
+   }
+  ],
+  [
+   "PCA",
+   "HARNESS.H1",
+   "servo PWM via J13 -> J8 (pin 10)",
+   "sig",
+   {
+    "conn": "J13->J8 (1w)"
+   }
+  ],
+  [
+   "PCA",
+   "HARNESS.H2",
+   "servo PWM via J13 -> J9 (pin 10)",
+   "sig",
+   {
+    "conn": "J13->J9 (1w)"
+   }
+  ],
+  [
+   "HARNESS.H1",
+   "ESP",
+   "49E + Hall enc via J8 JST-XH 12p (pins 3-6)",
+   "ana",
+   {
+    "conn": "J8 XH 12p (4w)"
+   }
+  ],
+  [
+   "HARNESS.H2",
+   "ESP",
+   "49E + Hall enc via J9 JST-XH 12p (pins 3-6)",
+   "ana",
+   {
+    "conn": "J9 XH 12p (4w)"
+   }
+  ],
+  [
+   "HARNESS.H1",
+   "MCP",
+   "0 / 90 deg A3144 via J12 -> J8 (pins 7-8)",
+   "ana",
+   {
+    "conn": "J12->J8 (2w)"
+   }
+  ],
+  [
+   "HARNESS.H2",
+   "MCP",
+   "0 / 90 deg A3144 via J12 -> J9 (pins 7-8)",
+   "ana",
+   {
+    "conn": "J12->J9 (2w)"
+   }
+  ],
+  [
+   "HARNESS",
+   "MOT",
+   "J6 motor (2w) + J4 enc XH 4p (4w)",
+   "mot",
+   {
+    "conn": "J6 2w + J4 XH4"
+   }
+  ],
+  [
+   "HARNESS",
+   "SERVO",
+   "J5 3p header (6V + G + PWM) + H65 1000uF",
+   "p6",
+   {
+    "conn": "J5 JR 3p (3w)"
+   }
+  ],
+  [
+   "HARNESS",
+   "H49",
+   "J2 JST-XH 4p -> P08 J1 (5V, G, HA, HB)",
+   "ana",
+   {
+    "conn": "J2 XH 4p (4w)"
+   }
+  ],
+  [
+   "HARNESS",
+   "H31",
+   "J3 JST-XH 4p -> P09 lap (5V, G, S90, S0)",
+   "ana",
+   {
+    "conn": "J3 XH 4p (4w)"
+   }
+  ],
+  [
+   "DONGLE",
+   "ESP",
+   "ESP-NOW 2.4 GHz (wireless)",
+   "rf",
+   {
+    "conn": "Wireless"
+   }
+  ],
+  [
+   "LAPTOP",
+   "DONGLE",
+   "USB-C (host)",
+   "rf",
+   {
+    "conn": "USB-C"
+   }
+  ],
+  [
+   "LAPTOP",
+   "ESP",
+   "USB-C cable (diag)",
+   "rf",
+   {
+    "conn": "USB-C"
+   }
+  ]
+ ]
 }

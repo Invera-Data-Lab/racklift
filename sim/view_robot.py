@@ -256,6 +256,9 @@ const mats = {
   body_collar: mat(0x1f7a4d), body_fasteners: mat(0x334155, { metalness: 0.80 }),
   tray_boom: mat(0x2563eb, { metalness: 0.25 }), live_wishbone: mat(0x1d4ed8), load_cell: mat(0xe2e8f0, { metalness: 0.80 }),
   battery_pod: mat(0x66bb6a), battery_lid: mat(0x388e3c), battery_pack: mat(0x334155),
+  pcb_body_mount: mat(0x33b873), pcb_body_board: mat(0x15803d, { metalness: 0.15 }),
+  pcb_leg_up_mount: mat(0x2e8ee6), pcb_leg_up_board: mat(0x1e40af, { metalness: 0.15 }),
+  pcb_leg_lo_mount: mat(0x2e8ee6), pcb_leg_lo_board: mat(0x1e40af, { metalness: 0.15 }),
   compartment_deck: mat(0x26a69a), fork_rear_cradle: mat(0x0d9488), fork_under_tie: mat(0x2e7d32), fork_top_cover: mat(0x0e7490),
   fork_cover_fasteners: mat(0x334155, { metalness: 0.78 }),
   fork_bay_cover: mat(0x0284c7), fork_bay_cover_fasteners: mat(0x334155, { metalness: 0.78 }), fork_limit_switches: mat(0x16a34a),
@@ -423,6 +426,22 @@ const refLoadMesh = regBody('ref_load', worldRoot, mats.ref_load);
 regBody('battery_pod', batGroup, mats.battery_pod);
 regBody('battery_lid', batGroup, mats.battery_lid);
 regBody('battery_pack', batGroup, mats.battery_pack);
+regBody('pcb_body_mount', collarGroup, mats.pcb_body_mount);
+regBody('pcb_leg_up_mount', collarGroup, mats.pcb_leg_up_mount);
+regBody('pcb_leg_lo_mount', collarGroup, mats.pcb_leg_lo_mount);
+const addPcbGlb = (key, glbUrl, pos, rotZ) => {
+  const g = new THREE.Group();
+  g.position.set(pos[0], pos[1], pos[2]);
+  g.rotation.z = rotZ;
+  g.scale.setScalar(1000);
+  collarGroup.add(g);
+  HOLDERS[key] = [g];
+  bodyMeshes[key] = g;
+  gltfLoader.load(glbUrl, (gltf) => { g.add(gltf.scene); PartTree.refresh(g); });
+};
+addPcbGlb('pcb_body_board', '/pcb-files/body_board/body_board_light.glb', [50.0, -187.0, 115.0], Math.PI);
+addPcbGlb('pcb_leg_up_board', '/pcb-files/leg_hub/leg_hub_light.glb', [22.0, -183.8, 282.0], Math.PI);
+addPcbGlb('pcb_leg_lo_board', '/pcb-files/leg_hub/leg_hub_light.glb', [22.0, -183.8, 46.0], Math.PI);
 
 let mode = 'auto', poseX = 0, poseZ = 0, swL = 0, swU = 0, forkMm = 0;
 let tx = 0, tz = 0, tsw = 0, tFork = 0;
@@ -699,6 +718,11 @@ const TREE = { label: 'Everything', open: true, children: [
       { label: 'B01 body collar', color: '#1f7a4d', parts: ['body_collar', 'body_fasteners'] },
       { label: 'B03 battery pod + pack', color: '#66bb6a', parts: ['battery_pod', 'battery_lid', 'battery_pack'] },
       { label: 'Load-cell boom + wishbone (TAL220)', color: '#2563eb', parts: ['tray_boom', 'live_wishbone', 'load_cell'] },
+    ] },
+    { label: 'Electronics (PCBs + mounts)', color: '#15803d', children: [
+      { label: 'Body board + wire channels (Zone A)', color: '#15803d', parts: ['pcb_body_mount', 'pcb_body_board'] },
+      { label: 'H1 passive leg_hub + guide (Zone D)', color: '#1e40af', parts: ['pcb_leg_up_mount', 'pcb_leg_up_board'] },
+      { label: 'H2 passive leg_hub + guide (Zone C)', color: '#1e40af', parts: ['pcb_leg_lo_mount', 'pcb_leg_lo_board'] },
     ] },
     { label: 'Forklift (Objects Compartment)', color: '#f97316', children: [
       { label: 'R46A/B deck, R47 cradle, R48 tie', color: '#26a69a', parts: ['compartment_deck', 'fork_rear_cradle', 'fork_under_tie'] },

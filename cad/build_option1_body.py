@@ -430,10 +430,12 @@ def build_tray_boom_and_loadcell():
 
 
 def build_battery_pod():
-    """B03 Compact Counterweight Enclosure (81 x 46 x 68.35 mm) + Double-Shear Wrap Hood + Flush Top Lid B03L (Z=226.0)."""
-    bx0, bx1 = -132.5, -51.5                       # compact 81 mm box just outside B01's -44.5 wing + 6.85 mm bridge spine
-    by0, by1 = -168.0, -122.0                       # 46 mm deep (zero rear overhang past -122!)
-    bz0, bz1 = 154.0, BODY_Z1 - 3.65                # 154.0 .. 222.35 so B03L lid (3.5 mm) finishes flush at Z = 226.0
+    """R42 4S2P Battery Enclosure (86 x 58 x 90.35 mm) + Double-Shear Wrap Hood + Flush Top Lid R43 (Z=226.0).
+    Inner cavity: 73.0 x 51.6 x 85.35 mm (47.35 mm clear Y between R43 snap-barb & tongue), sized for 4S2P 18650
+    (66.5 x 37.6 x 74.8 mm) + 4S 40A BMS (60 x 45 x 4 mm) + rear (-Y) wire-exit slot for 16 AWG VBAT/GND leads."""
+    bx0, bx1 = -137.5, -51.5                       # 86 mm wide (-X grown 5 mm for 73 mm inner length)
+    by0, by1 = -180.0, -122.0                       # 58 mm deep (-Y grown 12 mm -> 51.6 mm inner width, 47.35 mm between barbs)
+    bz0, bz1 = BODY_Z0 + 4.0, BODY_Z1 - 3.65        # 132.0 .. 222.35 (hollowed down to 135.5 inner floor; R43 flush at Z=226.0)
     x_flange = -(COL_W / 2 + 6.5)                   # -26.5
 
     with bd.BuildPart() as b03:
@@ -490,7 +492,9 @@ def build_battery_pod():
             bd.make_face()
         bd.extrude(amount=6.0)
     b03_full = b03_full + _w_barb.part
-    b03_part = O.engrave(b03_full, f"{BODY_IDS['battery_box']}-{O.BATCH}", (-92.0, by0, 187.0), (1, 0, 0), (0, -1, 0), 4.0)
+    # Rear (-Y) wire-exit slot for VBAT/GND 16 AWG leads + balance tap (at X=-66..-59, Z=208..216, clear of lid barb)
+    b03_full = b03_full - _box(-67.0, -59.0, by0 - 0.5, by0 + 4.0, 208.0, 216.0)
+    b03_part = O.engrave(b03_full, f"{BODY_IDS['battery_box']}-{O.BATCH}", (-94.5, by0, 187.0), (1, 0, 0), (0, -1, 0), 4.0)
 
     # Tool-less snap-fit Battery Pod Lid R43 (prints upside-down at Z=226.0 with 0.00 g support!):
     # - +Y rear slide-in tongue engages R42's rear mortise; press -Y front thumb-latch and pull straight forward (-Y) clear of spine!
@@ -521,10 +525,14 @@ def build_battery_pod():
         + _t_bp.part
         + _l_bp.part
     )
-    lid_part = O.engrave(lid, f"{BODY_IDS['battery_lid']}-{O.BATCH}", (-92.0, -145.0, bz1 + 3.65), (1, 0, 0), (0, 1, 0), 4.0)
+    lid_part = O.engrave(lid, f"{BODY_IDS['battery_lid']}-{O.BATCH}", (-94.5, -149.0, bz1 + 3.65), (1, 0, 0), (0, 1, 0), 4.0)
 
-    bat_pack = _box(bx0 + 8.5, bx1 - 8.5, by0 + 5.0, by1 - 18.0, bz0 + 5.0, bz1 - 12.0)
-    ctrl_pcb = _box(bx0 + 9.5, bx1 - 9.5, by1 - 15.0, by1 - 11.0, bz0 + 10.0, bz1 - 6.0)
+    # 4S2P 18650 pack (2x4 lying along X: 66.5 x 37.6 x 74.8 mm) + 4S 40A BMS (60 x 45 x 4 mm) on top
+    cx = 0.5 * ((bx0 + 6.5) + (bx1 - 6.5))
+    cy = 0.5 * ((by0 + 5.25) + (by1 - 5.4))         # centered in the 47.35 mm clear zone between R43 barb & tongue
+    fz = bz0 + 3.5 + 0.5                            # 0.5 mm foam pad on floor (Z=136.0)
+    bat_pack = _box(cx - 33.25, cx + 33.25, cy - 18.8, cy + 18.8, fz, fz + 74.8)
+    ctrl_pcb = _box(cx - 30.0, cx + 30.0, cy - 22.5, cy + 22.5, fz + 75.5, fz + 79.5)
     return b03_part, lid_part, bd.Compound(children=[bat_pack, ctrl_pcb], label="Battery_Pack_And_PCB")
 
 

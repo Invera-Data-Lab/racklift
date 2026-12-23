@@ -21,28 +21,28 @@ SIM_MESH_DIR = os.path.abspath(os.path.join(HERE, "..", "sim", "build", "meshes_
 
 # --- Dimensional parameters (mm) ---
 GB_L = 46.0
-GB_W = 32.0
-GB_H = 22.5
+GB_W = 31.9
+GB_H = 22.2
 
 HOLE_PITCH_X = 33.0
 HOLE_PITCH_Y = 18.0
 BOSS_D = 6.5
-BOSS_H = 1.5
+BOSS_H = 2.3
 M3_PILOT_D = 2.5
 M3_DEPTH = 4.5
 
 SHAFT_OFFSET_X = 12.5      # from gearbox center toward far end (+X)
-SHAFT_BOSS_D = 12.0
+SHAFT_BOSS_D = 13.2
 SHAFT_BOSS_H = 1.8
-SHAFT_D = 6.0
-SHAFT_FLAT = 5.5           # D-flat thickness
-SHAFT_L = 14.0             # protrusion above gearbox top face
+SHAFT_D = 5.8
+SHAFT_FLAT = 5.3           # D-flat thickness
+SHAFT_L = 16.0             # protrusion above gearbox top face (22.2 + 16.0 = 38.2 mm)
 SHAFT_FLAT_L = 11.0
 SHAFT_AXIAL_D = 2.5        # M3 tap pilot
 SHAFT_AXIAL_DEPTH = 6.0
 
-MOTOR_D = 24.4
-MOTOR_L = 30.8
+MOTOR_D = 23.9
+MOTOR_L = 30.7
 ENDBELL_BOSS_D = 10.0
 ENDBELL_BOSS_H = 2.2
 
@@ -84,8 +84,8 @@ def build_gearbox() -> bd.Part:
         # Center stadium-shaped raised boss on top face
         with bd.Locations((-2.5, 0, GB_H)):
             with bd.BuildSketch() as sk:
-                bd.SlotOverall(15.0, 5.0, rotation=90)
-            bd.extrude(amount=1.2)
+                bd.SlotOverall(17.1, 5.5, rotation=90)
+            bd.extrude(amount=1.5)
 
     part = gb.part
     part.label = "Gearbox_4632"

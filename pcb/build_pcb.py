@@ -153,6 +153,16 @@ def oval_pads(fp, mod):
         return
     """home etching + hand drilling: every small THT pad becomes PAD_D wide and PAD_LONG long (oval; pin 1 stays
     square-ish), the long side across the row of pins, so a drill that wanders still leaves copper round the hole."""
+    # Never distort PTH thermal vias or shield mounting slots on SMD/hybrid parts (USB-C, QFN/HSOP ThermalVias);
+    # bump micro thermal-via drills (<0.30 mm) up to 0.30 mm (Seeed Studio free standard tier, zero micro-drill fee).
+    if any(p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD for p in fp.Pads()):
+        for p in fp.Pads():
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and p.GetDrillSize().x < MM(0.30):
+                p.SetDrillSize(pcbnew.VECTOR2I(MM(0.30), MM(0.30)))
+                sz = p.GetSize(pcbnew.F_Cu)
+                if sz.x < MM(0.55) or sz.y < MM(0.55):
+                    p.SetSize(pcbnew.F_Cu, pcbnew.VECTOR2I(max(sz.x, MM(0.55)), max(sz.y, MM(0.55))))
+        return
     pads = [p for p in fp.Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH]
     if not pads:
         return
@@ -191,6 +201,22 @@ def build(mod, out_dir):
         fp = fp_load(lib, name)
         if fp is None:
             raise SystemExit(f"footprint not found: {mod.LIB[key]}")
+        # Attach matching KiCad 3D STEP models when a footprint variant lacks its own bundled .step file
+        _MODEL_FALLBACKS = {
+            "HSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.3x2.3mm": ("Package_SO.3dshapes/HSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.1mm.step", (1, 1, 1)),
+            "QFN-28-1EP_5x5mm_P0.5mm_EP2.7x2.7mm": ("Package_DFN_QFN.3dshapes/QFN-28-1EP_5x5mm_P0.5mm_EP3.35x3.35mm.step", (1, 1, 1)),
+            "L_12x12mm_H8mm": ("Inductor_SMD.3dshapes/L_Bourns_SRR1260.step", (1, 1, 1.23)),
+            "Buzzer_CUI_CPT-9019S-SMT": ("Buzzer_Beeper.3dshapes/Buzzer_Murata_PKMCS0909E.step", (1, 1, 1)),
+            "USB_C_Receptacle_HRO_TYPE-C-31-M-12": ("Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal.step", (1, 1, 1)),
+        }
+        for stem, (rel_step, scl) in _MODEL_FALLBACKS.items():
+            if name.startswith(stem):
+                fp.Models().clear()
+                m3d = pcbnew.FP_3DMODEL()
+                m3d.m_Filename = f"${{KICAD10_3DMODEL_DIR}}/{rel_step}"
+                m3d.m_Scale = pcbnew.VECTOR3D(*scl)
+                fp.Add3DModel(m3d)
+                break
         fp.SetReference(ref)
         fp.SetValue(value)
         fp.SetPosition(pt(x, y))
@@ -201,11 +227,23 @@ def build(mod, out_dir):
             face_edge(fp, rot, x, y)
         else:
             fp.SetOrientationDegrees(rot)
+        assigned_keys = set()
         for pad in fp.Pads():
             num = pad.GetNumber()
-            netname = padnets.get(int(num)) if num.isdigit() else None
+            if num in padnets:
+                netname = padnets[num]
+                assigned_keys.add(num)
+            elif num.isdigit() and int(num) in padnets:
+                netname = padnets[int(num)]
+                assigned_keys.add(int(num))
+            else:
+                netname = None
             if netname:
                 pad.SetNet(net_of(board, netname, nets))
+        missing_keys = [k for k in padnets if k not in assigned_keys]
+        if missing_keys:
+            fp_pads = sorted(set(p.GetNumber() for p in fp.Pads()))
+            raise SystemExit(f"ERROR: {ref} ({mod.LIB[key]}) has unmapped pad keys {missing_keys}; footprint pads={fp_pads}")
         oval_pads(fp, mod)
         if ref in getattr(mod, "SOLID_POUR", ()):             # pads in a narrow spot: joined to the pour solid, not by spokes
             for pad in fp.Pads():
@@ -219,6 +257,14 @@ def build(mod, out_dir):
         fp.SetReference(f"H{i + 1}")
         fp.SetPosition(pt(x, y))
         board.Add(fp)
+    for netname, w_mm, x1, y1, x2, y2 in getattr(mod, "PRE_TRACKS", []):
+        tr = pcbnew.PCB_TRACK(board)
+        tr.SetLayer(pcbnew.F_Cu)
+        tr.SetWidth(MM(w_mm))
+        tr.SetStart(pt(x1, y1))
+        tr.SetEnd(pt(x2, y2))
+        tr.SetNet(net_of(board, netname, nets))
+        board.Add(tr)
     edge_poly(board, outline(mod))
     keepouts(board, mod)
     for t, x, y, layer, size in getattr(mod, "PAD_TEXTS", []):          # fixed letters (e.g. V G O over lap pads)
@@ -284,22 +330,43 @@ def keepouts(board, mod):
 
 
 def gnd_zone(board, mod, netmap):
-    """GND fill over the whole bottom (less copper to etch); solid pad joins so no pad is left half-connected."""
-    for z in list(board.Zones()):
-        board.Remove(z)
+    """GND fill over B.Cu (and F.Cu on 2-layer factory boards); preserves antenna keepout rule areas."""
+    for z in [z for z in list(board.Zones()) if not z.GetIsRuleArea()]:
+        board.Delete(z)
     if "GND" not in netmap:
         return
+    layers = int(getattr(mod, "LAYERS", 1))
+    is_2l = layers >= 2
     z = pcbnew.ZONE(board)
     z.SetLayer(pcbnew.B_Cu)
     z.SetNet(netmap["GND"])
-    z.SetLocalClearance(MM(mod.CLEARANCE + 0.2))
-    z.SetMinThickness(MM(0.8))
+    z.SetLocalClearance(MM(0.20 if is_2l else (mod.CLEARANCE + 0.2)))
+    z.SetMinThickness(MM(0.20 if is_2l else 0.8))
     z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+    z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     ol = z.Outline()
     ol.NewOutline()
     for x, y in inset(outline(mod), mod.EDGE_CLEARANCE):
         ol.Append(MM(x), MM(y))
     board.Add(z)
+    # power pours from the board data: POWER_POURS = [(net, layer, [(x, y), ...], priority), ...] (over the GND fill)
+    lid = {"F.Cu": pcbnew.F_Cu, "B.Cu": pcbnew.B_Cu}
+    for net, layer, poly, prio in getattr(mod, "POWER_POURS", []):
+        if net not in netmap:
+            continue
+        p = pcbnew.ZONE(board)
+        p.SetLayer(lid[layer])
+        p.SetNet(netmap[net])
+        p.SetAssignedPriority(prio)
+        p.SetLocalClearance(MM(0.20))
+        p.SetMinThickness(MM(0.25))
+        p.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+        p.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+        po = p.Outline()
+        po.NewOutline()
+        for x, y in poly:
+            po.Append(MM(x), MM(y))
+        board.Add(p)
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 
 
@@ -342,6 +409,8 @@ def state(board, mod, out_dir):
     d["label_size"] = getattr(mod, "LABEL_SIZE", 1.2)
     d["fill"] = []                                             # KiCad's real GND fill (outlines, mm) for the repair pass
     for z in board.Zones():
+        if z.GetIsRuleArea() or z.GetLayer() != pcbnew.B_Cu:
+            continue
         polys = z.GetFilledPolysList(pcbnew.B_Cu)
         for k in range(polys.OutlineCount()):
             o = polys.Outline(k)
@@ -497,7 +566,7 @@ def apply(mod, out_dir):
           f"{len(routes.get('airwires', []))} air wires -> {path}")
 
 
-def read(pcb_path, out_json):
+def read(pcb_path, out_json, layers=1):
     """what a board edited by hand in KiCad really holds (board frame: mm from the outline's top-left corner): outline
     size + origin, every footprint with its pads, and the F.Cu wire links. The export uses it instead of the data file."""
     board = pcbnew.LoadBoard(pcb_path)
@@ -520,8 +589,9 @@ def read(pcb_path, out_json):
                           "nets": {pd.GetNumber(): pd.GetNetname() for pd in fpads if pd.GetNetname()},
                           "pads": [P(pd.GetPosition()) for pd in fpads]})
     # one wire link = F.Cu pieces joined end to end (a link drawn in several pieces is still one wire)
+    # (only on a single-sided board: on a 2-layer board F.Cu tracks are ordinary copper, not links)
     fcu = [(t.GetNetname(), P(t.GetStart()), P(t.GetEnd())) for t in board.GetTracks()
-           if t.GetClass() == "PCB_TRACK" and t.GetLayer() == pcbnew.F_Cu]
+           if t.GetClass() == "PCB_TRACK" and t.GetLayer() == pcbnew.F_Cu and layers < 2]
     key = lambda q: (round(q[0], 2), round(q[1], 2))
     group = list(range(len(fcu)))
     def root(i):
@@ -555,7 +625,7 @@ def read(pcb_path, out_json):
 if __name__ == "__main__":
     step = sys.argv[1]
     if step == "read":
-        read(sys.argv[2], sys.argv[3])
+        read(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 1)
         sys.exit()
     board_py, out_dir = sys.argv[2:4]
     m = load_board_module(board_py)

@@ -279,7 +279,7 @@ def _build_carriage_pod_full() -> bd.Part:
         with bd.Locations(((gb_x0 + gb_x1) / 2, T.GB_FACE_Y, T.GB_Z_CENTER)):
             bd.Box(gb_x1 - gb_x0, M.GB_H + clr + 1.0, M.GB_L + 2 * clr, align=(bd.Align.CENTER, bd.Align.MIN, bd.Align.CENTER), mode=bd.Mode.SUBTRACT)
         with bd.Locations(bd.Location((T.PINION_X, T.GB_FACE_Y + 0.2, T.PINION_Z), (90, 0, 0))):
-            bd.Cylinder(radius=6.5, height=2.2, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+            bd.Cylinder(radius=7.1, height=2.6, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
             bd.Hole(radius=4.0, depth=6.0)
         for sx in (-1, 1):
             for sz in (-1, 1):
@@ -289,11 +289,11 @@ def _build_carriage_pod_full() -> bd.Part:
                     bd.Hole(radius=1.7, depth=6.0)
         with bd.Locations(bd.Location((T.GB_X_CENTER, T.GB_FACE_Y + 0.2, T.GB_Z_CENTER + 2.5), (90, 0, 0))):
             with bd.BuildSketch():
-                bd.SlotOverall(16.0, 6.0, rotation=0)
-            bd.extrude(amount=1.7, mode=bd.Mode.SUBTRACT)
+                bd.SlotOverall(18.5, 6.8, rotation=0)
+            bd.extrude(amount=2.8, mode=bd.Mode.SUBTRACT)
         for sx, sz in ((-13.5, -20.5), (13.5, -20.5), (13.5, 20.5), (-13.5, 11.0)):
             with bd.Locations(bd.Location((T.GB_X_CENTER + sx, T.GB_FACE_Y + 0.2, T.GB_Z_CENTER + sz), (90, 0, 0))):
-                bd.Cylinder(radius=1.8, height=1.4, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
+                bd.Cylinder(radius=2.2, height=2.0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
         with bd.Locations(bd.Location((T.PINION_X, T.GB_FACE_Y + M.GB_H - 0.2, T.PINION_Z), (-90, 0, 0))):
             bd.Cylinder(radius=6.5, height=1.8, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN), mode=bd.Mode.SUBTRACT)
 

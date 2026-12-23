@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Smart pre-commit hook: runs only the CAD / sim3d checks affected by staged files.
+# Enable once per clone: `make hooks` (or `git config core.hooksPath .githooks`).
+# Bypass if needed: `SKIP_HOOKS=1 git commit ...`
+set -euo pipefail
+
+if [[ "${SKIP_HOOKS:-0}" == "1" ]]; then
+  echo "[pre-commit] SKIP_HOOKS=1 set; skipping checks."
+  exit 0
+fi
+
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
+if [[ -z "$STAGED" ]]; then
+  exit 0
+fi
+
+need_check_pod=0
+need_crossing=0
+need_legs=0
+need_body=0
+need_full=0
+need_compartment=0
+need_forklift=0
+need_sim=0
+
+while IFS= read -r f; do
+  case "$f" in
+    cad/params*.py|cad/engrave_auto.py|cad/build_t_slot_option1.py|cad/build_4632_370*.py|cad/build_td8125mg.py|cad/build_openbuilds_gantry.py|cad/build_t_slot_swivel_carriage.py|cad/build_rail_racks_option1.py)
+      need_check_pod=1; need_crossing=1; need_forklift=1 ;;
+    cad/build_option1_crossing.py)
+      need_crossing=1; need_forklift=1 ;;
+    cad/build_option1_dual_legs.py)
+      need_legs=1; need_forklift=1 ;;
+    cad/build_option1_body.py)
+      need_body=1; need_forklift=1 ;;
+    cad/build_option1_full.py)
+      need_full=1; need_forklift=1 ;;
+    cad/build_objects_compartment.py)
+      need_compartment=1; need_forklift=1 ;;
+    cad/build_pcb_mounts.py|cad/build_forklift_robot_full.py)
+      need_forklift=1 ;;
+    sim3d/src/*|sim3d/config/*|sim3d/tests/*|sim3d/xmake.lua)
+      need_sim=1 ;;
+  esac
+done <<< "$STAGED"
+
+tasks=()
+(( need_check_pod ))   && tasks+=("check-pod")
+(( need_crossing ))    && tasks+=("build-crossing")
+(( need_legs ))        && tasks+=("build-legs")
+(( need_body ))        && tasks+=("build-body")
+(( need_full ))        && tasks+=("build-full")
+(( need_compartment )) && tasks+=("build-compartment")
+(( need_forklift ))    && tasks+=("build-forklift")
+(( need_sim ))         && tasks+=("sim-test" "sim-check" "diag-test")
+
+if (( ${#tasks[@]} == 0 )); then
+  exit 0
+fi
+
+echo "[pre-commit] Staged changes require: ${tasks[*]}"
+for t in "${tasks[@]}"; do
+  echo "[pre-commit] -> pixi run $t"
+  pixi run "$t"
+done
+echo "[pre-commit] All required checks passed."

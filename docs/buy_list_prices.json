@@ -237,5 +237,20 @@
     "rs": 240,
     "src": "estimate, 8 terminals at ~Rs 30",
     "est": true
+  },
+  "H73": {
+    "rs": 18000,
+    "src": "estimate: Seeed Fusion PCBA ~USD 60 for 2 assembled boards, before any coupon",
+    "est": true
+  },
+  "H74": {
+    "rs": 1500,
+    "src": "estimate: Seeed Fusion 5 bare 2-layer PCBs ~USD 5",
+    "est": true
+  },
+  "H72": {
+    "rs": 1200,
+    "src": "estimate: 4 x 14-pin XH sockets + plugs + crimps",
+    "est": true
   }
 }

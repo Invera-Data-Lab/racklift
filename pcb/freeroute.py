@@ -31,16 +31,18 @@ def find_jar():
 
 def tune_dsn(src, dst, mod, boundary=None):
     t = open(src).read()
-    # single-sided: the router only sees B.Cu (the top layer and every top-side pad shape are taken out)
-    t = re.sub(r"\(layer F\.Cu\n\s+\(type signal\)\n\s+\(property\n\s+\(index 0\)\n\s+\)\n\s+\)\n\s+", "", t, count=1)
-    t = t.replace("(index 1)", "(index 0)", 1)
-    # a top-only SMD padstack ([T]) belongs to a part flipped onto the copper side (placed "back"): Freerouting mirrors
-    # it to the other side, which on a 1-layer board is B.Cu again; so keep its shape, on B.Cu, instead of deleting it
-    t = re.sub(r"\(padstack ([^\n]*\[T\][^\n]*)\n(.*?)\(attach off\)",
-               lambda m: "(padstack " + m.group(1) + "\n" + m.group(2).replace("F.Cu", "B.Cu") + "(attach off)", t, flags=re.S)
-    t = re.sub(r"\n\s+\(keepout \"\" \(circle F\.Cu [^)]*\)\)", "", t)   # mounting-hole keepouts on the removed layer
-    t = re.sub(r"\n\s+\(shape \([a-z]+ F\.Cu [^\n]*\)", "", t)
-    t = re.sub(r'\(via "Via\[0-1\]_600:300_um"\)', "", t)
+    layers = int(getattr(mod, "LAYERS", 1))
+    if layers < 2:
+        # single-sided: the router only sees B.Cu (the top layer and every top-side pad shape are taken out)
+        t = re.sub(r"\(layer F\.Cu\n\s+\(type signal\)\n\s+\(property\n\s+\(index 0\)\n\s+\)\n\s+\)\n\s+", "", t, count=1)
+        t = t.replace("(index 1)", "(index 0)", 1)
+        # a top-only SMD padstack ([T]) belongs to a part flipped onto the copper side (placed "back"): Freerouting mirrors
+        # it to the other side, which on a 1-layer board is B.Cu again; so keep its shape, on B.Cu, instead of deleting it
+        t = re.sub(r"\(padstack ([^\n]*\[T\][^\n]*)\n(.*?)\(attach off\)",
+                   lambda m: "(padstack " + m.group(1) + "\n" + m.group(2).replace("F.Cu", "B.Cu") + "(attach off)", t, flags=re.S)
+        t = re.sub(r"\n\s+\(keepout \"\" \(circle F\.Cu [^)]*\)\)", "", t)   # mounting-hole keepouts on the removed layer
+        t = re.sub(r"\n\s+\(shape \([a-z]+ F\.Cu [^\n]*\)", "", t)
+        t = re.sub(r'\(via "Via\[0-1\]_600:300_um"\)', "", t)
     um = lambda mm: str(int(round(mm * 1000)))
     clear = um(mod.CLEARANCE)
     # Freerouting keeps track centres inside the outline: shrink it so every track stays EDGE_CLEARANCE from the edge
@@ -55,7 +57,8 @@ def tune_dsn(src, dst, mod, boundary=None):
     m = re.search(r"\(class kicad_default (.*?)\n\s+\(circuit", t, re.S)
     nets = m.group(1).split()
     by_w = {}
-    for n in nets:
+    for raw_n in nets:
+        n = raw_n.strip('"')
         by_w.setdefault(mod.NET_W.get(n, mod.SIGNAL_W), []).append(n)
     start = t.index("(class kicad_default")
     end = t.index("(wiring")
@@ -70,7 +73,8 @@ def tune_dsn(src, dst, mod, boundary=None):
 
 def main():
     board_py, work = sys.argv[1], sys.argv[2]
-    passes = sys.argv[sys.argv.index("--passes") + 1] if "--passes" in sys.argv else "100"
+    passes = sys.argv[sys.argv.index("--passes") + 1] if "--passes" in sys.argv else "12"
+    threads = sys.argv[sys.argv.index("--mt") + 1] if "--mt" in sys.argv else "0"
     spec = importlib.util.spec_from_file_location("board_data", board_py)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -78,16 +82,17 @@ def main():
     if not jar:
         raise SystemExit("Freerouting not found: set FREEROUTING_JAR or put freerouting-*.jar in pcb/tools/")
     src = os.path.join(work, mod.NAME + ".dsn")
-    dsn = os.path.join(work, mod.NAME + "_1layer.dsn")
+    layers = int(getattr(mod, "LAYERS", 1))
+    dsn = os.path.join(work, f"{mod.NAME}_{layers}layer.dsn")
     ses = os.path.join(work, mod.NAME + ".ses")
     pj = os.path.join(work, "pads.json")
     tune_dsn(src, dsn, mod, json.load(open(pj)).get("boundary") if os.path.isfile(pj) else None)
     if os.path.exists(ses):
         os.remove(ses)
-    # never neck a track below the board's signal width (Freerouting's fallback default is 150 um: far too thin to etch)
-    neck = str(int(round(mod.SIGNAL_W * 1000)))
+    # Keep neck width >= 0.25 mm on 2-layer boards (fits 0.5 mm QFN & SOT-23-5/6 pads while blocking 0.15 mm power runs)
+    neck = str(int(round((0.25 if layers >= 2 else mod.SIGNAL_W) * 1000)))
     r = subprocess.run(["java", "-Djava.awt.headless=true", "-jar", jar, "-de", dsn, "-do", ses,
-                        f"--router.autorouter.max_passes={passes}", f"--router.neck_width_um={neck}",
+                        "-mp", passes, "-mt", threads, f"--router.neck_width_um={neck}",
                         "--gui.enabled=false"], capture_output=True, text=True, timeout=1800)
     log = r.stdout + r.stderr
     open(os.path.join(work, "freerouting.log"), "w").write(log)

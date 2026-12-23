@@ -38,6 +38,34 @@ def run(cmd, **kw):
     return r
 
 
+def add_art(mod, board_py, kpcb):
+    """BRAND_ART = "<file>" next to the board data: KiCad S-expression drawings (logo, credits on the silkscreen) put
+    into the board file, so a --regenerate never loses them"""
+    name = getattr(mod, "BRAND_ART", None)
+    if not name:
+        return
+    art = "".join(ln for ln in open(os.path.join(os.path.dirname(board_py), name)) if not ln.startswith(";;"))
+    t = open(kpcb).read().rstrip()
+    assert t.endswith(")"), "unexpected board file end"
+    open(kpcb, "w").write(t[:-1] + art + "\n)\n")
+    print(f"brand art: {art.count('(gr_')} items from {name}")
+
+
+def set_rules(pro, mod):
+    """the project's Default net class = the board data's CLEARANCE / SIGNAL_W, so KiCad's DRC checks the real rules"""
+    if not os.path.isfile(pro):
+        return
+    d = json.load(open(pro))
+    for c in d.get("net_settings", {}).get("classes", []):
+        if c.get("name") == "Default":
+            c["clearance"] = mod.CLEARANCE
+            c["track_width"] = mod.SIGNAL_W
+    rules = d.get("board", {}).get("design_settings", {}).get("rules", {})
+    rules["min_clearance"] = min(rules.get("min_clearance", mod.CLEARANCE), mod.CLEARANCE)
+    rules["min_track_width"] = min(rules.get("min_track_width", mod.SIGNAL_W), mod.SIGNAL_W)
+    json.dump(d, open(pro, "w"), indent=2)
+
+
 def main():
     board_py = os.path.abspath(sys.argv[1])
     extra = sys.argv[2:]
@@ -58,6 +86,7 @@ def main():
         return
 
     run([KPY, os.path.join(HERE, "build_pcb.py"), "build", board_py, work])
+    set_rules(os.path.join(work, mod.NAME + ".kicad_pro"), mod)
     sys.path.insert(0, HERE)
     from freeroute import find_jar
     drc = lambda name: run([CLI, "pcb", "drc", "--format", "json", "--severity-error", "--severity-warning", "-o", os.path.join(work, name), pcb])
@@ -72,18 +101,29 @@ def main():
         json.dump(routes, open(os.path.join(work, "routes.json"), "w"), indent=1)
         run([KPY, os.path.join(HERE, "build_pcb.py"), "apply", board_py, work])
     elif find_jar() and "--own-router" not in extra:
-        # Freerouting on B.Cu only, KiCad imports it + fills GND, DRC lists what is left, our router joins that with
-        # wire links and places the copper labels, KiCad adds them and refills
+        layers = int(getattr(mod, "LAYERS", 1))
         r = run([sys.executable, os.path.join(HERE, "freeroute.py"), board_py, work])
         print(r.stdout.strip())
         run([KPY, os.path.join(HERE, "build_pcb.py"), "ses", board_py, work])
-        drc("drc_pre.json")
-        r = run([sys.executable, os.path.join(HERE, "route1layer.py"), work, "--repair"])
-        print(r.stdout.strip().splitlines()[-1])
-        run([KPY, os.path.join(HERE, "build_pcb.py"), "finish", board_py, work])
-        routes = json.load(open(os.path.join(work, "repair.json")))
-        routes["router"] = "Freerouting (B.Cu only) + wire links"
-        routes["segments"] = json.load(open(os.path.join(work, "state.json")))["segments"] + routes["segments"]
+        if layers >= 2:
+            # Dual-layer: F.Cu + B.Cu + vias handled natively by Freerouting (no top-side wire-link repair pass)
+            if getattr(mod, "POWER_FINISH", None):
+                # wide power copper + F.Cu GND pour + stitching vias (pcb/power_finish.py), each step checked by DRC
+                r = subprocess.run([KPY, os.path.join(HERE, "power_finish.py"), board_py, pcb], capture_output=True, text=True)
+                print("\n".join(ln for ln in r.stdout.splitlines() if ln.strip()))
+            st = json.load(open(os.path.join(work, "state.json")))
+            routes = {"segments": st["segments"], "hops": [], "airwires": [],
+                      "router": "Freerouting (2-layer F.Cu + B.Cu + vias)"}
+        else:
+            # Freerouting on B.Cu only, KiCad imports it + fills GND, DRC lists what is left, our router joins that with
+            # wire links and places the copper labels, KiCad adds them and refills
+            drc("drc_pre.json")
+            r = run([sys.executable, os.path.join(HERE, "route1layer.py"), work, "--repair"])
+            print(r.stdout.strip().splitlines()[-1])
+            run([KPY, os.path.join(HERE, "build_pcb.py"), "finish", board_py, work])
+            routes = json.load(open(os.path.join(work, "repair.json")))
+            routes["router"] = "Freerouting (B.Cu only) + wire links"
+            routes["segments"] = json.load(open(os.path.join(work, "state.json")))["segments"] + routes["segments"]
     else:
         tries = extra[extra.index("--tries") + 1] if "--tries" in extra else "10"
         r = run([sys.executable, os.path.join(HERE, "route1layer.py"), work, "--tries", tries] + (["--gnd-first"] if "--gnd-first" in extra else []))
@@ -95,6 +135,7 @@ def main():
     os.makedirs(kdir, exist_ok=True)
     shutil.copy(pcb, kpcb)                                   # the editable copy
     run([KPY, os.path.join(HERE, "place_labels.py"), board_py, kpcb])   # copper labels beside their parts, small silkscreen
+    add_art(mod, board_py, kpcb)
     pro = os.path.join(work, mod.NAME + ".kicad_pro")
     if os.path.isfile(pro):
         shutil.copy(pro, os.path.join(kdir, mod.NAME + ".kicad_pro"))
@@ -144,6 +185,8 @@ def check_modules(mod, pads_json):
 
 def export(mod, pcb, out, work, routes):
     """DRC + dashboard exports of a finished board file (generated, or edited by hand in KiCad)."""
+    if getattr(mod, "MPN", None):                            # PCBA order files (BOM + pick-and-place)
+        print(run([KPY, os.path.join(HERE, "export_assembly.py"), mod.__file__, pcb, out]).stdout.strip())
     board_py_dir = os.path.dirname(pcb)
     if routes is None:
         rj = os.path.join(board_py_dir, "routing.json")
@@ -164,7 +207,7 @@ def export(mod, pcb, out, work, routes):
     gdir = os.path.join(work, "gerbers")
     shutil.rmtree(gdir, ignore_errors=True)
     os.makedirs(gdir)
-    run([CLI, "pcb", "export", "gerbers", "--layers", "B.Cu,F.Cu,F.SilkS,B.Mask,F.Mask,Edge.Cuts", "-o", gdir + "/", pcb])
+    run([CLI, "pcb", "export", "gerbers", "--layers", "B.Cu,F.Cu,F.SilkS,B.SilkS,F.Paste,B.Mask,F.Mask,Edge.Cuts", "-o", gdir + "/", pcb])
     run([CLI, "pcb", "export", "drill", "-o", gdir + "/", pcb])
     with zipfile.ZipFile(os.path.join(out, mod.NAME + "_gerbers.zip"), "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(os.listdir(gdir)):
@@ -175,7 +218,7 @@ def export(mod, pcb, out, work, routes):
     if "edited" in routes.get("router", ""):
         # a hand-edited board: parts, pads, size and wire links come from the board itself, not from the data file
         rj = os.path.join(work, "board_read.json")
-        run([KPY, os.path.join(HERE, "build_pcb.py"), "read", pcb, rj])
+        run([KPY, os.path.join(HERE, "build_pcb.py"), "read", pcb, rj, str(getattr(mod, "LAYERS", 1))])
         edited = json.load(open(rj))
         json.dump({"pads": edited["pads"]}, open(os.path.join(work, "pads_edited.json"), "w"))
         routes["hops"] = edited["hops"]

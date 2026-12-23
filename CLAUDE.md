@@ -18,6 +18,11 @@
   The body (main) board (`pixi run pcb-body`, ESP32-S3 + TMC2209 + CAN carrier) is fully hand-routed: its J1 GPIOs are
   assigned in the order the parts sit round it so one layer routes with one wire link; a new pin there means re-planning
   that order (`docs/hardware/electronics.md` keeps the pin table).
+  A 2-layer board (`LAYERS = 2`, e.g. the REV O body board) that gives `POWER_FINISH` gets `pcb/power_finish.py` after
+  routing (power nets re-routed wide with every other track fixed, widened, F.Cu GND pour + power-pad and stitching vias,
+  each step DRC-checked); `pcb/power_check.py` then checks the copper that really feeds each power pin (`POWER_PATHS`,
+  `POWER_LOOPS`: DRC says nothing about current), and `pcb/export_assembly.py` writes the Seeed BOM / pick-and-place
+  from `MPN` / `DNP`. Never order a board that `power_check.py` flags.
 - `pixi run dashboard-static` (`sim/export_static.py`) writes a static copy of the dashboard (every page, its data and every
   3D model) to `sim/build/static_site`, for the `gh-pages` branch (GitHub Pages of Invera-Data-Lab/racklift, served under `/racklift/`). A new route
   in `view_dashboard.py` must be added to its page / API lists or reachable from them.
@@ -167,3 +172,4 @@ per-object overrides to `.3mf` files that undo them.
 - Fuzzy skin: off (Orca default). Never on gears, bearing seats, bores, clips or mating faces.
 - Design for printing: flat outer faces where a part has a print face (e.g. P02's back, P01's clamp half); a large gear
   is printed as its own part (e.g. P11 40T) and fixed with screws, not merged into a body.
+- Structural mounts, brackets, and enclosures must be at least 4.0 mm thick (5.0 mm for backing plates) so they cannot be bent by hand.
