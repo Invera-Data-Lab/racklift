@@ -99,6 +99,7 @@ private:
     double leg_mm(int i) const;                               // this leg's encoder in mm (enc_pol, counts/mm)
     double mean_mm() const;
     void servo_to(double pod_deg);                            // both legs, calibrated pulse widths
+    void release_servos();                                    // no pulses: both servos limp (a jammed one must not keep pushing)
     bool hall_present(int i) const;
     double hall_diff(int i) const;
     double hall_mean(int i) const;
@@ -131,6 +132,9 @@ private:
     double axis_origin_ = 0;                                  // x or z at ref_mm_
     double swivel_ = 0;
     bool servos_on_ = false;
+    enum class SwivelPhase { Wait, Turn, BackOff } swivel_phase_ = SwivelPhase::Wait;
+    double swivel_ready_t_ = -1e9;                            // after a jam: no swivel before this time
+    std::string jam_detail_;
     double fork_ = 0;
     bool carrying_ = false;
     std::vector<double> crossing_deg_;

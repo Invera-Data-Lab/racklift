@@ -44,6 +44,11 @@ void Controller::servo_to(double pod_deg) {
         hal_.set_servo_us(i == 0 ? H1 : H2, cal_.servo_us0[i] + (cal_.servo_us90[i] - cal_.servo_us0[i]) * pod_deg / 90.0);
     servos_on_ = true;
 }
+void Controller::release_servos() {
+    hal_.set_servo_us(H1, 0.0);
+    hal_.set_servo_us(H2, 0.0);
+    servos_on_ = false;
+}
 double Controller::hall_mean(int i) const {
     const Leg l = i == 0 ? H1 : H2;
     return 0.5 * (hal_.hall_v(l, 0) + hal_.hall_v(l, 1));
@@ -96,6 +101,8 @@ void Controller::raise(const char* code, const std::string& detail) {
 }
 
 void Controller::stop() {
+    // stopped or failed while the servos turn: they may be jammed, so never leave them pushing
+    if (!steps_.empty() && (steps_.front().kind == Step::Swivel || steps_.front().kind == Step::CalServo)) release_servos();
     tasks_.clear();
     steps_.clear();
     demo_loop_ = false;
@@ -307,9 +314,19 @@ bool Controller::run_step(Step& s, bool first) {
     }
     case Step::Swivel: {
         const int pos = s.target > 45.0 ? 1 : 0;
-        if (first) {
+        if (first) swivel_phase_ = SwivelPhase::Wait;
+        if (swivel_phase_ == SwivelPhase::BackOff) {          // jammed: went back to the start angle, now let go
+            if (hal_.now_s() - step_t0_ < cfg_.swivel.move_time(s.target - swivel_) + 0.25) return false;
+            release_servos();
+            swivel_ready_t_ = hal_.now_s() + cfg_.swivel.jam_cooldown_s;
+            raise("SWV-201", jam_detail_);
+            return false;
+        }
+        if (swivel_phase_ == SwivelPhase::Wait) {
+            if (hal_.now_s() < swivel_ready_t_) return false;     // a jam just now: let the servos and their supply cool
             if (!hall_present(0) || !hall_present(1)) { raise("HAL-301", "swivel refused: not parked on the crossings"); return false; }
             servo_to(s.target);
+            swivel_phase_ = SwivelPhase::Turn;
             step_t0_ = hal_.now_s();
             for (int i = 0; i < 2; ++i)                       // start the debouncers from the switches' present state
                 for (int k = 0; k < 2; ++k) {
@@ -331,7 +348,10 @@ bool Controller::run_step(Step& s, bool first) {
             std::string legs;
             for (int i = 0; i < 2; ++i)
                 if (!hal_.swivel_switch(i == 0 ? H1 : H2, pos)) legs += legs.empty() ? (i == 0 ? "H1" : "H2") : (i == 0 ? " H1" : " H2");
-            raise("SWV-201", legs + fmt(" did not reach %.0f deg", s.target));
+            jam_detail_ = legs + fmt(" did not reach %.0f deg; servos released, next swivel after %.0f s", s.target, cfg_.swivel.jam_cooldown_s);
+            servo_to(swivel_);                                // one try to free it: back to where it came from
+            swivel_phase_ = SwivelPhase::BackOff;
+            step_t0_ = hal_.now_s();
             return false;
         }
         swivel_ = s.target;

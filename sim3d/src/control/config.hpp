@@ -36,6 +36,7 @@ struct SwivelConfig {
     double servo_s_per_60deg = 0.16;                        // TD-8125MG at 6 V (servo output)
     double gear_ratio = 2.0;                                // 20T servo : 40T pod
     double settle_s = 0.25;
+    double jam_cooldown_s = 30.0;                           // no new swivel for this long after a jam (2 stalled servos: 6 A on a 5 A supply)
     double move_time(double pod_deg) const { return std::abs(pod_deg) / 60.0 * servo_s_per_60deg * gear_ratio + settle_s; }
 };
 

@@ -20,6 +20,9 @@ public:
     double duty[2] = {0, 0}, enc = 0, drive_scale = 1.0, h2_slip = 1.0;   // h2_slip < 1: H2's pinion slips
     bool load_on = false, fork_max_broken = false, h2_hall_broken = false, node2_down = false;
     double supply = 14.8, motor_temp = 30.0;   // 4S pack, nominal
+    double jam_at = 1e9;                       // the pods cannot turn past this angle (something in the way)
+    bool jam_solid = false;                    // ... nor turn back
+    double servo_us[2] = {0, 0}, servo_stall_s = 0, servo_push_s = 0;   // total / present time a powered servo pushes against the jam
     int load_bay = 0; double load_z = 0;                // where the load rests when not carried
     Config cfg;
 
@@ -28,7 +31,7 @@ public:
     long drive_encoder(Leg leg) const override { return std::lround(leg == H1 ? enc : enc * h2_slip); }
     double motor_current_a(Leg leg) const override { return std::abs(duty[leg]) * 0.6; }
     double motor_temp_c(Leg) const override { return motor_temp; }
-    void set_servo_us(Leg, double us) override { if (us > 0) swivel_cmd = (us - cfg.servo_us_at_0) / cfg.servo_us_per_pod_deg; }
+    void set_servo_us(Leg leg, double us) override { servo_us[leg] = us; if (us > 0) swivel_cmd = (us - cfg.servo_us_at_0) / cfg.servo_us_per_pod_deg; }
     bool swivel_switch(Leg, int pos) const override { return std::abs(swivel - (pos ? 90.0 : 0.0)) < 3.0; }
     double hall_v(Leg leg, int ic) const override {     // 49E pair over the nearest crossing's magnet
         if (leg == H2 && h2_hall_broken) return 2.5;
@@ -56,7 +59,12 @@ public:
             if (horiz) x += v * dt; else z += v * dt;
             enc += v * dt * cfg.drive.counts_per_mm();
         }
-        swivel += std::clamp(swivel_cmd - swivel, -200 * dt, 200 * dt);
+        const bool powered = servo_us[0] > 0 || servo_us[1] > 0;
+        double turn = powered ? std::clamp(swivel_cmd - swivel, -200 * dt, 200 * dt) : 0.0;
+        if (swivel >= jam_at && (turn > 0 || jam_solid)) turn = 0;
+        swivel += turn;
+        servo_push_s = powered && turn == 0 && std::abs(swivel_cmd - swivel) > 1.0 ? servo_push_s + dt : 0.0;
+        if (servo_push_s > 0) servo_stall_s += dt;
         fork_steps_now += std::clamp(fork_target - fork_steps_now, -fork_rate * dt, fork_rate * dt);
         // load: picked when the tines are in and the robot lifts above the rest height; placed on the way down
         bool tines_in = fork_mm() > cfg.rack.fork_reach - 2;
@@ -182,6 +190,48 @@ int main() {
         h.motor_temp = 50.0;
         bool done = run(c, h, 60, [&] { return c.idle() || c.status().mode == "fault"; });
         check(done && std::abs(h.z - cfg.rack.shelves_z[1]) < 1.0, "cooled down: the move finishes");
+    }
+    for (bool solid : {false, true}) {   // 10. a jammed swivel must not leave the servos pushing (3 A each: the 6 V converter overheats)
+        const std::string kind = solid ? "solid jam" : "one-way jam";
+        FakeHal h(cfg);
+        h.jam_at = 30.0;
+        h.jam_solid = solid;
+        Controller c(h, cfg);
+        c.go_to(1, 0);
+        run(c, h, 60, [&] { return c.status().mode == "fault"; });
+        check(c.status().fault.find("SWV-201") != std::string::npos, kind + " raises a fault: " + c.status().fault);
+        run(c, h, 60, [&] { return false; });              // nobody presses anything for a minute
+        char buf[96];
+        std::snprintf(buf, sizeof buf, ": servos pushed %.1f s in total, still pushing: %s", h.servo_stall_s, h.servo_push_s > 0 ? "YES" : "no");
+        check(h.servo_push_s == 0 && h.servo_stall_s < 4.0, kind + buf);
+        if (!solid) check(std::abs(h.swivel) < 3.0, "one-way jam: the legs went back to where they came from");
+    }
+    {   // 11. after a jam the next swivel waits for the servos and the converter to cool, then works
+        FakeHal h(cfg);
+        h.jam_at = 30.0;
+        Controller c(h, cfg);
+        c.go_to(1, 0);
+        run(c, h, 60, [&] { return c.status().mode == "fault"; });
+        const double t_jam = h.t;
+        h.jam_at = 1e9;                                     // the operator frees it, presses RESET and tries again at once
+        c.clear_fault();
+        c.go_to(1, 0);
+        run(c, h, 120, [&] { return h.swivel > 45.0; });
+        const double waited = h.t - t_jam;
+        const bool done = run(c, h, 120, [&] { return c.idle() || c.status().mode == "fault"; });
+        char buf[96];
+        std::snprintf(buf, sizeof buf, "after a jam the next swivel waits (%.0f s) and then finishes", waited);
+        check(waited > 25.0 && done && c.status().mode == "idle", buf);
+    }
+    {   // 12. STOP during a jammed swivel also releases the servos
+        FakeHal h(cfg);
+        h.jam_at = 30.0;
+        Controller c(h, cfg);
+        c.go_to(1, 0);
+        run(c, h, 60, [&] { return h.servo_push_s > 0.3; });
+        c.stop();
+        run(c, h, 10, [&] { return false; });
+        check(h.servo_push_s == 0, "STOP during a jam releases the servos");
     }
     std::printf("\n%s (%d failed)\n", failures ? "TESTS FAILED" : "ALL TESTS PASSED", failures);
     return failures ? 1 : 0;
