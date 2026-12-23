@@ -10,8 +10,12 @@ down so nothing overlaps), every link as a
 coloured curve (hover a box or a link to pick it out), and under the diagram a table of every part with what it needs
 and what it connects to, plus the parts that are not on the shopping list yet (sl "new: ..." or "proposed: ...").
 
+Under the diagram it shows the board's test plots (BOARD_TESTS: plots.json + PNGs, drawn by that folder's make_plots.py),
+sent inside /api/circuit so the static copy needs no extra files.
+
 How to use: `from view_circuit import CIRCUIT_HTML, read_circuit`.
 """
+import base64
 import json
 import os
 import re
@@ -19,6 +23,7 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 CIRCUIT_JSON = os.path.join(HERE, "..", "docs", "hardware", "circuit.json")
 IMAGES = os.path.join(HERE, "..", "docs", "buy_list_images.json")
+BOARD_TESTS = os.path.join(HERE, "..", "pcb", "body_board_O4", "plots")
 
 
 def _attach_images(data: dict) -> dict:
@@ -67,6 +72,18 @@ def _expand_copies(data: dict) -> dict:
     return {**data, "groups": groups, "parts": parts, "links": links}
 
 
+def _board_tests() -> dict:
+    """the board's test plots (plots.json) with each PNG as a data URL; {} when they have not been made."""
+    try:
+        tests = json.load(open(os.path.join(BOARD_TESTS, "plots.json"), encoding="utf-8"))
+        for it in tests["items"]:
+            with open(os.path.join(BOARD_TESTS, it["file"]), "rb") as f:
+                it["src"] = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+        return tests
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
 def read_circuit() -> bytes:
     """docs/hardware/circuit.json as bytes (copies expanded), with an error field if it is missing or broken."""
     try:
@@ -77,6 +94,7 @@ def read_circuit() -> bytes:
         missing = [f"{a} -> {b}" for a, b, *_ in data.get("links", []) if a not in data["parts"] or b not in data["parts"]]
         if missing:
             data["error"] = "links to unknown parts: " + ", ".join(missing)
+        data["tests"] = _board_tests()
     return json.dumps(data).encode()
 
 
@@ -112,13 +130,16 @@ CIRCUIT_HTML = r"""<!doctype html>
   .code { font: 600 11.5px ui-monospace, Menlo, monospace; color: #7dd3fc; } .code.new { color: #fbbf24; }
   td img.tn { width: 44px; height: 44px; object-fit: contain; background: #f8fafc; border-radius: 5px; float: left; margin: 0 9px 4px 0; }
   #bus svg { margin-top: 4px; } #bus ul { margin: 8px 0 0; padding-left: 18px; color: #cbd5e1; font-size: 12.5px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 12px; padding: 0; list-style: none; font-size: 12.5px; color: #cbd5e1; }
+  .plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); gap: 16px; } .plots figure { margin: 0; }
+  .plots img { width: 100%; height: auto; display: block; border-radius: 8px; background: #fff; } .plots figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; } .plots b { color: var(--text); }
   .err { color: #f87171; padding: 30px; } .note { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
 </style></head>
 <body>
 <header><h1><i class="ph ph-circuitry"></i> Circuit</h1><span class="sub">block diagram: what each part needs · pins in docs/hardware/electronics.md</span><button class="btn on" id="toggleBadges" type="button">Wire badges</button><div class="legend" id="legend"></div></header>
 <div class="wrap"><svg id="svg"></svg>
 <p class="note">Hover a part or a line to pick it out. Amber IDs are parts that are not on the shopping list yet.</p>
-<div id="bus"></div><div id="todo"></div><h2>What each part needs</h2><table id="tbl"></table></div>
+<div id="tests"></div><div id="bus"></div><div id="todo"></div><h2>What each part needs</h2><table id="tbl"></table></div>
 <div id="tip"></div>
 <script type="module">
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -294,6 +315,12 @@ if (D.bus) {
     nd.msgs.forEach((m, j) => { s += `<text x="${x + 12}" y="${wy(3) + 52 + j * 15}" fill="#a9b6c8" font-size="11">· ${esc(m)}</text>`; });
   });
   document.getElementById('bus').innerHTML = `<h2>${esc(B.title)}</h2><svg viewBox="0 0 1700 ${H2}">${s}</svg><ul>${B.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+}
+// test plots of the board (pcb/body_board_O4/plots)
+if (D.tests?.items) {
+  const T = D.tests;
+  document.getElementById('tests').innerHTML = `<h2 id="board-tests">${esc(T.title)}</h2><p class="note">${esc(T.note)}</p><ul class="facts">${T.facts.map((x) => `<li>✓ ${esc(x)}</li>`).join('')}</ul>
+    <div class="plots">${T.items.map((x) => `<figure><img src="${x.src}" alt="${esc(x.title + ': ' + x.text)}"><figcaption><b>${esc(x.title)}.</b> ${esc(x.text)}</figcaption></figure>`).join('')}</div>`;
 }
 const todo = Object.values(P).filter((p) => isNew(p.sl));
 if (todo.length) document.getElementById('todo').innerHTML = `<h2>Not on the shopping list yet</h2><table><tr><th>Part</th><th>To buy</th></tr>${

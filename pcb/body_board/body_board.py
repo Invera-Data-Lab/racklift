@@ -17,7 +17,7 @@ Kept from REV M/N: J4 coil order (OA1 OA2 OB1 OB2), R_PD15 on GPIO15, 0.5 W 1206
 
 NAME = "body_board"
 TITLE = "RackLift5 ASTIK"
-REV = "O"
+REV = "O4"   # O3 + 8 vias on the 6 V servo rail (one via carried all of it) + R_PD15 2.2k; tests: pcb/body_board_O4/
 LAYERS = 2
 BOARD_W, BOARD_H = 99.0, 96.0
 MOUNT_HOLES = [(4.0, 4.0), (95.0, 4.0), (4.0, 92.0), (95.0, 92.0)]
@@ -121,7 +121,7 @@ PARTS = [
         1: "V5_LOGIC", 2: "GND", 3: "V5_LOGIC", 5: "+3V3",
     }),
     ("C_LDO1", "c0805", "10uF", 42.0, 66.5, 0, {1: "V5_LOGIC", 2: "GND"}),
-    ("C_LDO2", "c1206", "22uF 25V", 42.0, 61.5, 0, {1: "+3V3", 2: "GND"}),
+    ("C_LDO2", "c1206", "22uF 25V", 45.25, 71.5, 270, {1: "+3V3", 2: "GND"}),
     ("C_LDO3", "c0805", "100nF", 36.5, 62.5, 0, {1: "+3V3", 2: "GND"}),
 
     ("R_LED", "r0805", "220R", 49.0, 50.5, 0, {1: "+3V3", 2: "LED_A"}),
@@ -191,7 +191,7 @@ PARTS = [
         6: "H2_MOT_A", 7: "GND", 8: "H2_MOT_B", 9: "GND",
     }),
     ("R_IL2", "r0805", "24k", 24.0, 65.0, 0, {1: "M2_ILIM", 2: "GND"}),
-    ("R_PD15", "r0805", "10k", 24.0, 61.5, 0, {1: "H2_IN2", 2: "GND"}),
+    ("R_PD15", "r0805", "2.2k", 24.0, 61.5, 0, {1: "H2_IN2", 2: "GND"}),
     ("C_M2", "c0805", "100nF", 16.0, 61.2, 0, {1: "VBAT", 2: "GND"}),
 
     # --- 5. BARE TMC2209-LA (EP3.35x3.35mm ThermalVias + 0.5W 1206 0.11R + FIXED J4 COIL ORDER!) ---
@@ -202,10 +202,10 @@ PARTS = [
         21: "M_OA2", 22: "VBAT", 23: "TMC_BRA", 24: "M_OA1", 26: "M_OB1", 27: "TMC_BRB",
         28: "VBAT", 29: "GND",
     }),
-    ("C_CP", "c0805", "22nF", 54.5, 17.5, 0, {1: "TMC_CPO", 2: "TMC_CPI"}),
-    ("C_VCP", "c0805", "100nF", 54.5, 20.5, 0, {1: "TMC_VCP", 2: "VBAT"}),
-    ("C_5VO", "c0805", "4.7uF", 54.5, 23.5, 0, {1: "TMC_5VOUT", 2: "GND"}),
-    ("C_TIO", "c0805", "100nF", 60.5, 27.5, 0, {1: "+3V3", 2: "GND"}),
+    ("C_CP", "c0805", "22nF", 57.9, 19.4, 270, {1: "TMC_CPO", 2: "TMC_CPI"}),
+    ("C_VCP", "c0805", "100nF", 58.0, 22.1, 180, {1: "TMC_VCP", 2: "VBAT"}),
+    ("C_5VO", "c0805", "4.7uF", 61.5, 24.5, 270, {1: "TMC_5VOUT", 2: "GND"}),
+    ("C_TIO", "c0805", "100nF", 66.04, 23.6, 0, {1: "+3V3", 2: "GND"}),
     ("R_VR1", "r0805", "10k", 66.0, 27.5, 0, {1: "+3V3", 2: "TMC_VREF"}),
     ("R_VR2", "r0805", "10k", 66.0, 30.5, 0, {1: "TMC_VREF", 2: "GND"}),
     ("R_SA", "r1206", "0.11R 0.5W", 71.5, 17.0, 0, {1: "TMC_BRA", 2: "GND"}),
@@ -233,19 +233,23 @@ PARTS = [
         21: "H1_S0", 22: "H1_S90", 23: "H2_S0", 24: "H2_S90",
         25: "FORK_HOME", 26: "FORK_REACH", 27: "BTN_EN",
     }),
-    ("C5", "c0805", "100nF", 71.5, 33.5, 0, {1: "+3V3", 2: "GND"}),
+    ("C5", "c0805", "100nF", 65.0, 39.75, 180, {1: "+3V3", 2: "GND"}),
     ("R_S1", "r0805", "10k", 80.5, 35.0, 0, {1: "H1_S0", 2: "+3V3"}),
     ("R_S2", "r0805", "10k", 80.5, 38.0, 0, {1: "H1_S90", 2: "+3V3"}),
     ("R_S3", "r0805", "10k", 80.5, 41.0, 0, {1: "H2_S0", 2: "+3V3"}),
     ("R_S4", "r0805", "10k", 80.5, 44.0, 0, {1: "H2_S90", 2: "+3V3"}),
 
     ("U_HX", "soic16", "HX711", 36.5, 40.5, 90, {
-        1: "+3V3", 3: "+3V3", 4: "GND", 5: "GND", 6: "HX_VBG",
+        1: "+3V3_LC", 3: "+3V3_LC", 4: "GND", 5: "GND", 6: "HX_VBG",
         7: "LC_AN", 8: "LC_AP", 11: "HX_SCK", 12: "HX_DT",
         14: "GND", 15: "GND", 16: "+3V3",
     }),
     ("C6", "c0805", "100nF", 36.5, 47.0, 0, {1: "HX_VBG", 2: "GND"}),
-    ("C7", "c0805", "100nF", 43.0, 46.5, 0, {1: "+3V3", 2: "GND"}),
+    ("C7", "c0805", "100nF", 33.75, 46.1, 270, {1: "+3V3_LC", 2: "GND"}),
+    # REV O3: filtered 3.3 V for the load cell (RF1 + CF1 -> +3V3_LC feeds only J5.1 and HX711 pins 1/3), C8 = HX711 DVDD
+    ("RF1", "r0805", "10R", 31.8, 50.85, 0, {1: "+3V3", 2: "+3V3_LC"}),
+    ("CF1", "c0805", "10uF", 31.9, 48.85, 180, {1: "+3V3_LC", 2: "GND"}),
+    ("C8", "c0805", "100nF", 30.2, 43.0, 270, {1: "+3V3", 2: "GND"}),
 
     # --- 7. DIVIDERS (VBAT + 49E WITH 100 nF RC FILTERS!), UNIVERSAL ENCODER CLAMPS, I2C PULL-UPS ---
     ("R3", "r0805", "100k", 27.5, 26.5, 0, {1: "VBAT", 2: "VSENSE"}),
@@ -303,7 +307,7 @@ PARTS = [
     }),
     # FIXED J4 stepper pinout: Coil A on pins 1-2 (OA1, OA2), Coil B on pins 3-4 (OB1, OB2)!
     ("J4", "xh4", "STEPPER OA1 OA2 OB1 OB2", 63.0, 7.0, 0, {1: "M_OA1", 2: "M_OA2", 3: "M_OB1", 4: "M_OB2"}),
-    ("J5", "xh4", "LOAD CELL E+ E- A+ A-", 36.5, 53.5, 0, {1: "+3V3", 2: "GND", 3: "LC_AP", 4: "LC_AN"}),
+    ("J5", "xh4", "LOAD CELL E+ E- A+ A-", 36.5, 53.5, 0, {1: "+3V3_LC", 2: "GND", 3: "LC_AP", 4: "LC_AN"}),
     ("J12", "xh4", "FSW+BTN: GND HOME REACH EN", 90.0, 24.0, 90,
      {1: "GND", 2: "FORK_HOME", 3: "FORK_REACH", 4: "BTN_EN"}),
     ("J1", "tb2", "VBAT IN: GND VBAT", 51.0, 89.5, "bottom", {1: "GND", 2: "VBAT_RAW"}),
@@ -370,6 +374,7 @@ MPN = {
     ('led0805', 'GREEN PWR'): '17-21SYGC/S530-E2/4T',
     ('qfn28', 'TMC2209-LA'): 'TMC2209-LA-T',
     ('r0805', '100k'): 'RC0805FR-07100KL',
+    ('r0805', '10R'): 'RC0805FR-0710RL',
     ('r0805', '10k'): 'RC0805FR-0710KL',
     ('r0805', '1k'): 'RC0805FR-071KL',
     ('r0805', '2.2k'): 'RC0805FR-072K2L',

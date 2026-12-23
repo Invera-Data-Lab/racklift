@@ -1,0 +1,8 @@
+{"title": "Body board REV O4: simulated tests",
+ "note": "Simulated on the copper of the real Gerber files, with estimated loads. The board has not been built or measured yet.",
+ "facts": ["Gerber electrical test: 544 pads, 95 nets, 0 opens, 0 shorts", "DRC: 0 errors, 0 unconnected", "Power check: 33 of 33 OK", "Busiest 6 V via, both servos jammed: 1.5 A (6 A on REV O3)"],
+ "items": [
+  {"file": "1_heat_map.png", "title": "Heat", "text": "Fine in normal use. Both servos jammed is 6 A on a 5 A converter: the firmware must switch a jammed servo off."},
+  {"file": "2_servo_supply_dip.png", "title": "6 V servo supply", "text": "What each servo sees when servos jam. The two lines are a fast and a slow converter loop."},
+  {"file": "3_load_cell_noise.png", "title": "Load cell noise", "text": "Share of 3.3 V ripple that reaches the HX711, before and after the RF1 / CF1 filter."},
+  {"file": "4_capacitor_distance.png", "title": "Capacitor distance", "text": "Copper length from each capacitor to its chip pin, REV O against REV O4."}]}
