@@ -660,7 +660,44 @@ def collect_print_parts() -> tuple[list, dict, dict, dict]:
                 pass
         item["blocks"] = blocks
         items.append(item)
-    return items, by_rel, svg_by_name, dxf_by_name
+    return group_split_parts(items), by_rel, svg_by_name, dxf_by_name
+
+
+# Parts printed as separate pieces of one thing: shown on the Print Parts page as ONE row whose dropdown lists the
+# pieces (the same dropdown as the LEGO glue-assembly blocks). (group id, row mark, row name, member IDs in order)
+PRINT_SPLIT_GROUPS = [
+    ("R46", "R46A + R46B", "Forklift deck, split for the 220 x 220 bed: front deck + rear motor housing", ["R46A", "R46B"]),
+    ("P07-SET", "P07 + P07B", "Column anti-crush plugs: end inserts + mid-column collar plug", ["P07", "P07B"]),
+    ("P10", "P10-UP + P10-LO", "Leg protective hoods: upper + lower", ["P10-UP", "P10-LO"]),
+    ("P04-AXLE", "P04-AX1 + SP1-3", "Swivel axle stack: rod + 3 spacers", ["P04-AX1", "P04-SP1", "P04-SP2", "P04-SP3"]),
+]
+
+
+def group_split_parts(items: list) -> list:
+    """one row per PRINT_SPLIT_GROUPS entry (it shows its first piece), the pieces in its dropdown; each piece keeps its
+    own ID, mark, colour, STL and drawing, so links like #print-parts&part=R46B still open that piece"""
+    by_id = {it["id"]: it for it in items}
+    out, used = [], set()
+    first_of = {g[3][0]: g for g in PRINT_SPLIT_GROUPS if all(m in by_id for m in g[3])}
+    for it in items:
+        if it["id"] in used:
+            continue
+        g = first_of.get(it["id"])
+        if not g:
+            out.append(it)
+            continue
+        gid, mark, name, members = g
+        pieces = []
+        for m in members:
+            piece = dict(by_id[m])
+            piece["parent_id"] = gid
+            pieces.append(piece)
+            used.add(m)
+        head = dict(pieces[0])
+        head.update({"id": gid, "mark": mark, "name": name, "qty": f"{len(pieces)} pieces", "blocks": pieces,
+                     "split": True, "parent_id": None})
+        out.append(head)
+    return out
 
 
 PRINT_PARTS_HTML = r"""<!doctype html>
@@ -1111,10 +1148,11 @@ function makePartRow(p, isSub) {
   const dimTxt = (p.bbox_mm && p.bbox_mm.length === 3) ? `${p.bbox_mm[0].toFixed(0)}×${p.bbox_mm[1].toFixed(0)}×${p.bbox_mm[2].toFixed(0)}` : `${p.size_kb} KB`;
   row.title = `${p.mark} · ${p.name}\n${p.process} · Qty ${p.qty} · ${p.material}\n${p.notes}`;
   const isOpen = hasBlocks && expandedBlocks.has(p.id);
+  const kind = p.split ? ['split pieces', 'ph-squares-four'] : ['glue-assembly LEGO blocks', 'ph-puzzle-piece'];
   const blkBtn = hasBlocks
-    ? `<button type="button" class="blk-toggle${isOpen ? ' open' : ''}" title="Toggle ${p.blocks.length} glue-assembly LEGO blocks"><i class="ph ph-puzzle-piece"></i> ${p.blocks.length} <i class="ph ph-caret-down caret"></i></button>`
+    ? `<button type="button" class="blk-toggle${isOpen ? ' open' : ''}" title="Toggle ${p.blocks.length} ${kind[0]}"><i class="ph ${kind[1]}"></i> ${p.blocks.length} <i class="ph ph-caret-down caret"></i></button>`
     : '';
-  row.innerHTML = `<span class="thumb" data-pid="${esc(p.id)}"><i class="ph ${isSub ? 'ph-puzzle-piece' : procIcon(p.process)}"></i>` +
+  row.innerHTML = `<span class="thumb" data-pid="${esc(p.id)}"><i class="ph ${isSub && p.is_block ? 'ph-puzzle-piece' : procIcon(p.process)}"></i>` +
     `<span class="swatch" style="background:${p.color}"></span></span><span class="pid">${esc(p.mark)}</span>` +
     `<span class="pname2">${esc(p.name)}</span>${blkBtn}<span class="dim2">${dimTxt}</span><span class="qty2">×${esc(p.qty)}</span>` +
     `<i class="ph ${procIcon(p.process)} proc-ic ${procClass(p.process)}" title="${esc(p.process)}"></i>`;
@@ -1366,7 +1404,7 @@ window.addEventListener('message', (e) => {             // the dashboard restore
 window.addEventListener('message', (e) => {             // the dashboard forwards a click from a 3D view
   if (e.origin !== location.origin || !e.data || e.data.type !== 'rl5-select-part') return;
   const want = String(e.data.id).toUpperCase();
-  const p = parts.find((x) => x.id.toUpperCase() === want || x.mark.toUpperCase() === want);
+  const p = findPartAny(want);                       // a row, a split piece or a LEGO block
   if (!p) return;
   if (curGroup !== 'all' || document.getElementById('q').value) {           // make sure its row is in the list
     curGroup = 'all'; document.getElementById('grpSel').value = 'all'; document.getElementById('q').value = ''; renderList();
