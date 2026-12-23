@@ -273,7 +273,7 @@ def build(mod, out_dir):
         text(board, t, x, y, lid, size, mirror=(lid in (pcbnew.B_Cu, pcbnew.B_SilkS)))
     if getattr(mod, "TITLE_SILK", True):
         tx, ty = getattr(mod, "TITLE_POS", (mod.BOARD_W / 2, mod.BOARD_H - 2.2))
-        text(board, f"{mod.TITLE} rev {mod.REV}", tx, ty, pcbnew.F_SilkS, 1.6)
+        text(board, f"{mod.TITLE} rev {mod.REV}", tx, ty, pcbnew.F_SilkS, getattr(mod, "TITLE_SIZE", 1.6))
 
     # part bodies on the component side (courtyards): no wire link may land on or run under them
     courtyards = []

@@ -426,7 +426,8 @@ POWER_LOOPS = [
     ("DRV8871 H2 VM -> 100 nF", "U_M2.5", "C_M2.1", 3.5), ("TMC2209 VS -> 100 nF", "U_TMC.22", "C_TVM.1", 4.5),
 ]
 KEEPOUTS = [(24.5, 0.0, 45.5, 5.2)]
-TITLE_POS = (81.5, 7.5)
+TITLE_POS = (85.4, 7.4)   # right of J4, clear of its outline
+TITLE_SIZE = 1.4
 COPPER_LABELS = False
 LABELS = [
     ("ESP32", "U_ESP"), ("USB-C", "J_USB"), ("TMC2209", "U_TMC"), ("PCA9685", "U_PCA"),
