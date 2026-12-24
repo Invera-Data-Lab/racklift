@@ -110,6 +110,11 @@ def main():
             if key.startswith("/api/pcb"):                                   # the PCB page builds its file links
                 for b in json.loads(text).get("boards", []):
                     todo += [f"/pcb-files/{b['name']}/{f}" for f in b.get("files", {}).values()]
+                    bdir = os.path.join(ROOT, "sim", "build", "pcb", b["name"])
+                    if os.path.isdir(bdir):                                  # 2D layer SVGs & map JSONs built dynamically in JS
+                        for fn in os.listdir(bdir):
+                            if fn.endswith(".svg") or fn in ("current.json", "thermal.json", "thermal_estimator.json"):
+                                todo.append(f"/pcb-files/{b['name']}/{fn}")
             body = rewrite(text, base).encode("utf-8")
         elif key.endswith(".kicad_pcb"):                                     # 3D model paths of this machine
             body = body.decode("utf-8").replace(ROOT + os.sep, "").encode("utf-8")
