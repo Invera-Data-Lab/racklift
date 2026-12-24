@@ -271,19 +271,19 @@ def build_pcb_mounts():
         body_case = body_case - _cyl_y(4.2,  -183.5, -179.5, 32.5, sz)     # recessed M4 cap seat
     # Side wrap lip hugging R40's -X edge (strictly behind Y=-182, never touching PCB!)
     body_case = body_case + _box(-48.7, -44.6, -182.0, -172.0, 130.0, 224.0)
-    # Integrated -X 5015 blower fan mounting bracket (2.0 mm stiff backing at Y=-182.4..-180.4, 0.4 mm clear of battery_pod!)
+    # Integrated -X 5015 blower fan mounting bracket (2.0 mm stiff backing at Y=-182.2..-180.2, flush w/ intake & 0.2 mm clear of battery_pod!)
     fan_brk = (
-        _box(-102.5, -48.5, -182.4, -180.4, 150.5, 203.5)
+        _box(-102.5, -48.7, -182.2, -180.2, 150.5, 203.5)
         - _cyl_y(17.0, -183.0, -179.8, -77.0, 177.0)                       # Ø34 mm free rear intake air cutout
         - _cyl_y(2.1,  -183.0, -179.8, -97.5, 155.5)                       # M4 lower-left fan lug thru-hole
         - _cyl_y(2.1,  -183.0, -179.8, -54.5, 198.5)                       # M4 upper-right fan lug thru-hole
     )
     body_case = body_case + fan_brk
-    # External 11 x 11 mm strain-relief wire guides shifted forward to Y=-211..-197 so +X exhaust louvers stay 100% open!
-    body_case = body_case + _wire_guide_v(56.5, -197.0, 186.0, 225.0)    # H1 upper 14-wire guide
-    body_case = body_case + _wire_guide_v(56.5, -197.0, 129.0, 168.0)    # H2 lower 14-wire guide
-    body_case = body_case + _wire_guide_h(28.0, 56.5, -197.0, 228.0, ch_h=8.0, ch_d=10.0)   # Top H1 transition trough
-    body_case = body_case + _wire_guide_h(-42.0, 56.5, -197.0, 114.5, ch_h=7.5, ch_d=11.0)  # Bottom Forklift-loom trough
+    # External strain-relief wire guides shifted forward to Y=-212..-197 so +X exhaust louvers stay 100% open & bridges stay full-thickness!
+    body_case = body_case + _wire_guide_v(56.5, -197.0, 186.0, 225.0, ch_w=11.0, ch_d=12.5, wall=3.0)   # H1 upper 14-wire guide
+    body_case = body_case + _wire_guide_v(56.5, -197.0, 129.0, 168.0, ch_w=11.0, ch_d=12.5, wall=3.0)   # H2 lower 14-wire guide
+    body_case = body_case + _wire_guide_h(28.0, 56.5, -197.0, 228.0, ch_h=10.5, ch_d=12.5, wall=2.6)    # Top H1 transition trough
+    body_case = body_case + _wire_guide_h(-42.0, 73.5, -197.0, 113.0, ch_h=10.0, ch_d=12.5, wall=2.6)   # Bottom Forklift-loom trough
     body_case.label = "PCB_Body_Casing_ZoneA"
     body_heatsinks, body_blower = _build_body_cooling_hw(bx0, bz0, y_b_back)
 
@@ -308,9 +308,9 @@ def build_pcb_mounts():
         for sz in (293.0, 306.0):
             up_case = up_case - _cyl_y(1.70, -179.5, -173.0, sx, sz)       # M3 clearance thru-hole
             up_case = up_case - _cyl_y(3.15, -179.5, -176.3, sx, sz)       # recessed M3 cap head seat (2.5 mm flange left)
-    # External wire guides: +X/+Z umbilical cradle ONLY (removed unused old -X guide!)
-    up_case = up_case + _wire_guide_v(ux0 + LEG_W + MARGIN - 0.2, -178.8, 278.8, 322.0, ch_w=9.5, ch_d=11.0, wall=2.6)
-    up_case = up_case + _wire_guide_h(-6.0, ux0 + LEG_W + MARGIN + 14.5, -178.8, 320.0, ch_h=8.5, ch_d=11.0, wall=2.6)
+    # External wire guides: +X/+Z umbilical cradle sized cleanly for Ø7 mm umbilical + 1.5 mm carve clearance (zero thin bridge slivers!)
+    up_case = up_case + _wire_guide_v(ux0 + LEG_W + MARGIN - 0.2, -178.8, 278.8, 322.0, ch_w=11.0, ch_d=12.5, wall=2.6)
+    up_case = up_case + _wire_guide_h(-6.0, ux0 + LEG_W + MARGIN + 16.0, -178.8, 320.0, ch_h=10.5, ch_d=12.5, wall=2.6)
     up_case.label = "PCB_H1_Leg_Hub_ZoneD"
 
     # 3. Zone C: H2 (lower) passive leg_hub REV D (54 x 35 mm) flush on P10-LO strap (Y = -173.8, 23 mm headroom for mated JST-XH!)
@@ -332,8 +332,8 @@ def build_pcb_mounts():
         for sz in (57.0, 70.0):
             lo_case = lo_case - _cyl_y(1.70, -179.5, -173.0, sx, sz)       # M3 clearance thru-hole
             lo_case = lo_case - _cyl_y(3.15, -179.5, -176.3, sx, sz)       # recessed M3 cap head seat (2.5 mm flange left)
-    # External wire guides: +Z umbilical cradle ONLY (removed unused old -X guide!)
-    lo_case = lo_case + _wire_guide_h(-6.0, lx0 + LEG_W + MARGIN + 14.5, -178.8, 84.0, ch_h=8.5, ch_d=11.0, wall=2.6)
+    # External wire guides: +Z umbilical cradle sized cleanly for Ø7 mm umbilical + 1.5 mm carve clearance (zero thin bridge slivers!)
+    lo_case = lo_case + _wire_guide_h(-6.0, lx0 + LEG_W + MARGIN + 16.0, -178.8, 84.0, ch_h=10.5, ch_d=12.5, wall=2.6)
     lo_case.label = "PCB_H2_Leg_Hub_ZoneC"
 
     # Self-verify 0 overlap between each PCB envelope, its casing, vented cover, heatsinks & 5015 blower!

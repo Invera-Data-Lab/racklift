@@ -133,55 +133,55 @@ MATED_PLUGS = [
 #   (name, radius_mm, bend_r_mm, points, carve_part_keys)
 WIRE_ROUTES = [
     # 1. Battery VBAT power (2x 16 AWG, Ø5.6 mm):
-    #    Exits B03 battery_pod (+X/-Y top edge) -> hugs top perimeter -> drops straight into top of J1 plug
+    #    Exits B03 battery_pod U-slot (X=-53.2, Z=217, clear of blower cable & body_case -X/+Z rim) -> drops into J1 plug
     (
         "vbat_power", 2.8, 7.0,
         [
-            (-62.0, -162.0,       214.0),
-            (-51.0, -162.0,       214.0),
-            (-51.0, Y_BODY_BEND,  214.0),
-            (-51.0, Y_BODY_BEND,  231.5),
-            (0.0,   Y_BODY_BEND,  231.5),
+            (-62.0, -162.0,       217.0),
+            (-53.2, -162.0,       217.0),
+            (-53.2, Y_BODY_BEND,  217.0),
+            (-53.2, Y_BODY_BEND,  233.0),
+            (0.0,   Y_BODY_BEND,  233.0),
             (0.0,   Y_BODY_BEND,  218.5),
             (0.0,   Y_BODY_PLUG,  218.5),
         ],
         ("battery_pod", "pcb_body_mount"),
     ),
 
-    # 2. H1 Upper 14-wire umbilical (Ø7.0 mm) — 100% cradled in +X guide -> top trough -> H1 +X/+Z cradle (zero hanging air!):
+    # 2. H1 Upper 14-wire umbilical (Ø7.0 mm) — centered cleanly inside +X guide -> top trough -> H1 +X/+Z cradle (zero slivers!):
     (
         "h1_umbilical", 3.5, 9.0,
         [
             (48.0, Y_BODY_PLUG, 195.8),
             (48.0, Y_BODY_BEND, 195.8),
             (65.0, Y_BODY_BEND, 195.8),
-            (65.0, -204.0,      195.8),
-            (65.0, -204.0,      234.5),
-            (37.5, -204.0,      234.5),
-            (37.5, -187.0,      234.5),
-            (37.5, -187.0,      326.8),
-            (0.0,  -187.0,      326.8),
-            (0.0,  Y_LEG_BEND,  326.8),
+            (65.0, -204.5,      195.8),
+            (65.0, -204.5,      235.8),
+            (38.1, -204.5,      235.8),
+            (38.1, -186.3,      235.8),
+            (38.1, -186.3,      327.8),
+            (0.0,  -186.3,      327.8),
+            (0.0,  Y_LEG_BEND,  327.8),
             (0.0,  Y_LEG_BEND,  311.5),
             (0.0,  Y_LEG_PLUG,  311.5),
         ],
         ("pcb_body_mount", "pcb_leg_up_mount"),
     ),
 
-    # 3. H2 Lower 14-wire umbilical (Ø7.0 mm) — 100% cradled in +X guide -> bottom trough -> H2 +Z cradle (zero hanging air!):
+    # 3. H2 Lower 14-wire umbilical (Ø7.0 mm) — centered inside +X guide -> steps back under body_case -> H2 +Z cradle:
     (
         "h2_umbilical", 3.5, 9.0,
         [
             (48.0, Y_BODY_PLUG, 155.8),
             (48.0, Y_BODY_BEND, 155.8),
             (65.0, Y_BODY_BEND, 155.8),
-            (65.0, -204.0,      155.8),
-            (65.0, -204.0,      121.0),
-            (37.5, -204.0,      121.0),
-            (37.5, -187.0,      121.0),
-            (37.5, -187.0,       90.8),
-            (0.0,  -187.0,       90.8),
-            (0.0,  Y_LEG_BEND,   90.8),
+            (65.0, -204.5,      155.8),
+            (65.0, -204.5,      119.0),
+            (65.0, -186.3,      119.0),
+            (38.1, -186.3,      119.0),
+            (38.1, -186.3,       91.8),
+            (0.0,  -186.3,       91.8),
+            (0.0,  Y_LEG_BEND,   91.8),
             (0.0,  Y_LEG_BEND,   75.5),
             (0.0,  Y_LEG_PLUG,   75.5),
         ],
@@ -189,36 +189,36 @@ WIRE_ROUTES = [
     ),
 
     # 4. Consolidated Forklift Loom — Stepper (Ø4.8 mm):
-    #    Cradled in pcb_body_mount bottom trough (Z=120.8) -> immediately steps flush into tray_boom underside channel (Z=135)!
+    #    Runs full length of bottom trough (Z=120.6) PAST pcb_body_mount (+X guide X=73.5) -> tray_boom -> NEMA 17 (clear of live_wishbone!)
     (
         "fork_stepper", 2.4, 7.5,
         [
             (-13.25, Y_BODY_PLUG, 136.0),
             (-13.25, Y_BODY_BEND, 136.0),
-            (-13.25, Y_BODY_BEND, 120.8),
-            (-13.25, -203.5,      120.8),
-            (42.0,   -203.5,      120.8),
-            (42.0,   -196.0,      135.0),
+            (-13.25, Y_BODY_BEND, 120.6),
+            (-13.25, -204.5,      120.6),
+            (80.0,   -204.5,      120.6),
+            (80.0,   -196.0,      135.0),
             (138.0,  -196.0,      135.0),
-            (138.0,  -196.0,      160.0),
-            (138.0,  -318.0,      160.0),
-            (180.0,  -318.0,      160.0),
+            (138.0,  -196.0,      155.0),
+            (138.0,  -318.0,      155.0),
+            (180.0,  -318.0,      155.0),
             (180.0,  -318.0,      174.0),
         ],
         ("pcb_body_mount", "tray_boom", "fork_rear_cradle"),
     ),
 
     # 5. Consolidated Forklift Loom — Load Cell HX711 (Ø3.2 mm):
-    #    Hugs tray_boom lower channel flush (Z=135) -> fixed dead-end of load_cell (zero hanging air!)
+    #    Runs in bottom trough PAST pcb_body_mount (X=83, never touching +X exhaust louvers!) -> tray_boom -> load_cell fixed end
     (
         "load_cell_cable", 1.6, 6.5,
         [
             (13.25, Y_BODY_PLUG, 182.5),
             (13.25, Y_BODY_BEND, 182.5),
-            (13.25, Y_BODY_BEND, 120.8),
-            (13.25, -205.5,      120.8),
-            (48.0,  -205.5,      120.8),
-            (48.0,  -190.0,      135.0),
+            (13.25, Y_BODY_BEND, 120.6),
+            (13.25, -203.0,      120.6),
+            (83.0,  -203.0,      120.6),
+            (83.0,  -190.0,      135.0),
             (142.0, -190.0,      135.0),
             (142.0, -158.0,      135.0),
             (142.0, -158.0,      150.0),
@@ -227,21 +227,21 @@ WIRE_ROUTES = [
     ),
 
     # 6a. Consolidated Forklift Loom — Limit Switch HOME (Ø3.6 mm):
-    #     Cradled in pcb_body_mount bottom trough (Z=120.8) -> flush along tray_boom front channel (Z=135) -> HOME switch
+    #     Runs in bottom trough PAST pcb_body_mount & pcb_body_cover (X=77) -> X=125 (4.2 mm outside live_wishbone!) -> HOME switch
     (
         "fork_limit_home", 1.8, 7.0,
         [
             (-36.5, Y_BODY_PLUG, 156.8),
             (-36.5, Y_BODY_BEND, 156.8),
-            (-36.5, Y_BODY_BEND, 120.8),
-            (-36.5, -206.5,      120.8),
-            (36.0,  -206.5,      120.8),
-            (36.0,  -204.0,      135.0),
-            (132.0, -204.0,      135.0),
-            (132.0, -204.0,      166.0),
-            (132.0, -233.0,      166.0),
-            (154.0, -233.0,      166.0),
-            (154.0, -233.0,      174.0),
+            (-36.5, Y_BODY_BEND, 120.6),
+            (-36.5, -206.5,      120.6),
+            (77.0,  -206.5,      120.6),
+            (77.0,  -204.0,      135.0),
+            (125.0, -204.0,      135.0),
+            (125.0, -204.0,      166.0),
+            (125.0, -231.0,      166.0),
+            (125.0, -231.0,      172.5),
+            (154.0, -231.0,      172.5),
         ],
         ("pcb_body_mount", "tray_boom", "compartment_deck"),
     ),
@@ -251,19 +251,19 @@ WIRE_ROUTES = [
         "blower_power", 1.3, 6.0,
         [
             (-86.0, -190.0, 202.0),
-            (-86.0, -190.0, 214.0),
-            (-55.0, -190.0, 214.0),
-            (-55.0, -166.0, 214.0),
+            (-86.0, -190.0, 210.8),
+            (-56.0, -190.0, 210.8),
+            (-56.0, -166.0, 210.8),
         ],
         ("battery_pod",),
     ),
 
-    # 6b. Consolidated Forklift Loom — Limit Switch REACH branch (Ø3.0 mm):
+    # 6b. Consolidated Forklift Loom — Limit Switch REACH branch (Ø3.0 mm, X=125 strictly outside live_wishbone!):
     (
         "fork_limit_reach", 1.5, 6.5,
         [
-            (132.0, -204.0, 166.0),
-            (132.0, -76.0,  166.0),
+            (125.0, -204.0, 166.0),
+            (125.0, -76.0,  166.0),
             (154.0, -76.0,  166.0),
             (154.0, -76.0,  173.5),
         ],
@@ -437,10 +437,8 @@ def build_wire_harness(clearance_mm: float = 1.5):
             if p_cut is not None:
                 cut_map.setdefault(tk, []).append(p_cut)
 
-    # Open-top U-slot reliefs so wired JST-XH / battery plugs drop in without de-pinning:
+    # Open-top U-slot relief so battery VBAT + blower leads drop into B03 without de-pinning:
     cut_map.setdefault("battery_pod", []).append(_box(-58.0, -44.0, -182.0, -158.0, 208.0, 228.0))
-    cut_map.setdefault("leg_hood_upper", []).append(_box(-18.0, 14.0, -176.0, -154.0, 268.0, 280.0))
-    cut_map.setdefault("leg_hood_lower", []).append(_box(-18.0, 14.0, -176.0, -154.0, 34.0, 46.0))
 
     harness = bd.Compound(children=vis_solids, label="Wire_Harness_NonPrinted")
     cutters = {k: bd.Compound(children=v, label=f"Wire_Cut_{k}") for k, v in cut_map.items()}

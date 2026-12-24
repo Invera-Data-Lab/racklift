@@ -492,8 +492,8 @@ def build_battery_pod():
             bd.make_face()
         bd.extrude(amount=6.0)
     b03_full = b03_full + _w_barb.part
-    # Rear (-Y) wire-exit slot for VBAT/GND 16 AWG leads + balance tap (at X=-66..-59, Z=208..216, clear of lid barb)
-    b03_full = b03_full - _box(-67.0, -59.0, by0 - 0.5, by0 + 4.0, 208.0, 216.0)
+    # Open-top U-slot for VBAT/GND 16 AWG leads + 5015 blower power (X=-58..-44, Z=208..228, replaces old duplicate window)
+    b03_full = b03_full - _box(-58.0, -44.0, -182.0, -158.0, 208.0, 228.0)
     b03_part = O.engrave(b03_full, f"{BODY_IDS['battery_box']}-{O.BATCH}", (-94.5, by0, 187.0), (1, 0, 0), (0, -1, 0), 4.0)
 
     # Tool-less snap-fit Battery Pod Lid R43 (prints upside-down at Z=226.0 with 0.00 g support!):
