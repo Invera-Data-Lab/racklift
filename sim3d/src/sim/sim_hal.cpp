@@ -163,6 +163,18 @@ void SimHal::fork_set_zero() {
     fork_cmd_steps_ = 0;
 }
 
+control::TmcStatus SimHal::tmc_status() const {
+    control::TmcStatus s;
+    s.uart_ok = node_ok_[2];
+    if (!s.uart_ok) return s;
+    s.otpw = tmc_.otpw;
+    s.ot = tmc_.ot;
+    s.stallguard = tmc_.stallguard;
+    s.ot_level_c = tmc_.ot_level_c;
+    s.sg_result = tmc_.sg_result;
+    return s;
+}
+
 void SimHal::load_pose(double& x, double& y, double& z) const {
     if (phys_->load_attached()) {
         x = phys_->robot_x_mm(); y = phys_->fork_mm(); z = phys_->robot_z_mm() + carry_dz_;
@@ -353,6 +365,17 @@ void SimHal::tick(double dt) {
         l.stepper_mech_w = std::abs(phys_->fork_force_n() * fork_rate_mm_s / 1000.0) * p_.stage_ratio / p_.screw_eff;
         pow_.step(t_, dt, l);
         supply_v_ = pow_.vbat();
+    }
+
+    // ---- TMC2209 UART diagnostics (temperature flags 120 / 143 / 150 / 157 C + StallGuard4)
+    {
+        const double i_stp = fork_rate_cur_ != 0 ? (fork_run_a_ > 0 ? fork_run_a_ : 1.0) : (fork_hold_a_ > 0 ? fork_hold_a_ : 0.5);
+        const double p_tmc = 2.0 * i_stp * i_stp * 0.22 * 1.3 + 0.10;
+        tmc_est_c_ += ((p_.ambient_c + 48.4 * p_tmc) - tmc_est_c_) * (1.0 - std::exp(-dt / 34.0));
+        const double tmc_c = tmc_temp_override_ >= 0.0 ? tmc_temp_override_
+                           : (p_.power.on ? pow_.chip_c(PowerSystem::Tmc) : tmc_est_c_);
+        const double load_frac = fork_force_now_ > 1e-3 ? std::abs(phys_->fork_force_n()) / fork_force_now_ : 0.0;
+        tmc_.update(tmc_c, load_frac, fork_rate_cur_ != 0, fid_, rng_);
     }
 
     // ---- encoder, metrics

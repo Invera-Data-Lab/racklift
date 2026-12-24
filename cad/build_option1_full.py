@@ -313,8 +313,17 @@ def build_leg_protective_covers():
         )
         hood_hw_solids.append(cap + shank + w_out + nut)
 
+    def _hex_y(af_mm, cx, cz, y0, y1):
+        with bd.BuildPart() as hp:
+            with bd.Locations(bd.Location((cx, y0, cz), (-90, 0, 0))):
+                with bd.BuildSketch():
+                    bd.RegularPolygon(radius=af_mm / math.sqrt(3.0), side_count=6, rotation=30.0)
+                bd.extrude(amount=y1 - y0)
+        return hp.part
+
     def _twin_hood(zc: float, swing_sign: int, col_z0: float, col_z1: float,
-                   bolt_zs: tuple, cool_angles: tuple, label_name: str, lbl_pos: tuple):
+                   bolt_zs: tuple, cool_angles: tuple, label_name: str, lbl_pos: tuple,
+                   pcb_bolt_zs: tuple = ()):
         if swing_sign > 0:  # lower H2: swings +X, -Z; flat wall -X; stepped full dust-shield roof (<=131.7 under B02)
             x0, x1, xi0, xi1 = -x_flat_out, r_out, -x_flat_in, r_in
             z0, z1 = zc - dz_out, zc + dz_in
@@ -344,6 +353,11 @@ def build_leg_protective_covers():
             + box(-23.2, -20.2, -173.8, y_front + 2.0, col_z0, col_z1)
             + box(20.2, 23.2, -173.8, y_front + 2.0, col_z0, col_z1)
         )
+        # Side mounting flanges at |X|=20.2..30.2 (strictly outside +-20 mm column!) for bolting leg_hub PCB casings via 4x M3 screws + captive hex nuts
+        if pcb_bolt_zs:
+            pz0, pz1 = min(pcb_bolt_zs) - 6.0, max(pcb_bolt_zs) + 6.0
+            collar = collar + box(-30.2, -20.2, -173.8, -168.4, pz0, pz1) + box(20.2, 30.2, -173.8, -168.4, pz0, pz1)
+            collar = collar + box(-23.2, 23.2, -173.8, -170.6, min(col_z0, pz0), max(col_z1, pz1))
         # Full dust-shield top/bottom enclosure (Y=-145.3..-74.5): inner 3.2 mm baffle + 2.0 mm motor-cap wing roof
         dust_slab = (
             box(slab_x0, slab_x1, y_front, -74.5, slab_z0, slab_z1)
@@ -369,6 +383,11 @@ def build_leg_protective_covers():
         for zp in bolt_zs:
             for sx in (-12.0, 12.0):
                 h = h - OB._cyl_axis(5.5, -175.0, -169.0, "y", sx, zp)
+        # 4x M3 thru-holes + captive M3 hex-nut pockets (5.7 mm AF) on the back of the side flanges for leg_hub PCB mounts
+        for zp in pcb_bolt_zs:
+            for sx in (-25.0, 25.0):
+                h = h - OB._cyl_axis(1.70, -175.0, -167.5, "y", sx, zp)
+                h = h - _hex_y(5.7, sx, zp, -171.0, -167.5)
         h = h - OB._cyl_axis(1.70, -24.0, 24.0, "x", y_ear_bolt, z_p04_m3)
         for sx in (-1, 1):
             _add_m3_p04_bolt(sx, z_p04_m3)
@@ -382,10 +401,12 @@ def build_leg_protective_covers():
     hood_up = _twin_hood(
         DL.JZ_UP, -1, DL.JZ_UP - 35.5, DL.JZ_UP + 15.0, (DL.JZ_UP - 2.0,),
         (25, 45, 65, 115), f"P10-UP-{O.BATCH}", (-44.0, y_front, DL.JZ_UP + 48.0),
+        pcb_bolt_zs=(293.0, 306.0),
     )
     hood_lo = _twin_hood(
         DL.JZ_LO, +1, 75.0, 125.5, (DL.JZ_LO + 2.0,),
         (-25, -45, -65, -115), f"P10-LO-{O.BATCH}", (44.0, y_front, DL.JZ_LO - 48.0),
+        pcb_bolt_zs=(57.0, 70.0),
     )
     hood_hw = bd.Compound(children=hood_hw_solids, label="Hood_P04_M3_Hardware")
     return hood_up, hood_lo, hood_hw

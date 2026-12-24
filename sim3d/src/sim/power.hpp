@@ -19,8 +19,8 @@ struct PowerParams {
     bool on = false;
     int cells = 4, parallel = 1;
     double cell_ah = 2.5, cell_r = 0.025, wire_r = 0.07, polar_r = 0.02, polar_tau = 30, start_soc = 1.0, cutoff_v = 12.0;
-    double drv_v0 = 0.0, drv_ohm = 0.565, drv_limit_a = 2.67, motor_path_ohm = 0.10;      // DRV8871
-    double v6_set = 6.125, v6_limit_a = 6.5, v6_cap_f = 2.24e-3, servo_path_ohm = 0.12;
+    double drv_v0 = 0.0, drv_ohm = 0.565, drv_limit_a = 2.67, motor_path_ohm = 0.139;     // DRV8871 (path: pcb/system_power.py)
+    double v6_set = 6.125, v6_limit_a = 6.5, v6_cap_f = 2.24e-3, servo_path_ohm = 0.20;
     double servo_idle_a = 0.04, servo_run_a = 0.26, servo_stall_a = 3.0, servo_start_s = 0.06, servo_start_frac = 0.6;
     double stepper_run_a = 1.0, stepper_hold_a = 0.5, stepper_ohm = 1.5, tmc_ohm = 0.44;
     double logic_a = 0.13, radio_a = 0.35, sensors_a = 0.06;

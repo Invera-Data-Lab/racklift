@@ -22,6 +22,7 @@
 #include "control/config.hpp"
 #include "control/diag.hpp"
 #include "control/hal.hpp"
+#include "control/thermal_estimator.hpp"
 
 namespace rl::control {
 
@@ -70,6 +71,8 @@ public:
     const SelfTest& self_test_result() const { return st_; }
     const std::vector<DtcRecord>& dtcs() const { return dtcs_; }
     const Health& health() const { return health_; }
+    const ThermalEstimator& thermal() const { return thermal_; }
+    ThermalSummary board_thermal() const { return thermal_.summary(); }
     std::string report_json(const std::string& source) const;
     int report_version() const { return report_ver_; }   // changes whenever the report content changes
 
@@ -105,10 +108,14 @@ private:
     double hall_diff(int i) const;
     double hall_mean(int i) const;
     double load_g() const;
+    double effective_motor_current_a(int i) const;
+    double effective_motor_temp_c(int i) const;
     double pos_along() const;                                 // estimated position on the current axis
     void update_estimate();
     void rezero(double x, double z);
     void update_health(double dt);
+    void update_thermal(double dt);
+    void update_tmc_diag();
     void update_battery(double dt);
     bool allowed_on_low_battery(const Task& t) const;
     FreezeFrame frame() const;
@@ -119,6 +126,10 @@ private:
     SelfTest st_;
     std::vector<DtcRecord> dtcs_;
     Health health_;
+    ThermalEstimator thermal_;
+    bool tmc_otpw_latched_ = false, tmc_sg_latched_ = false, board_warn_latched_ = false;
+    double fork_run_a_ = 1.0, fork_hold_a_ = 0.5;
+    long last_fork_steps_ = 0;
     int report_ver_ = 0;
 
     std::deque<Task> tasks_;

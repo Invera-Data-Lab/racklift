@@ -64,13 +64,21 @@ int main(int argc, char** argv) {
                                    " random robots" + (bad.empty() ? "" : "; failed:" + bad));
         check(ok_demo == ok_cal, std::string(fn) + ": demo cycle runs after CALIBRATE on " + std::to_string(ok_demo) + " / " + std::to_string(ok_cal));
     }
-    {   // an unplugged H2 node: self-test raises BUS-501 and stops
+    {   // missing MCP23017 on I2C: self-test raises BUS-501 and stops
         sim::SimHal h(rig, p, cfg, sim::Fidelity::Realistic);
-        h.set_node_ok(2, false);
+        h.set_node_ok(control::DevMcp23017, false);
         control::Controller c(h, cfg);
         c.self_test();
         run(h, c, 10, dt);
-        check(has(c, "BUS-501") && c.status().mode == "fault", "unplugged H2 node -> BUS-501: " + c.status().fault);
+        check(has(c, "BUS-501") && c.status().mode == "fault", "missing MCP23017 (I2C) -> BUS-501: " + c.status().fault);
+    }
+    {   // TMC2209 thermal shutdown (>= 143 C over UART): controller stops with FRK-411
+        sim::SimHal h(rig, p, cfg, sim::Fidelity::Realistic);
+        h.set_tmc_temp_override(148.0);
+        control::Controller c(h, cfg);
+        c.go_to(0, 1);
+        run(h, c, 5, dt);
+        check(has(c, "FRK-411") && c.status().mode == "fault", "TMC2209 UART OT (148 C) -> FRK-411: " + c.status().fault);
     }
     {   // a servo horn fitted a whole spline off (7.2 deg at the pod): CALIBRATE refuses with CAL-802
         sim::Assembly as;

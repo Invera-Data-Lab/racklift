@@ -22,7 +22,9 @@ export function attachPerfOptimizer({
   onNeedRender = null,
 }) {
   let interacting = false;
-  let settleTimer = null;
+  let dragging = false;
+  let dprTimer = null;
+  let wheelTimer = null;
   let currentDpr = highDpr;
   let dirty = true;
   let lastDist = -1;
@@ -56,21 +58,8 @@ export function attachPerfOptimizer({
     }
   }
 
-  function beginInteract() {
-    interacting = true;
-    window.__rlInteracting = true;
-    dirty = true;
-    setDpr(lowDpr);
-    const dist = camera.position.distanceTo(controls.target);
-    applyLod(dist, true);
-    if (onNeedRender) onNeedRender();
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(endInteract, settleMs);
-  }
-
-  function endInteract() {
-    interacting = false;
-    window.__rlInteracting = false;
+  function restoreQuality() {
+    if (dragging || interacting) return;
     setDpr(highDpr);
     const dist = camera.position.distanceTo(controls.target);
     applyLod(dist, false);
@@ -78,7 +67,52 @@ export function attachPerfOptimizer({
     if (onNeedRender) onNeedRender();
   }
 
-  controls.addEventListener('start', beginInteract);
+  function beginDrag() {
+    dragging = true;
+    interacting = true;
+    window.__rlInteracting = true;
+    dirty = true;
+    clearTimeout(dprTimer);
+    setDpr(lowDpr);
+    applyLod(camera.position.distanceTo(controls.target), true);
+    if (onNeedRender) onNeedRender();
+  }
+
+  function endDrag() {
+    if (!dragging && !interacting) return;
+    dragging = false;
+    interacting = false;
+    window.__rlInteracting = false;     // re-enable hover tooltips immediately on mouse release!
+    dirty = true;
+    if (onNeedRender) onNeedRender();
+    window.dispatchEvent(new Event('rl-interact-end'));
+    clearTimeout(dprTimer);
+    dprTimer = setTimeout(restoreQuality, settleMs);
+  }
+
+  function beginWheel() {
+    interacting = true;
+    window.__rlInteracting = true;
+    dirty = true;
+    clearTimeout(dprTimer);
+    setDpr(lowDpr);
+    applyLod(camera.position.distanceTo(controls.target), true);
+    if (onNeedRender) onNeedRender();
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => {
+      if (dragging) return;
+      interacting = false;
+      window.__rlInteracting = false;
+      window.dispatchEvent(new Event('rl-interact-end'));
+      clearTimeout(dprTimer);
+      dprTimer = setTimeout(restoreQuality, settleMs);
+    }, 110);
+  }
+
+  controls.addEventListener('start', beginDrag);
+  controls.addEventListener('end', endDrag);
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('blur', endDrag);
   controls.addEventListener('change', () => {
     dirty = true;
     const dist = camera.position.distanceTo(controls.target);
@@ -86,17 +120,9 @@ export function attachPerfOptimizer({
       lastDist = dist;
       applyLod(dist, interacting);
     }
-    if (interacting) {
-      clearTimeout(settleTimer);
-      settleTimer = setTimeout(endInteract, settleMs);
-    }
     if (onNeedRender) onNeedRender();
   });
-  controls.addEventListener('end', () => {
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(endInteract, settleMs);
-  });
-  domElement.addEventListener('wheel', beginInteract, { passive: true });
+  domElement.addEventListener('wheel', beginWheel, { passive: true });
 
   return {
     markDirty() { dirty = true; if (onNeedRender) onNeedRender(); },

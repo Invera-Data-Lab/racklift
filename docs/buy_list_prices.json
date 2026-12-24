@@ -234,23 +234,54 @@
     "est": true
   },
   "H71": {
-    "rs": 240,
-    "src": "estimate, 8 terminals at ~Rs 30",
+    "rs": 30,
+    "src": "estimate, ~Rs 30 per 2-pin terminal block",
     "est": true
   },
   "H73": {
-    "rs": 18000,
-    "src": "estimate: Seeed Fusion PCBA ~USD 60 for 2 assembled boards, before any coupon",
+    "rs": 16500,
+    "src": "estimate: JLCPCB REV O6 bare PCB + stencil + LCSC SMD parts (~USD 52 incl. shipping)",
     "est": true
   },
   "H74": {
-    "rs": 1500,
-    "src": "estimate: Seeed Fusion 5 bare 2-layer PCBs ~USD 5",
-    "est": true
+    "rs": 0,
+    "qty": 0,
+    "src": "home-etched on H70 single-sided FR-4 (1-layer leg_hub REV D)",
+    "est": false
   },
   "H72": {
     "rs": 1200,
-    "src": "estimate: 4 x 14-pin XH sockets + plugs + crimps",
+    "qty": 1,
+    "src": "estimate: full lot (4 x 14-pin XH sockets + plugs + crimps)",
+    "est": true
+  },
+  "H75": {
+    "rs": 650,
+    "qty": 1,
+    "src": "estimate: 5015 24 V radial blower fan + 0.5 A inline fuse (local 3D-printer shop / Pettah)",
+    "est": true
+  },
+  "H76": {
+    "rs": 750,
+    "qty": 1,
+    "src": "estimate: 3x 25x25x10 mm + 1x 40x40x11 mm aluminium heatsinks + 1 mm silicone pad",
+    "est": true
+  },
+  "H77": {
+    "rs": 60,
+    "src": "estimate: 1.1 A hold / 2.2 A trip 16 V PTC resettable fuse, per piece",
+    "est": true
+  },
+  "H78": {
+    "rs": 750,
+    "qty": 1,
+    "src": "estimate: >=10 A DC red E-Stop switch + 10 A blade fuse + XT60 pair",
+    "est": true
+  },
+  "H79": {
+    "rs": 150,
+    "qty": 1,
+    "src": "estimate: momentary pre-charge push button + 10 ohm 5 W wirewound resistor",
     "est": true
   }
 }

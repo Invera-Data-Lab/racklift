@@ -37,7 +37,7 @@ function applyState(holder, state) {
   holder.visible = state !== 'hide';
   holder.traverse((o) => {
     if (!o.isMesh) return;
-    if (!o.userData.ptMat0) o.userData.ptMat0 = o.material;
+    if (!o.userData.ptMat0) o.userData.ptMat0 = (o.material && o.material.userData && o.material.userData.hlOf) || o.material;
     o.material = state === 'ghost' ? ghostOf(o.userData.ptMat0) : o.userData.ptMat0;
   });
 }
@@ -74,6 +74,7 @@ export class PartTree {
 
   static refresh(holder) {               // call after an async mesh lands in a registered holder
     if (holder.userData.ptState) applyState(holder, holder.userData.ptState);
+    window.dispatchEvent(new Event('rl-hover-dirty'));
   }
 
   build(spec) {

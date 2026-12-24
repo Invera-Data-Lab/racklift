@@ -361,6 +361,37 @@ PRINT_PARTS_CATALOG = [
      "material": "PETG · 0.2mm · 3 walls · 25% gyroid",
      "notes": "Shrouds lower leg mechanism.",
      "rel_path": "models/components/option1_full/opt1_P10_LO_leg_hood.stl"},
+    # 4b. Fitted PCB Enclosures & Vented Protective Lids (Zone A / C / D)
+    {"id": "R60", "mark": "R60", "group": "body", "process": "3D PRINT (FDM)", "qty": "1", "color": "#33B873",
+     "name": "Body PCB Cooling Enclosure + 5015 Blower Bracket + Wire Guides (Zone A)",
+     "material": "PETG · 0.2mm · 4 walls · 35% gyroid",
+     "notes": "16 mm rear cooling plenum for 4x heatsinks + integrated -X 5015 blower mount + 9x +X exhaust louvers + external umbilical guides. Reuses 6x existing R40/R41 M4 bolts.",
+     "rel_path": "sim/build/meshes_forklift_robot_full/pcb_body_mount.stl"},
+    {"id": "R61", "mark": "R61", "group": "body", "process": "3D PRINT (FDM)", "qty": "1", "color": "#22C55E",
+     "name": "Body PCB Vented Protective Lid (Zone A)",
+     "material": "PETG · 0.2mm · 3 walls · 30% gyroid",
+     "notes": "Finger-safe dot-vented cover with 25 mm mated JST-XH headroom; clamped by the same 4x M3 corner screws as body_board REV O6.",
+     "rel_path": "sim/build/meshes_forklift_robot_full/pcb_body_cover.stl"},
+    {"id": "P12-UP", "mark": "P12-UP", "group": "hoods", "process": "3D PRINT (FDM)", "qty": "1", "color": "#2E8EE6",
+     "name": "H1 Upper Leg Hub Enclosure + Umbilical Guide (Zone D)",
+     "material": "PETG · 0.2mm · 3 walls · 30% gyroid",
+     "notes": "Bolts to P10-UP side flanges via 4x M3x12 screws + captive hex nuts; houses 1-layer leg_hub REV D.",
+     "rel_path": "sim/build/meshes_forklift_robot_full/pcb_leg_up_mount.stl"},
+    {"id": "P13-UP", "mark": "P13-UP", "group": "hoods", "process": "3D PRINT (FDM)", "qty": "1", "color": "#3B82F6",
+     "name": "H1 Upper Leg Hub Vented Protective Lid (Zone D)",
+     "material": "PETG · 0.2mm · 3 walls · 30% gyroid",
+     "notes": "23 mm mated JST-XH headroom; clamped by the same 4x M3 corner screws as H1 leg_hub.",
+     "rel_path": "sim/build/meshes_forklift_robot_full/pcb_leg_up_cover.stl"},
+    {"id": "P12-LO", "mark": "P12-LO", "group": "hoods", "process": "3D PRINT (FDM)", "qty": "1", "color": "#2E8EE6",
+     "name": "H2 Lower Leg Hub Enclosure + Umbilical Guide (Zone C)",
+     "material": "PETG · 0.2mm · 3 walls · 30% gyroid",
+     "notes": "Bolts to P10-LO side flanges via 4x M3x12 screws + captive hex nuts; houses 1-layer leg_hub REV D.",
+     "rel_path": "sim/build/meshes_forklift_robot_full/pcb_leg_lo_mount.stl"},
+    {"id": "P13-LO", "mark": "P13-LO", "group": "hoods", "process": "3D PRINT (FDM)", "qty": "1", "color": "#3B82F6",
+     "name": "H2 Lower Leg Hub Vented Protective Lid (Zone C)",
+     "material": "PETG · 0.2mm · 3 walls · 30% gyroid",
+     "notes": "23 mm mated JST-XH headroom; clamped by the same 4x M3 corner screws as H2 leg_hub.",
+     "rel_path": "sim/build/meshes_forklift_robot_full/pcb_leg_lo_cover.stl"},
     {"id": "XP-ROT", "mark": "Crossing Rotor", "group": "hoods", "process": "CNC / 3D PRINT", "qty": "1/crossing", "color": "#A8B2C0",
      "name": "Turntable Rotor Disc",
      "material": "6061-T6 Alu (CNC) or PETG · 4 walls · 50%",
@@ -1488,10 +1519,13 @@ DASHBOARD_HTML = r"""<!doctype html>
   aside.collapsed{width:0;overflow:hidden;border-right:none}
   .side-top{padding:11px 12px 9px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;flex-shrink:0}
   .brand-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .brand{display:flex;align-items:center;gap:8px;min-width:0}
-  .logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#38bdf8,#6366f1);display:grid;place-items:center;font-weight:800;color:#fff;font-size:12px;flex-shrink:0}
-  .brand h1{font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .brand span{display:block;font-size:10.5px;color:var(--muted)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;filter:drop-shadow(0 2px 8px rgba(56,189,248,.22))}
+  .logo img,.logo svg{width:34px;height:34px;display:block}
+  .brand h1{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800;letter-spacing:.03em;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand .vtag{font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.04em;color:#7dd3fc;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.38);padding:1px 5px;border-radius:5px}
+  .brand .codename{font:700 10.5px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#fb923c}
+  .brand span{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.01em}
 
   .tool-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
   .abtn{background:#182338;color:#e2e8f0;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
@@ -1565,8 +1599,8 @@ DASHBOARD_HTML = r"""<!doctype html>
   .main > aside.collapsed{width:100%;max-height:0;border-bottom:none}
   .main > .stage-area{order:2;flex:1;height:auto;min-height:0}
   .side-top{flex-direction:row;align-items:center;gap:10px;padding:8px 12px;border-bottom:none}
-  .side-top .brand{padding-right:14px;margin-right:4px;border-right:1px solid var(--border)}
-  .side-top .brand h1{font-size:13px}
+  .side-top .brand{padding-right:16px;margin-right:4px;border-right:1px solid var(--border)}
+  .side-top .brand h1{font-size:14px}
   .view-pick{flex-direction:row;align-items:center;gap:8px;margin:0;white-space:nowrap}
   .view-pick select{min-width:240px;padding:6px 8px}
   .view-note{display:none}
@@ -1597,17 +1631,18 @@ DASHBOARD_HTML = r"""<!doctype html>
               border-radius:0 0 8px 8px;padding:4px 14px}
   @media (max-width: 1000px){ .side-top .status-line{display:none} .side-top .brand span{display:none} .view-pick select{min-width:170px} }
 </style>
+<link rel="icon" type="image/svg+xml" href="/web/logo.svg"/>
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"/>  <!-- Phosphor Icons (regular) -->
 </head>
 <body>
 <div class="main">
   <aside id="aside">
     <div class="side-top">
-      <div class="brand">
-        <div class="logo">R5</div>
+      <div class="brand" title="ASTIK · RackLift v5 — Data Lab, University of Colombo Physics Dept">
+        <div class="logo"><img src="/web/logo.svg" alt="RackLift5 ASTIK logo"/></div>
         <div>
-          <h1>RackLift5 Docs</h1>
-          <span id="stageCounter">Official docs · current design</span>
+          <h1>RACKLIFT <em class="vtag" style="font-style:normal">v5</em> <em class="codename" style="font-style:normal">ASTIK</em></h1>
+          <span id="stageCounter">Data Lab · UOC Physics · current design</span>
         </div>
       </div>
 
@@ -2200,6 +2235,12 @@ def make_handler(manifest: list, print_parts: list, print_by_rel: dict, svg_by_n
             if path == "/" or path == "/index.html":
                 return self._send_bytes(dash_html_bytes, "text/html; charset=utf-8", "no-cache")
 
+            if path == "/favicon.ico":
+                ico_path = os.path.join(HERE, "web", "logo.svg")
+                if os.path.isfile(ico_path):
+                    return self._send_bytes(open(ico_path, "rb").read(), "image/svg+xml", "no-cache")
+                return self.send_error(404)
+
             if path == "/api/fingerprint":
                 return self._send_bytes(json.dumps({"fp": refresh_if_changed()}).encode("utf-8"),
                                         "application/json; charset=utf-8", "no-store")
@@ -2286,15 +2327,16 @@ def make_handler(manifest: list, print_parts: list, print_by_rel: dict, svg_by_n
                     data = f.read()
                 return self._send_bytes(data, "application/dxf", "no-cache")
 
-            if path.startswith("/web/"):                 # shared JS components for the viewers (sim/web/*.js)
+            if path.startswith("/web/"):                 # shared JS / SVG assets for the viewers (sim/web/*.js, *.svg)
                 fname = os.path.basename(urllib.parse.unquote(path))
                 fpath = os.path.join(HERE, "web", fname)
-                if not fname.endswith(".js") or not os.path.isfile(fpath):
+                if not fname.endswith((".js", ".svg")) or not os.path.isfile(fpath):
                     self.send_error(404, "Component not found")
                     return
                 with open(fpath, "rb") as f:
                     data = f.read()
-                return self._send_bytes(data, "text/javascript; charset=utf-8", "no-cache")
+                ctype = "image/svg+xml" if fname.endswith(".svg") else "text/javascript; charset=utf-8"
+                return self._send_bytes(data, ctype, "no-cache")
             if path.startswith("/stage/"):
                 rest = path[len("/stage/"):]
                 parts = rest.split("/", 1)

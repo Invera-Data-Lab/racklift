@@ -56,11 +56,29 @@ void Servo::step(double dt, Fidelity f, double load_frac) {
 
 bool Servo::moving() const { return std::abs(cmd - angle) > deadband_deg; }
 
-// ------------------------------------------------------------------ stepper
+// ------------------------------------------------------------------ stepper & TMC2209 UART diagnostics
 double Stepper::force_at(double steps_per_s, Fidelity f) const {
     if (f == Fidelity::Ideal) return hold_force_n;
     const double rps = std::abs(steps_per_s) / steps_per_rev;
     return hold_force_n / (1.0 + rps / rps_half);                 // pull-out torque falls with speed
+}
+
+void Tmc2209::update(double chip_temp_c, double load_frac, bool moving, Fidelity f, Rng& rng) {
+    temp_c = chip_temp_c;
+    const double hyst = (f == Fidelity::Realistic) ? 5.0 : 0.0;
+    // TMC2209 DRV_STATUS thermal ladder: t120 (OTPW), t143 (OT shutdown), t150, t157
+    if (!otpw && chip_temp_c >= 120.0) otpw = true;
+    else if (otpw && chip_temp_c < 120.0 - hyst) otpw = false;
+    if (!ot && chip_temp_c >= 143.0) ot = true;
+    else if (ot && chip_temp_c < 143.0 - hyst) ot = false;
+    ot_level_c = chip_temp_c >= 157.0 ? 157 : chip_temp_c >= 150.0 ? 150 : ot ? 143 : otpw ? 120 : 0;
+
+    // StallGuard4: SG_RESULT (0..510) drops toward 0 as load_frac approaches 1.0 (only meaningful while stepping)
+    const double lf = std::clamp(load_frac, 0.0, 1.0);
+    double sg = moving ? 420.0 * (1.0 - 0.92 * lf) : 255.0;
+    if (f == Fidelity::Realistic && moving) sg += 6.0 * rng.gauss();
+    sg_result = std::clamp(int(std::lround(sg)), 0, 510);
+    stallguard = moving && (sg_result <= int(sg_thresh));
 }
 
 // ------------------------------------------------------------------ load cell

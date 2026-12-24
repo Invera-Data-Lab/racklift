@@ -174,11 +174,11 @@ int run_power(const sim::Rig& rig, sim::RobotParams p, const control::Config& cf
         if (w.vbat_min < b0) at_v = what;
         ctl.step();
         b_v = std::min(b_v, w.vbat()); b_i = std::max(b_i, w.ibat()); b_6 = std::min(b_6, w.v6()); b_i6 = std::max(b_i6, w.i6());
-        for (int k = 0; k < 2; ++k) { b_s[k] = std::max(b_s[k], w.servo_a(k)); motor_max = std::max(motor_max, hal.motor_temp_c(k ? control::H2 : control::H1)); }
+        for (int k = 0; k < 2; ++k) { b_s[k] = std::max(b_s[k], w.servo_a(k)); motor_max = std::max(motor_max, hal.sim_motor_temp_c(k ? control::H2 : control::H1)); }
         if (tr && hal.now_s() >= next) {
             std::fprintf(tr, "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f", hal.now_s(), b_v, b_i, b_6, b_i6, b_s[0], b_s[1], w.soc());
             for (int c = 0; c < PS::CHIPS; ++c) std::fprintf(tr, ",%.1f", w.chip_c(c));
-            std::fprintf(tr, ",%.1f,%.1f,%.1f,\"%s\"\n", w.board_c(), hal.motor_temp_c(control::H1), hal.motor_temp_c(control::H2), what.c_str());
+            std::fprintf(tr, ",%.1f,%.1f,%.1f,\"%s\"\n", w.board_c(), hal.sim_motor_temp_c(control::H1), hal.sim_motor_temp_c(control::H2), what.c_str());
             next = hal.now_s() + bucket; b_v = b_6 = 99; b_i = b_i6 = b_s[0] = b_s[1] = 0;
         }
         if (w.cut_off()) break;
@@ -618,8 +618,8 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
             }
             ui.label("amber = moving; hobby servos give no position feedback to the controller", IX + 10, by + 18, 10, HM::DIM);
             y += 72;
-            // fork stepper
-            by = ui.section({IX, y, IW, 86}, "FORK  ·  NEMA 17 + T8 + 1:2");
+            // fork stepper + TMC2209 UART diagnostics
+            by = ui.section({IX, y, IW, 102}, "FORK  ·  NEMA 17 + TMC2209 UART");
             const double sps = std::abs(hal.fork_step_rate());
             ui.label(TextFormat("STEPS %ld   %.0f steps/s   TINES %.1f %s", hal.fork_steps(), sps, nz(std::max(0.0, hal.fork()) * uk), un), IX + 10, by, 11);
             const double avail = hal.fork_force_available(), used = std::abs(hal.fork_force());
@@ -629,9 +629,15 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
             ui.label("HOME SWITCH", IX + 28, by + 43, 11, home ? HM::TEXT : HM::MUTED);
             ui.lamp({IX + IW / 2 + 10, by + 50}, 4.5f, HM::RUN_C, reach);
             ui.label("REACH SWITCH", IX + IW / 2 + 20, by + 43, 11, reach ? HM::TEXT : HM::MUTED);
-            y += 94;
-            // sensors
-            by = ui.section({IX, y, IW, 110}, "SENSORS");
+            const auto tmc = hal.tmc_status();
+            const Color tc = !tmc.uart_ok || tmc.ot ? HM::ALARM_C : tmc.otpw ? HM::WARN_C : HM::RUN_C;
+            ui.lamp({IX + 18, by + 68}, 4.5f, tc, true);
+            ui.label(TextFormat("TMC2209 %s  IRUN %.1f/%.1f A  SG %d",
+                                !tmc.uart_ok ? "NO UART" : tmc.ot ? "OT 143C" : tmc.otpw ? "OTPW 120C" : "OK",
+                                hal.fork_run_a(), hal.fork_hold_a(), tmc.sg_result), IX + 28, by + 61, 10, tc);
+            y += 110;
+            // sensors + REV O6 virtual board thermal & I2C/UART bus
+            by = ui.section({IX, y, IW, 130}, "SENSORS  ·  REV O6 THERMAL & BUS");
             for (int i = 0; i < 2; ++i) {                                     // P08 49E pair + P09 A3144 switches per leg
                 const auto leg = i == 0 ? H1 : H2;
                 const double va = hal.hall_v(leg, 0), vb = hal.hall_v(leg, 1);
@@ -656,6 +662,13 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
                 ui.label(TextFormat("BAY %d %s", b, lk ? "LOCKED" : "OPEN"), IX + 28 + b * 120.f, by + 44, 11, HM::TEXT);
             }
             if (!hal.faults().empty()) { ui.lamp({IX + 258, by + 51}, 4.5f, HM::WARN_C, true); ui.label("RACK WARN", IX + 268, by + 44, 11, HM::WARN_C); }
+            const auto bt = ctl.board_thermal();
+            const Color btc = bt.over_limit ? HM::ALARM_C : bt.over_warn ? HM::WARN_C : HM::RUN_C;
+            ui.lamp({IX + 18, by + 72}, 4.5f, btc, true);
+            ui.label(TextFormat("BOARD %s %.0f/%.0f C   BUS: %s %s %s", bt.hottest_name, bt.hottest_c, bt.hottest_limit_c,
+                                hal.node_ok(control::DevPca9685) ? "PCA" : "!PCA",
+                                hal.node_ok(control::DevMcp23017) ? "MCP" : "!MCP",
+                                hal.node_ok(control::DevTmc2209) ? "TMC" : "!TMC"), IX + 28, by + 65, 10, btc);
         } else if (tab == 2) {                                            // ---------------- DIAG
             const bool busy = now.mode == "running";
             float by = ui.section({IX, y, IW, 64}, "DIAGNOSTIC SESSION");
@@ -694,6 +707,15 @@ int run_window(const sim::Rig& rig, const sim::RobotParams& p, const control::Co
                 ui.label(info ? info->text : "", IX + 76, by - 2 + 15.f * i, 10, d.active ? HM::TEXT : HM::MUTED);
             }
             y += 32 + 15.f * std::max(1, nshow);
+            const auto bt = ctl.board_thermal();
+            const auto tmc = hal.tmc_status();
+            by = ui.section({IX, y, IW, 42}, "REV O6 THERMAL & TMC2209 UART");
+            const Color btc = bt.over_limit || tmc.ot ? HM::ALARM_C : bt.over_warn || tmc.otpw ? HM::WARN_C : HM::RUN_C;
+            ui.lamp({IX + IW - 18, by + 6}, 4.5f, btc, true);
+            ui.label(TextFormat("HOT %s %.0f/%.0f C  ·  TMC %s  SG %d", bt.hottest_name, bt.hottest_c, bt.hottest_limit_c,
+                                !tmc.uart_ok ? "NO UART" : tmc.ot ? "OT 143C" : tmc.otpw ? "OTPW 120C" : "OK", tmc.sg_result),
+                     IX + 10, by, 10, btc);
+            y += 50;
             ui.label(ses.report.empty() ? "report: off" : ("report -> " + ses.report + "  (dashboard: DIAGNOSTICS)").c_str(), IX + 4, y, 10, HM::DIM);
         } else {                                                          // ---------------- SETTINGS
             float by = ui.section({IX, y, IW, 96}, "DISPLAY");

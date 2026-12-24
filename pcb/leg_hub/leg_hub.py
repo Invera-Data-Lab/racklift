@@ -23,8 +23,9 @@ BOARD_W, BOARD_H = 54.0, 35.0
 MOUNT_HOLES = [(3.5, 3.5), (50.5, 3.5), (3.5, 31.5), (50.5, 31.5)]
 
 SIGNAL_W = 0.45
-NET_W = {"+5V": 0.75, "+6V": 1.1, "GND": 0.9, "MOT_A": 1.1, "MOT_B": 1.1}
-CLEARANCE = 0.30
+# home toner-transfer: >= 0.45 mm gaps; servo 6 V and motor tracks wide (jammed servo: 3 A, stalled motor: 1.4 A)
+NET_W = {"+5V": 1.0, "+6V": 1.6, "GND": 1.0, "MOT_A": 1.5, "MOT_B": 1.5}
+CLEARANCE = 0.45
 EDGE_CLEARANCE = 0.6
 PAD_D = 1.6
 PAD_LONG = 2.2

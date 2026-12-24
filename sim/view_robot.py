@@ -274,6 +274,7 @@ const mats = {
   tray_boom: mat(0x2563eb, { metalness: 0.25 }), live_wishbone: mat(0x1d4ed8), load_cell: mat(0xe2e8f0, { metalness: 0.80 }),
   battery_pod: mat(0x66bb6a), battery_lid: mat(0x388e3c), battery_pack: mat(0x334155),
   pcb_body_mount: mat(0x33b873), pcb_body_cover: mat(0x22c55e, { transparent: true, opacity: 0.45, depthWrite: false }), pcb_body_board: mat(0x15803d, { metalness: 0.15 }),
+  pcb_body_heatsinks: mat(0x94a3b8, { metalness: 0.72, roughness: 0.30 }), pcb_body_blower: mat(0x1e293b, { metalness: 0.2, roughness: 0.5 }),
   pcb_leg_up_mount: mat(0x2e8ee6), pcb_leg_up_cover: mat(0x3b82f6, { transparent: true, opacity: 0.45, depthWrite: false }), pcb_leg_up_board: mat(0x1e40af, { metalness: 0.15 }),
   pcb_leg_lo_mount: mat(0x2e8ee6), pcb_leg_lo_cover: mat(0x3b82f6, { transparent: true, opacity: 0.45, depthWrite: false }), pcb_leg_lo_board: mat(0x1e40af, { metalness: 0.15 }),
   wire_harness: mat(0xf97316, { roughness: 0.42, metalness: 0.05 }),
@@ -300,7 +301,7 @@ function addMesh(url, parent, material) {
   const name = url.split('/').pop().replace('.stl', '');
   (HOLDERS[(scope ? scope + '/' : '') + name] ??= []).push(h);
   const bUrl = url + CACHE_BUST;
-  const put = (g) => { h.add(new THREE.Mesh(g, material)); PartTree.refresh(h); };
+  const put = (g) => { h.add(new THREE.Mesh(g, material)); PartTree.refresh(h); window.dispatchEvent(new Event('rl-hover-dirty')); };
   if (geomCache[bUrl]) { put(geomCache[bUrl]); return h; }
   loadGeom(bUrl, (g) => { geomCache[bUrl] = g; put(g); });
   return h;
@@ -446,6 +447,8 @@ regBody('battery_lid', batGroup, mats.battery_lid);
 regBody('battery_pack', batGroup, mats.battery_pack);
 regBody('pcb_body_mount', collarGroup, mats.pcb_body_mount);
 regBody('pcb_body_cover', collarGroup, mats.pcb_body_cover);
+regBody('pcb_body_heatsinks', collarGroup, mats.pcb_body_heatsinks);
+regBody('pcb_body_blower', collarGroup, mats.pcb_body_blower);
 regBody('pcb_leg_up_mount', collarGroup, mats.pcb_leg_up_mount);
 regBody('pcb_leg_up_cover', collarGroup, mats.pcb_leg_up_cover);
 regBody('pcb_leg_lo_mount', collarGroup, mats.pcb_leg_lo_mount);
@@ -459,9 +462,9 @@ const addPcbGlb = (key, glbUrl, pos, rotZ) => {
   collarGroup.add(g);
   HOLDERS[key] = [g];
   bodyMeshes[key] = g;
-  gltfLoader.load(glbUrl, (gltf) => { g.add(gltf.scene); PartTree.refresh(g); });
+  gltfLoader.load(glbUrl, (gltf) => { g.add(gltf.scene); PartTree.refresh(g); window.dispatchEvent(new Event('rl-hover-dirty')); });
 };
-addPcbGlb('pcb_body_board', '/pcb-files/body_board/body_board_light.glb', [53.5, -187.0, 129.0], Math.PI);
+addPcbGlb('pcb_body_board', '/pcb-files/body_board/body_board_light.glb', [53.5, -198.0, 129.0], Math.PI);
 addPcbGlb('pcb_leg_up_board', '/pcb-files/leg_hub/leg_hub_light.glb', [27.0, -183.8, 282.0], Math.PI);
 addPcbGlb('pcb_leg_lo_board', '/pcb-files/leg_hub/leg_hub_light.glb', [27.0, -183.8, 46.0], Math.PI);
 
@@ -626,6 +629,8 @@ const DISASSEMBLY = [
     { objs: [...H('pcb_body_cover'), ...H('pcb_leg_up_cover'), ...H('pcb_leg_lo_cover')], dir: NY }] },
   { title: 'Body board REV O + H1/H2 leg_hub PCBs', detail: 'unplug the 14-pin JST-XH umbilicals, undo M3 standoff screws, lift PCBs forward (-y)', moves: [
     { objs: [...H('pcb_body_board'), ...H('pcb_leg_up_board'), ...H('pcb_leg_lo_board')], dir: NY }] },
+  { title: 'Body PCB heatsinks & 5015 blower fan', detail: 'undo 2x M4 blower mounting bolts on -X and pull the 4 aluminium heatsinks + 5015 blower forward (-y)', moves: [
+    { objs: [...H('pcb_body_heatsinks'), ...H('pcb_body_blower')], dir: NY }] },
   { title: '3D-printed PCB enclosures + wire guides (Zone A/C/D)', detail: 'pull the 3 fitted PCB casings off R40, P10-UP and P10-LO (-y)', moves: [
     { objs: [...H('pcb_body_mount'), ...H('pcb_leg_up_mount'), ...H('pcb_leg_lo_mount')], dir: NY }] },
   { title: 'R43 battery lid + battery pack', detail: 'lift the lid, take the pack out', moves: [
@@ -749,7 +754,8 @@ const TREE = { label: 'Everything', open: true, children: [
       { label: 'Load-cell boom + wishbone (TAL220)', color: '#2563eb', parts: ['tray_boom', 'live_wishbone', 'load_cell'] },
     ] },
     { label: 'Electronics (PCBs + mounts + vented lids)', color: '#15803d', children: [
-      { label: 'Body board + shroud + wire guides (Zone A)', color: '#15803d', parts: ['pcb_body_mount', 'pcb_body_board'] },
+      { label: 'Body board + cooling shroud + wire guides (Zone A)', color: '#15803d', parts: ['pcb_body_mount', 'pcb_body_board'] },
+      { label: 'Body cooling (4x heatsinks + 5015 blower fan)', color: '#94a3b8', parts: ['pcb_body_heatsinks', 'pcb_body_blower'] },
       { label: 'Body vented protective cover (Zone A)', color: '#22c55e', parts: ['pcb_body_cover'] },
       { label: 'H1 leg_hub + shroud + guide (Zone D)', color: '#1e40af', parts: ['pcb_leg_up_mount', 'pcb_leg_up_board'] },
       { label: 'H1 vented protective cover (Zone D)', color: '#3b82f6', parts: ['pcb_leg_up_cover'] },
@@ -801,6 +807,9 @@ const PART_CATALOG = {
   cp_pod_cam: ['XP-LCM'],
   leg_hood_upper: ['P10-UP'], leg_hood_lower: ['P10-LO'], column_bar: ['M-COL'], anti_crush_inserts: ['P07', 'P07B'],
   body_collar: ['R40'], tray_boom: ['R41'], battery_pod: ['R42'], battery_lid: ['R43'], live_wishbone: ['R45'],
+  pcb_body_mount: ['R60'], pcb_body_cover: ['R61'],
+  pcb_leg_up_mount: ['P12-UP'], pcb_leg_up_cover: ['P13-UP'],
+  pcb_leg_lo_mount: ['P12-LO'], pcb_leg_lo_cover: ['P13-LO'],
   compartment_deck: ['R46A'], fork_rear_cradle: ['R46B'], fork_under_tie: ['R53'], fork_base_rails: ['R47', 'R48'],
   fork_mid_stage: ['R50'], fork_tines: ['R51', 'R52'], fork_pinion_left: ['R54'], fork_pinion_right: ['R55'],
   fork_top_cover: ['R56'], fork_hold_rails: ['R57'], fork_bay_cover: ['R58'], fork_drive: ['M-T8', 'M-ROD'],
@@ -826,17 +835,34 @@ window.resetCam = () => { camera.position.set(520, 440, 680); controls.target.se
 window.focusForklift = () => { camera.position.set(poseX + 340, 280 + poseZ, 300); controls.target.set(poseX + 180, 185 + poseZ, 150); controls.update(); };
 window.focusLegs = () => { camera.position.set(poseX - 180, 210 + poseZ, 320); controls.target.set(poseX, 180 + poseZ, 80); controls.update(); };
 
-let last = performance.now();
-function animate() {
+let last = performance.now(), lastRenderMs = 0, lastHudMs = 0, camDirty = true;
+const markDirty = () => { camDirty = true; };
+controls.addEventListener('change', markDirty);
+['click', 'change', 'input', 'resize', 'rl-hover-dirty'].forEach((ev) => window.addEventListener(ev, markDirty, true));
+const elPhase = document.getElementById('phase-lbl');
+const elXSl = document.getElementById('x-sl'), elZSl = document.getElementById('z-sl');
+const elSwSl = document.getElementById('sw-sl'), elArmSl = document.getElementById('arm-sl');
+const elXVal = document.getElementById('x-val'), elZVal = document.getElementById('z-val');
+const elSwVal = document.getElementById('sw-val'), elArmVal = document.getElementById('arm-val');
+let lastPhaseTxt = '', lastPoseSig = '';
+
+function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (performance.now() - last) / 1000) * animSpeed;
-  last = performance.now();
+  now = now || performance.now();
+  // Zero GPU/CPU burn when tab or iframe is hidden
+  if (document.hidden) { last = now; return; }
+  // Cap steady auto-demo to 30 FPS (full speed during user orbit/drag!) to keep laptops cool
+  const minInterval = window.__rlInteracting ? 14 : 33;
+  if (now - lastRenderMs < minInterval) return;
+
+  const dt = Math.min(0.08, (now - last) / 1000) * animSpeed;
+  last = now;
 
   if (mode === 'auto' && animSpeed > 0) {
     const [gx, gz, gsw, gfork, carry, shelfClampZ, dropX, dropZ, lbl, holdSec] = AUTO[wp];
     tx = gx; tz = gz; tsw = gsw; tFork = gfork;
     carryingLoad = carry; activeShelfZ = shelfClampZ;
-    document.getElementById('phase-lbl').textContent = lbl;
+    if (lbl !== lastPhaseTxt) { elPhase.textContent = lbl; lastPhaseTxt = lbl; }
     stepPlanner(dt);
     if (reached()) {
       dwell += dt;
@@ -851,55 +877,65 @@ function animate() {
     stepPlanner(dt > 0 ? dt : 0.016);
   }
 
-  robotGroup.position.set(poseX, 0, poseZ);
-  lowerHub.carriagePivot.rotation.z = swL * Math.PI / 180;
-  upperHub.carriagePivot.rotation.z = swU * Math.PI / 180;
-  lowerHub.servoPivot.rotation.z = -2.0 * swL * Math.PI / 180;
-  upperHub.servoPivot.rotation.z = -2.0 * swU * Math.PI / 180;
+  const poseSig = `${poseX.toFixed(2)},${poseZ.toFixed(2)},${swL.toFixed(2)},${swU.toFixed(2)},${forkMm.toFixed(2)},${carryingLoad ? 1 : 0},${loadBayX},${loadShelfZ},${dis.t.toFixed(3)}`;
+  const moved = poseSig !== lastPoseSig;
+  if (moved) {
+    lastPoseSig = poseSig;
+    robotGroup.position.set(poseX, 0, poseZ);
+    lowerHub.carriagePivot.rotation.z = swL * Math.PI / 180;
+    upperHub.carriagePivot.rotation.z = swU * Math.PI / 180;
+    lowerHub.servoPivot.rotation.z = -2.0 * swL * Math.PI / 180;
+    upperHub.servoPivot.rotation.z = -2.0 * swU * Math.PI / 180;
 
-  BAYS.forEach((bx, i) => { if (Math.abs(poseX - bx) < 0.5 && poseZ < 0.05) { crossAng[`b${i}_lo`] = swL; crossAng[`b${i}_up`] = swU; } });
-  for (const [k, g] of Object.entries(crossingTurns)) g.rotation.z = crossAng[k] * Math.PI / 180;
-  BAYS.forEach((bx, i) => {             // deadbolt: unlocked only where the robot is parked on the crossings
-    const parked = Math.abs(poseX - bx) < 0.5 && poseZ < 0.05;
-    setCrossLock(`b${i}_lo`, !parked); setCrossLock(`b${i}_up`, !parked);
-  });
+    BAYS.forEach((bx, i) => { if (Math.abs(poseX - bx) < 0.5 && poseZ < 0.05) { crossAng[`b${i}_lo`] = swL; crossAng[`b${i}_up`] = swU; } });
+    for (const [k, g] of Object.entries(crossingTurns)) g.rotation.z = crossAng[k] * Math.PI / 180;
+    BAYS.forEach((bx, i) => {             // deadbolt: unlocked only where the robot is parked on the crossings
+      const parked = Math.abs(poseX - bx) < 0.5 && poseZ < 0.05;
+      setCrossLock(`b${i}_lo`, !parked); setCrossLock(`b${i}_up`, !parked);
+    });
 
-  const climbAng = (poseZ + poseX) / 10.5;
-  upperHub.climbPivot.rotation.y = -climbAng;
-  lowerHub.climbPivot.rotation.y = climbAng;
+    const climbAng = (poseZ + poseX) / 10.5;
+    upperHub.climbPivot.rotation.y = -climbAng;
+    lowerHub.climbPivot.rotation.y = climbAng;
 
-  fMidMesh.position.set(0, 0.5 * forkMm, 0);
-  fPinLMesh.position.set(148.5, -202.0 + 0.5 * forkMm, 0);
-  fPinLMesh.rotation.z = -(0.5 * forkMm) / 8.0;
-  fPinRMesh.position.set(211.5, -202.0 + 0.5 * forkMm, 0);
-  fPinRMesh.rotation.z = (0.5 * forkMm) / 8.0;
-  fNutMesh.position.set(0, 0.5 * forkMm, 0);
-  fFastMesh.position.set(0, 0.5 * forkMm, 0);
-  fTinesMesh.position.set(0, forkMm, 0);
+    fMidMesh.position.set(0, 0.5 * forkMm, 0);
+    fPinLMesh.position.set(148.5, -202.0 + 0.5 * forkMm, 0);
+    fPinLMesh.rotation.z = -(0.5 * forkMm) / 8.0;
+    fPinRMesh.position.set(211.5, -202.0 + 0.5 * forkMm, 0);
+    fPinRMesh.rotation.z = (0.5 * forkMm) / 8.0;
+    fNutMesh.position.set(0, 0.5 * forkMm, 0);
+    fFastMesh.position.set(0, 0.5 * forkMm, 0);
+    fTinesMesh.position.set(0, forkMm, 0);
 
-  if (carryingLoad) {
-    const clampZ = (mode === 'auto') ? activeShelfZ : loadShelfZ;
-    const shelfLz = Math.max(clampZ - 3.6, poseZ - 5.3);
-    const tTray = Math.max(0, Math.min(1, (220.0 - forkMm) / 220.0));
-    const lz = shelfLz * (1.0 - tTray) + poseZ * tTray;
-    refLoadMesh.position.set(poseX, forkMm, lz);
-  } else {
-    refLoadMesh.position.set(loadBayX, 240, loadShelfZ - 3.6);
+    if (carryingLoad) {
+      const clampZ = (mode === 'auto') ? activeShelfZ : loadShelfZ;
+      const shelfLz = Math.max(clampZ - 3.6, poseZ - 5.3);
+      const tTray = Math.max(0, Math.min(1, (220.0 - forkMm) / 220.0));
+      const lz = shelfLz * (1.0 - tTray) + poseZ * tTray;
+      refLoadMesh.position.set(poseX, forkMm, lz);
+    } else {
+      refLoadMesh.position.set(loadBayX, 240, loadShelfZ - 3.6);
+    }
+
+    // Throttle HUD DOM updates to ~8 Hz (125 ms) instead of every WebGL frame
+    if (now - lastHudMs >= 125) {
+      lastHudMs = now;
+      if (mode === 'auto') {
+        elXSl.value = poseX; elZSl.value = poseZ; elSwSl.value = (swL + swU) / 2; elArmSl.value = forkMm;
+      }
+      elXVal.textContent = poseX.toFixed(1) + ' mm';
+      elZVal.textContent = poseZ.toFixed(1) + ' mm';
+      elSwVal.textContent = `L ${swL.toFixed(0)}° / U ${swU.toFixed(0)}°`;
+      elArmVal.textContent = forkMm.toFixed(1) + ' mm';
+    }
   }
 
-  if (mode === 'auto') {
-    document.getElementById('x-sl').value = poseX;
-    document.getElementById('z-sl').value = poseZ;
-    document.getElementById('sw-sl').value = (swL + swU) / 2;
-    document.getElementById('arm-sl').value = forkMm;
+  const ctrlMoved = controls.update();
+  if (moved || ctrlMoved || camDirty || window.__rlInteracting) {
+    camDirty = false;
+    lastRenderMs = now;
+    renderer.render(scene, camera);
   }
-  document.getElementById('x-val').textContent = poseX.toFixed(1) + ' mm';
-  document.getElementById('z-val').textContent = poseZ.toFixed(1) + ' mm';
-  document.getElementById('sw-val').textContent = `L ${swL.toFixed(0)}° / U ${swU.toFixed(0)}°`;
-  document.getElementById('arm-val').textContent = forkMm.toFixed(1) + ' mm';
-
-  controls.update();
-  renderer.render(scene, camera);
 }
 animate();
 

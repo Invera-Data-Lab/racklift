@@ -66,19 +66,28 @@ public:
     double now_s() const override { return t_; }
     void set_drive(control::Leg leg, double duty) override { duty_[leg] = std::clamp(duty, -1.0, 1.0); }
     long drive_encoder(control::Leg leg) const override;
-    double motor_current_a(control::Leg leg) const override { return std::abs(mot_[leg].current); }
-    double motor_temp_c(control::Leg leg) const override { return heat_[leg].temp_c; }
+    // REV O6 body board: DRV8871 has no current-sense pin and motors have no NTC (< 0 tells Controller to use its
+    // encoder-speed model + virtual thermal estimator); sim_motor_temp_c() exposes ground-truth physics temp for logs.
+    double motor_current_a(control::Leg) const override { return -1.0; }
+    double motor_temp_c(control::Leg) const override { return -1.0; }
+    double sim_motor_temp_c(control::Leg leg) const { return heat_[leg].temp_c; }
     void set_servo_us(control::Leg leg, double us) override;
     bool swivel_switch(control::Leg leg, int pos) const override { return sw_pod_[leg][pos ? 1 : 0].state; }
     double hall_v(control::Leg leg, int ic) const override { return hall_[leg].v[ic ? 1 : 0]; }
     void fork_move_to_steps(long steps, double max_steps_per_s) override;
     long fork_steps() const override { return static_cast<long>(std::floor(fork_cmd_steps_)); }
     void fork_set_zero() override;
+    void fork_set_current(double run_a, double hold_a) override { fork_run_a_ = run_a; fork_hold_a_ = hold_a; }
+    control::TmcStatus tmc_status() const override;
+    double fork_run_a() const { return fork_run_a_; }
+    double fork_hold_a() const { return fork_hold_a_; }
+    const Tmc2209& tmc() const { return tmc_; }
+    void set_tmc_temp_override(double c) { tmc_temp_override_ = c; }
     bool fork_home_switch() const override { return sw_home_.state; }
     bool fork_max_switch() const override { return sw_max_.state; }
     double load_cell_raw_g() const override { return lc_.value_g * as_.lc_gain + as_.lc_offset_g; }
     double supply_v() const override { return supply_v_; }
-    bool node_ok(int node) const override { return node >= 1 && node <= 3 && node_ok_[node - 1]; }
+    bool node_ok(int dev) const override { return dev >= 1 && dev <= 3 && node_ok_[dev - 1]; }
 
     void tick(double dt);              // advance the world one physics step
     void set_fidelity(Fidelity f) { fid_ = f; }
@@ -148,6 +157,7 @@ private:
     const char* block_ = "";
     double fork_spm_ = 100;            // real steps per mm at the tines
     double fork_cmd_steps_ = 0, fork_target_steps_ = 0, fork_rate_ = 0, fork_zero_ = 0, fork_force_now_ = 0;
+    double fork_run_a_ = 0.0, fork_hold_a_ = 0.0;                  // TMC2209 currents the controller set
     double v0_ = 0, stall_force_ = 0, rated_force_ = 0, fork_force_limit_ = 0;
     double drive_force_ = 0, v_cmd_ = 0, m_eff_kg_ = 0, supply_v_ = 12.2;
     std::vector<double> crossing_deg_;
@@ -161,6 +171,8 @@ private:
     Thermal heat_[2];
     Servo srv_[2];
     Stepper stp_;
+    Tmc2209 tmc_;
+    double tmc_est_c_ = 25.0, tmc_temp_override_ = -1.0;
     LoadCell lc_;
     LinearHall hall_[2];
     HallSwitch sw_pod_[2][2];          // [leg][0 deg, 90 deg]

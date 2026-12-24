@@ -45,6 +45,11 @@ struct ForkConfig {
     double lead_mm = 8.0;                                   // T8 lead screw (CNC4759-A): ESTIMATE, check 2 / 8 mm
     double stage_ratio = 2.0;                               // tines move 2x the nut (1:2 rack-pinion)
     double max_speed = 120.0;                               // mm/s at the tines
+    // TMC2209 coil current (RMS), set over its UART at start-up. Board heat model (pcb/thermal_map.py): 1.0 A keeps the chip
+    // at about 81 C in still air, 1.7 A takes it to about 162 C (over its 143 C shutdown), so the controller never sets more
+    // than max_current_a whatever the config says
+    double run_current_a = 1.0, hold_current_a = 0.5;
+    static constexpr double max_current_a = 1.2;
     double steps_per_mm() const { return steps_per_rev / (lead_mm * stage_ratio); }
 };
 
@@ -67,6 +72,9 @@ struct Config {
     // is on, parks and refuses new jobs (the BMS would otherwise cut the power mid-swivel, at about 12 V)
     double battery_low_v = 13.2, battery_ok_v = 14.0, battery_avg_s = 3.0;
     double step_timeout_s = 20.0;                           // any single motion step
+    // power-up: no servo pulses for this long, so the 6 V rail (XL4015 switch-on overshoot, simulated 6.2-6.8 V) settles
+    // before a servo moves; the controller also starts with the servos limp and the motors stopped
+    double startup_hold_s = 1.0;
 };
 
 }  // namespace rl::control

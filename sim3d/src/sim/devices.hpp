@@ -55,9 +55,19 @@ struct Servo {
 
 struct Stepper {
     double hold_force_n = 27.0;              // usable force at the tines at standstill
-    double rps_half = 8.0;                   // shaft speed where the pull-out torque has halved (ESTIMATE, 12 V A4988)
+    double rps_half = 8.0;                   // shaft speed where the pull-out torque has halved (ESTIMATE)
     double steps_per_rev = 1600;             // incl. microsteps
     double force_at(double steps_per_s, Fidelity f) const;
+};
+
+// TMC2209 UART diagnostics model (DRV_STATUS temperature ladder 120 / 143 / 150 / 157 C + StallGuard4)
+struct Tmc2209 {
+    double temp_c = 25.0;
+    double sg_thresh = 45.0;                 // StallGuard triggers when sg_result drops below this
+    bool otpw = false, ot = false, stallguard = false;
+    int ot_level_c = 0;                      // 0, 120, 143, 150, 157
+    int sg_result = 255;                     // 0..510 (higher = lighter load)
+    void update(double chip_temp_c, double load_frac, bool moving, Fidelity f, Rng& rng);
 };
 
 struct LoadCell {

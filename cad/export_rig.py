@@ -53,6 +53,7 @@ GROUPS = {
                                   "fork_cover_fasteners", "fork_bay_cover", "fork_bay_cover_fasteners", "fork_limit_switches",
                                   "fork_hold_rails", "fork_hold_fasteners", "fork_base_rails", "fork_drive",
                                   "pcb_body_mount", "pcb_body_cover", "pcb_body_board",
+                                  "pcb_body_heatsinks", "pcb_body_blower",
                                   "pcb_leg_up_mount", "pcb_leg_up_cover", "pcb_leg_up_board",
                                   "pcb_leg_lo_mount", "pcb_leg_lo_cover", "pcb_leg_lo_board",
                                   "wire_harness")],
@@ -80,6 +81,8 @@ MASS_OVERRIDES_KG = {           # bought parts whose CAD is an envelope, not the
     "battery_pack": PV.BAT_MASS,
     "load_cell": 0.032,         # TAL220 5 kg
     "wire_harness": 0.080,      # 14-wire umbilicals + VBAT + motor/sensor harness (non-printed)
+    "pcb_body_heatsinks": 0.048,  # 3x 25x25x10 mm + 1x 40x40x11 mm extruded aluminium heatsinks
+    "pcb_body_blower": 0.028,   # 5015 24 V radial blower fan (50 x 50 x 15 mm)
     "ref_load": 0.0,            # the payload is a sim setting, not part of the robot
 }
 STEEL = re.compile(r"fastener|screw|_hw$|hardware|bearing|shaft|pivot|stop_pin|tnuts|cp_pin|spring|piv_pin|m5_bolts|t8_nut|retainer")

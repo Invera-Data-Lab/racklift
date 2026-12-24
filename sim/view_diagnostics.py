@@ -75,8 +75,8 @@ function itemsTable(items) {
 function render(wrap) {
   const root = document.getElementById('root');
   if (wrap.missing) {
-    root.innerHTML = `<div class="empty">No robot has reported yet.<br><br>Run <code>make diag</code> (headless diagnostic session on the sim)
-      or start the sim (<code>make sim</code>, DIAG tab). The report lands in <code>${esc(wrap.path)}</code>.</div>`;
+    root.innerHTML = `<div class="empty">No robot has reported yet.<br><br>Run <code>pixi run diag</code> (headless diagnostic session on the sim)
+      or start the sim (<code>pixi run sim</code>, DIAG tab). The report lands in <code>${esc(wrap.path)}</code>.</div>`;
     return;
   }
   const r = wrap.report, st = r.self_test || {}, cal = r.calibration || {}, dtcs = r.dtcs || [], h = r.health || {};
@@ -122,16 +122,20 @@ function render(wrap) {
       <div><span>PICKS / PLACES</span><b>${h.picks ?? 0} / ${h.places ?? 0}</b></div><div><span>SWIVELS · FORK CYCLES</span><b>${h.swivels ?? 0} · ${h.fork_cycles ?? 0}</b></div>
       <div><span>TRAVEL H1 / H2 (m)</span><b>${pair((h.travel_mm || [0, 0]).map((v) => v / 1000), 2)}</b></div>
       <div><span>PEAK CURRENT (A)</span><b>${pair(h.peak_current_a)}</b></div><div><span>MAX MOTOR TEMP (°C)</span><b>${pair(h.max_temp_c, 0)}</b></div>
+      ${h.max_board_temp_c !== undefined ? `<div><span>PEAK BOARD TEMP</span><b>${n(h.max_board_temp_c, 0)} °C (${esc(h.hottest_part || '?')})</b></div>` : ''}
+      ${h.tmc_otpw_count !== undefined ? `<div><span>TMC2209 OTPW / OT</span><b>${h.tmc_otpw_count} / ${h.tmc_ot_count ?? 0}</b></div>` : ''}
       <div><span>SCHEMA</span><b class="mono" style="font-size:12px">${esc(r.schema)}</b></div></div></section>
     ${sim}</main>`;
 }
 
 async function poll() {
-  try {
-    const res = await fetch('/api/diag', {cache: 'no-store'});
-    const txt = await res.text();
-    if (txt !== last) { last = txt; render(JSON.parse(txt)); }
-  } catch (e) { /* dashboard restarting: try again */ }
+  if (!document.hidden) {
+    try {
+      const res = await fetch('/api/diag', {cache: 'no-store'});
+      const txt = await res.text();
+      if (txt !== last) { last = txt; render(JSON.parse(txt)); }
+    } catch (e) { /* dashboard restarting: try again */ }
+  }
   setTimeout(poll, 1500);
 }
 poll();

@@ -19,6 +19,8 @@ public:
     double t = 0, x = 0, z = 0, swivel = 0, swivel_cmd = 0, fork_steps_now = 0, fork_target = 0, fork_rate = 0;
     double duty[2] = {0, 0}, enc = 0, drive_scale = 1.0, h2_slip = 1.0;   // h2_slip < 1: H2's pinion slips
     bool load_on = false, fork_max_broken = false, h2_hall_broken = false, node2_down = false;
+    bool rev_o6_no_hw_sensors = false;          // when true, motor_current_a & motor_temp_c return -1 (real DRV8871)
+    TmcStatus tmc{};
     double supply = 14.8, motor_temp = 30.0;   // 4S pack, nominal
     double jam_at = 1e9;                       // the pods cannot turn past this angle (something in the way)
     bool jam_solid = false;                    // ... nor turn back
@@ -29,9 +31,14 @@ public:
     double now_s() const override { return t; }
     void set_drive(Leg leg, double d) override { duty[leg] = d; }
     long drive_encoder(Leg leg) const override { return std::lround(leg == H1 ? enc : enc * h2_slip); }
-    double motor_current_a(Leg leg) const override { return std::abs(duty[leg]) * 0.6; }
-    double motor_temp_c(Leg) const override { return motor_temp; }
-    void set_servo_us(Leg leg, double us) override { servo_us[leg] = us; if (us > 0) swivel_cmd = (us - cfg.servo_us_at_0) / cfg.servo_us_per_pod_deg; }
+    double motor_current_a(Leg leg) const override { return rev_o6_no_hw_sensors ? -1.0 : std::abs(duty[leg]) * 0.6; }
+    double motor_temp_c(Leg) const override { return rev_o6_no_hw_sensors ? -1.0 : motor_temp; }
+    TmcStatus tmc_status() const override { return tmc; }
+    void set_servo_us(Leg leg, double us) override {
+        servo_us[leg] = us; if (us > 0) swivel_cmd = (us - cfg.servo_us_at_0) / cfg.servo_us_per_pod_deg;
+        if (us > 0 && first_pulse_t < 0) first_pulse_t = now_s();
+    }
+    double first_pulse_t = -1;                               // when the controller first sent a servo pulse
     bool swivel_switch(Leg, int pos) const override { return std::abs(swivel - (pos ? 90.0 : 0.0)) < 3.0; }
     double hall_v(Leg leg, int ic) const override {     // 49E pair over the nearest crossing's magnet
         if (leg == H2 && h2_hall_broken) return 2.5;
@@ -42,6 +49,8 @@ public:
     void fork_move_to_steps(long s, double rate) override { fork_target = double(s); fork_rate = rate; }
     long fork_steps() const override { return std::lround(fork_steps_now); }
     void fork_set_zero() override { fork_target -= fork_steps_now; fork_steps_now = 0; }
+    void fork_set_current(double run_a, double hold_a) override { fork_run_a = run_a; fork_hold_a = hold_a; }
+    double fork_run_a = -1, fork_hold_a = -1;
     double fork_mm() const { return fork_steps_now / cfg.fork.steps_per_mm(); }
     bool fork_home_switch() const override { return fork_mm() <= 0.5; }
     bool fork_max_switch() const override { return !fork_max_broken && fork_mm() >= cfg.rack.fork_reach - 0.5; }
@@ -265,6 +274,65 @@ int main() {
         h.supply = 14.8;
         run(c, h, 60, [&] { return c.idle() || c.status().mode == "fault"; });
         check(!c.low_battery() && std::abs(h.z - cfg.rack.shelves_z[2]) < 1.0, "a 0.3 s dip to 12.5 V does not stop the robot");
+    }
+    {   // 15. power-up (REV O6 findings): stepper current capped, servos limp, no pulse while the 6 V rail settles
+        Config c2 = cfg; c2.fork.run_current_a = 1.7;          // a wrong setting: the controller must still cap it
+        FakeHal h(c2);
+        const double t0 = h.now_s();
+        Controller c(h, c2);
+        check(h.fork_run_a > 0 && h.fork_run_a <= ForkConfig::max_current_a + 1e-9,
+              "stepper current capped at " + std::to_string(ForkConfig::max_current_a) + " A (asked 1.7): " + std::to_string(h.fork_run_a));
+        check(h.servo_us[0] == 0 && h.servo_us[1] == 0, "servos limp at power-up");
+        c.go_to(1, 3);                                          // needs a swivel straight away
+        run(c, h, 120, [&] { return c.idle() || c.status().mode == "fault"; });
+        check(h.first_pulse_t < 0 || h.first_pulse_t - t0 >= c2.startup_hold_s - 1e-6,
+              "no servo pulse in the first " + std::to_string(c2.startup_hold_s) + " s: first at " + std::to_string(h.first_pulse_t - t0) + " s");
+        Config c3 = cfg; FakeHal h3(c3); Controller c3c(h3, c3);
+        check(std::abs(h3.fork_run_a - 1.0) < 1e-9 && std::abs(h3.fork_hold_a - 0.5) < 1e-9, "default stepper current 1.0 A run / 0.5 A hold");
+    }
+    {   // 16. REV O6 virtual current & thermal estimator: works with NO hardware current sense or motor NTC (-1.0)
+        FakeHal h(cfg);
+        h.rev_o6_no_hw_sensors = true;
+        Controller c(h, cfg);
+        c.self_test();
+        c.go_to(1, 2);
+        bool done = run(c, h, 180, [&] { return c.idle() || c.status().mode == "fault"; });
+        const auto bt = c.board_thermal();
+        check(done && c.status().mode == "idle", "REV O6 (no HW current/NTC): self-test + go_to finish cleanly (" + c.status().fault + ")");
+        check(c.health().peak_current_a[0] > 0.1 && bt.hottest_c > 26.0,
+              "REV O6 virtual estimator tracks current (" + std::to_string(c.health().peak_current_a[0]) + " A) & board heat (" + std::to_string(bt.hottest_c) + " C)");
+        // Standalone thermal estimator sanity: sustained 4 A on 6 V rail heats D2 past its 125 C limit (still air)
+        ThermalEstimator te(25.0);
+        BoardPowerInput heavy;
+        heavy.vbat_v = 14.8;
+        heavy.servo_powered[0] = heavy.servo_powered[1] = true;
+        heavy.servo_jammed[0] = heavy.servo_jammed[1] = true;
+        for (int k = 0; k < 400; ++k) te.step(1.0, heavy);
+        check(te.part_c(ThermalEstimator::P_D2) > 125.0 && te.summary().over_limit,
+              "virtual thermal estimator flags D2 over 125 C under sustained double servo jam (" + std::to_string(te.part_c(ThermalEstimator::P_D2)) + " C)");
+    }
+    {   // 17. TMC2209 UART diagnostics: 120 C OTPW warns (FRK-410), 143 C OT stops the fork with Fault (FRK-411)
+        FakeHal h(cfg);
+        Controller c(h, cfg);
+        c.go_to(0, 1);
+        h.tmc.otpw = true; h.tmc.ot_level_c = 120;
+        run(c, h, 0.5, [&] { return false; });
+        bool w410 = false;
+        for (const auto& d : c.dtcs()) w410 = w410 || (d.code == "FRK-410" && d.active);
+        check(w410 && c.status().mode != "fault", "TMC2209 OTPW (>=120 C) logs FRK-410 warning without stopping");
+        h.tmc.ot = true; h.tmc.ot_level_c = 143;
+        run(c, h, 0.2, [&] { return c.status().mode == "fault"; });
+        check(c.status().mode == "fault" && c.status().fault.find("FRK-411") != std::string::npos,
+              "TMC2209 OT (>=143 C) raises FRK-411 fault and stops fork: " + c.status().fault);
+    }
+    {   // 18. REV O6 on-board bus self-test names PCA9685 / MCP23017 / TMC2209 on BUS-501
+        FakeHal h(cfg);
+        h.node2_down = true;
+        Controller c(h, cfg);
+        c.self_test();
+        run(c, h, 10, [&] { return c.idle() || c.status().mode == "fault"; });
+        check(c.status().fault.find("BUS-501") != std::string::npos && c.status().fault.find("MCP23017") != std::string::npos,
+              "BUS-501 names MCP23017 (I2C) on REV O6: " + c.status().fault);
     }
     std::printf("\n%s (%d failed)\n", failures ? "TESTS FAILED" : "ALL TESTS PASSED", failures);
     return failures ? 1 : 0;

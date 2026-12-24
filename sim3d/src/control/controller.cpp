@@ -27,6 +27,16 @@ Controller::Controller(Hal& hal, Config cfg) : hal_(hal), cfg_(std::move(cfg)) {
     drive_skew_ = leg_mm(0) - leg_mm(1);
     last_t_ = last_tick_ = hal_.now_s();
     for (int i = 0; i < 2; ++i) last_leg_mm_[i] = leg_mm(i);
+    // power-up safe state (REV O6 findings): motors stopped, servos limp, stepper current capped, no swivel for the first
+    // startup_hold_s while the 6 V rail settles
+    hal_.set_drive(H1, 0.0);
+    hal_.set_drive(H2, 0.0);
+    release_servos();
+    fork_run_a_ = std::min(cfg_.fork.run_current_a, ForkConfig::max_current_a);
+    fork_hold_a_ = std::min(cfg_.fork.hold_current_a, ForkConfig::max_current_a);
+    hal_.fork_set_current(fork_run_a_, fork_hold_a_);
+    last_fork_steps_ = hal_.fork_steps();
+    swivel_ready_t_ = hal_.now_s() + cfg_.startup_hold_s;
 }
 
 // ------------------------------------------------------------------ hardware with calibration applied
@@ -60,6 +70,20 @@ double Controller::hall_diff(int i) const {
 }
 double Controller::load_g() const { return (hal_.load_cell_raw_g() - cal_.lc_tare_g) * cal_.lc_gain; }
 
+// REV O6 DRV8871 has no current-sense output and no physical motor NTC: when the HAL returns < 0,
+// fall back seamlessly to the encoder-speed motor model and virtual thermal estimator.
+double Controller::effective_motor_current_a(int i) const {
+    const double hw = hal_.motor_current_a(i == 0 ? H1 : H2);
+    if (hw >= 0.0) return hw;
+    return ThermalEstimator::estimate_motor_current_a(duty_, hal_.supply_v(), v_meas_);
+}
+
+double Controller::effective_motor_temp_c(int i) const {
+    const double hw = hal_.motor_temp_c(i == 0 ? H1 : H2);
+    const double est = thermal_.motor_c(i);
+    return hw >= 0.0 ? std::max(hw, est) : est;
+}
+
 void Controller::reset_debounce(Debounce& d, bool raw) { d = Debounce{raw, raw, hal_.now_s()}; }
 
 bool Controller::debounced(Debounce& d, bool raw) {
@@ -74,8 +98,8 @@ FreezeFrame Controller::frame() const {
     FreezeFrame f;
     f.t = hal_.now_s(); f.x = x_; f.z = z_; f.swivel = swivel_; f.fork = fork_; f.duty = duty_;
     for (int i = 0; i < 2; ++i) {
-        f.current[i] = hal_.motor_current_a(i == 0 ? H1 : H2);
-        f.temp[i] = hal_.motor_temp_c(i == 0 ? H1 : H2);
+        f.current[i] = effective_motor_current_a(i);
+        f.temp[i] = effective_motor_temp_c(i);
     }
     f.supply_v = hal_.supply_v();
     f.task = task_label_;
@@ -148,9 +172,68 @@ void Controller::update_health(double dt) {
         const double m = leg_mm(i);
         health_.travel_mm[i] += std::abs(m - last_leg_mm_[i]);
         last_leg_mm_[i] = m;
-        const Leg l = i == 0 ? H1 : H2;
-        health_.peak_current_a[i] = std::max(health_.peak_current_a[i], hal_.motor_current_a(l));
-        health_.max_temp_c[i] = std::max(health_.max_temp_c[i], hal_.motor_temp_c(l));
+        health_.peak_current_a[i] = std::max(health_.peak_current_a[i], effective_motor_current_a(i));
+        health_.max_temp_c[i] = std::max(health_.max_temp_c[i], effective_motor_temp_c(i));
+    }
+    const auto ts = thermal_.summary();
+    if (ts.hottest_c > health_.max_board_temp_c) {
+        health_.max_board_temp_c = ts.hottest_c;
+        health_.hottest_part = ts.hottest_name;
+    }
+}
+
+void Controller::update_thermal(double dt) {
+    if (dt <= 0.0) return;
+    BoardPowerInput in;
+    in.vbat_v = hal_.supply_v();
+    for (int i = 0; i < 2; ++i) in.motor_a[i] = effective_motor_current_a(i);
+    const bool swivelling = !steps_.empty() && (steps_.front().kind == Step::Swivel || steps_.front().kind == Step::CalServo);
+    const bool jammed = swivelling && swivel_phase_ == SwivelPhase::BackOff;
+    for (int i = 0; i < 2; ++i) {
+        in.servo_powered[i] = servos_on_;
+        in.servo_moving[i] = servos_on_ && swivelling;
+        in.servo_jammed[i] = servos_on_ && jammed;
+    }
+    const long fs = hal_.fork_steps();
+    in.stepper_moving = (fs != last_fork_steps_);
+    last_fork_steps_ = fs;
+    in.stepper_run_a = fork_run_a_;
+    in.stepper_hold_a = fork_hold_a_;
+    thermal_.step(dt, in);
+
+    const auto ts = thermal_.summary();
+    if (ts.over_limit) {
+        raise("BRD-611", std::string(ts.hottest_name) + fmt(" estimated at %.0f C (limit %.0f C)", ts.hottest_c, ts.hottest_limit_c));
+    } else if (ts.over_warn && !board_warn_latched_) {
+        board_warn_latched_ = true;
+        raise("BRD-610", std::string(ts.hottest_name) + fmt(" estimated at %.0f C / %.0f C limit", ts.hottest_c, ts.hottest_limit_c));
+    } else if (!ts.over_warn && ts.min_margin_c > 22.0) {
+        board_warn_latched_ = false;
+    }
+}
+
+void Controller::update_tmc_diag() {
+    const TmcStatus st = hal_.tmc_status();
+    if (!st.uart_ok) return;
+    if (st.ot) {
+        ++health_.tmc_ot_count;
+        hal_.fork_move_to_steps(hal_.fork_steps(), 0.0);
+        raise("FRK-411", fmt("TMC2209 thermal shutdown flag (level >= %.0f C)", double(st.ot_level_c ? st.ot_level_c : 143)));
+        return;
+    }
+    if (st.otpw && !tmc_otpw_latched_) {
+        tmc_otpw_latched_ = true;
+        ++health_.tmc_otpw_count;
+        raise("FRK-410", fmt("TMC2209 pre-warning flag (level >= %.0f C)", double(st.ot_level_c ? st.ot_level_c : 120)));
+    } else if (!st.otpw) {
+        tmc_otpw_latched_ = false;
+    }
+    const bool fork_moving = !steps_.empty() && (steps_.front().kind == Step::Fork || steps_.front().kind == Step::CalForkSpan);
+    if (fork_moving && st.stallguard && !tmc_sg_latched_) {
+        tmc_sg_latched_ = true;
+        raise("FRK-412", fmt("TMC2209 StallGuard triggered (SG_RESULT = %.0f)", double(st.sg_result)));
+    } else if (!st.stallguard) {
+        tmc_sg_latched_ = false;
     }
 }
 
@@ -414,9 +497,11 @@ bool Controller::run_step(Step& s, bool first) {
     case Step::Wait:
         if (first) step_t0_ = hal_.now_s();
         return hal_.now_s() - step_t0_ >= s.target;
-    case Step::Cool: {                                         // motors too hot: wait until both are below cool_c
+    case Step::Cool: {                                         // motors or board too hot: wait until cooled with hysteresis
         drive_out(0.0);
-        return std::max(hal_.motor_temp_c(H1), hal_.motor_temp_c(H2)) < cfg_.cool_c;
+        const bool motors_ok = std::max(effective_motor_temp_c(0), effective_motor_temp_c(1)) < cfg_.cool_c;
+        const bool board_ok = thermal_.summary().min_margin_c > 25.0;
+        return motors_ok && board_ok;
     }
     case Step::ExpectLoad: {
         if (first) { step_t0_ = hal_.now_s(); load_avg_ = load_g(); }
@@ -439,8 +524,11 @@ bool Controller::run_step(Step& s, bool first) {
 
 void Controller::step() {
     const double t = hal_.now_s();
-    update_health(t - last_tick_);
-    update_battery(t - last_tick_);
+    const double dt = t - last_tick_;
+    update_thermal(dt);
+    update_health(dt);
+    update_battery(dt);
+    update_tmc_diag();
     last_tick_ = t;
     update_estimate();
     if (!fault_.empty()) { drive_out(0.0); return; }
@@ -466,12 +554,17 @@ void Controller::step() {
         step_started_ = false;
         if (steps_.empty()) return;
     }
-    // thermal budget: before any drive step, let hot motors cool down
-    if (!step_started_ && steps_.front().kind == Step::Drive &&
-        std::max(hal_.motor_temp_c(H1), hal_.motor_temp_c(H2)) > cfg_.hot_c) {
-        raise("DRV-140", fmt("motor at %.0f C, pausing until below %.0f C",
-                             std::max(hal_.motor_temp_c(H1), hal_.motor_temp_c(H2)), cfg_.cool_c));
-        steps_.push_front({Step::Cool, 0, "motors cooling down"});
+    // thermal budget: before any drive or swivel step, let hot motors or hot REV O6 board parts cool down
+    if (!step_started_ && (steps_.front().kind == Step::Drive || steps_.front().kind == Step::Swivel)) {
+        const double mhot = std::max(effective_motor_temp_c(0), effective_motor_temp_c(1));
+        const auto ts = thermal_.summary();
+        if (steps_.front().kind == Step::Drive && mhot > cfg_.hot_c) {
+            raise("DRV-140", fmt("motor at %.0f C, pausing until below %.0f C", mhot, cfg_.cool_c));
+            steps_.push_front({Step::Cool, 0, "motors cooling down"});
+        } else if (ts.over_warn) {
+            raise("BRD-610", std::string(ts.hottest_name) + fmt(" at %.0f C / %.0f C, pausing to cool", ts.hottest_c, ts.hottest_limit_c));
+            steps_.push_front({Step::Cool, 0, "board cooling down"});
+        }
     }
     Step& s = steps_.front();
     const bool first = !step_started_;
@@ -481,7 +574,7 @@ void Controller::step() {
     const std::string label = s.label;
     bool done = run_step(s, first);                           // may insert steps: `s` is not valid after this
     if (cal_travel_ && std::abs(duty_) > 0.3) {               // CALIBRATE: no-load current while travelling
-        for (int i = 0; i < 2; ++i) base_acc_[i] += hal_.motor_current_a(i == 0 ? H1 : H2);
+        for (int i = 0; i < 2; ++i) base_acc_[i] += effective_motor_current_a(i);
         ++base_n_;
     }
     if (!fault_.empty()) return;

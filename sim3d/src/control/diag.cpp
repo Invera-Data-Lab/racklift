@@ -6,29 +6,34 @@ namespace rl::control {
 
 const std::vector<DtcInfo>& dtc_table() {
     static const std::vector<DtcInfo> t = {
-        // drive (worm-gear motors, encoders, L298N)
+        // drive (worm-gear motors, encoders, DRV8871)
         {"DRV-101", Severity::Fault, "drive stall: the motors cannot move the robot", "check for a jam on the rack, the load weight, the battery (VBAT)"},
         {"DRV-102", Severity::Fault, "H1 / H2 drive encoders disagree", "pinion slip or a broken motor coupling: inspect both pinions and set screws"},
         {"DRV-103", Severity::Warning, "drive encoder counts while the robot stands still", "encoder noise: check the encoder cable and its ground"},
-        {"DRV-104", Severity::Fault, "a drive motor draws no current when driven", "open motor lead or a dead L298N channel: check the motor plug and the driver"},
+        {"DRV-104", Severity::Fault, "a drive motor did not move when driven", "open motor lead or a dead DRV8871 channel: check the umbilical plug and the driver"},
         {"DRV-105", Severity::Fault, "a drive motor or encoder runs the wrong way", "run CALIBRATE (fixes the direction in software) or swap the two motor leads"},
-        {"DRV-140", Severity::Warning, "drive motor hot: cooling pause", "normal under heavy use; if frequent, reduce the load or use a lower-speed motor"},
+        {"DRV-140", Severity::Warning, "drive motor hot (virtual sensor): cooling pause", "normal under heavy use; if frequent, reduce the load or let the motors cool"},
         // swivel (servos, P09 end-stop switches)
         {"SWV-201", Severity::Fault, "a leg did not reach its swivel end position", "deadbolt still locked (not parked) or servo weak: re-park, check the servo"},
         {"SWV-202", Severity::Fault, "swivel end-stop switches disagree (both or neither)", "check the P09 A3144 switches and the hub magnet"},
         // crossing Hall sensors (P08 49E pair)
         {"HAL-301", Severity::Fault, "a leg's crossing sensor does not see the crossing", "not parked, or a 49E sensor / crossing magnet missing: check P08 and the magnets"},
         {"HAL-303", Severity::Fault, "a crossing Hall sensor reads out of range", "49E disconnected or shorted: check its 3 wires"},
-        // fork (stepper, limit switches)
+        // fork (stepper, TMC2209 UART, limit switches)
         {"FRK-401", Severity::Fault, "both fork limit switches closed", "a switch is stuck or shorted: check both KW4-3Z-3 switches"},
         {"FRK-402", Severity::Fault, "fork reach / home switch not made where expected", "lost steps (load too heavy or too fast) or a switch moved: re-home, check the T8 nut"},
+        {"FRK-410", Severity::Warning, "TMC2209 over-temperature pre-warning (>= 120 C)", "stepper driver running hot: verify 1.0 A IRUN limit and heatsink/blower airflow"},
+        {"FRK-411", Severity::Fault, "TMC2209 thermal shutdown (>= 143 C): fork stopped", "driver shut down to protect silicon: let board cool, check heatsink and blower fan"},
+        {"FRK-412", Severity::Warning, "TMC2209 StallGuard load warning on fork", "high fork resistance or binding on the T8 lead screw / MGN rails"},
         // load cell
         {"LDC-701", Severity::Fault, "load cell reading out of range", "HX711 or TAL220 wiring: check the 4 load-cell wires and the HX711"},
         {"LDC-702", Severity::Fault, "load cell does not match the pick / place", "load dropped, not picked, or the load cell needs CALIBRATE"},
-        // bus, power, calibration, motion
-        {"BUS-501", Severity::Fault, "a node does not answer on the bus", "check that node's bus plug (12 V, GND, CAN-H, CAN-L) and its power LED"},
-        {"PWR-601", Severity::Warning, "supply voltage out of range", "charge or replace the battery; check the main fuse"},
-        {"PWR-602", Severity::Warning, "battery low: robot parked, new jobs refused", "charge the battery (jobs are accepted again above 14 V)"},
+        // on-board buses, power, board thermal, calibration, motion
+        {"BUS-501", Severity::Fault, "an on-board device does not answer (I2C / UART)", "check PCA9685 (0x40), MCP23017 (0x20) I2C pull-ups or TMC2209 UART wiring"},
+        {"PWR-601", Severity::Warning, "supply voltage out of range", "charge or replace the 4S battery; check the main fuse and R4 divider"},
+        {"PWR-602", Severity::Warning, "battery low: robot parked, new jobs refused", "charge the 4S battery (jobs are accepted again above 14 V)"},
+        {"BRD-610", Severity::Warning, "body board part near thermal limit: cooling pause", "high continuous load on XL4015/D2/TMC2209/DRV8871: pausing to cool; check blower fan"},
+        {"BRD-611", Severity::Fault, "body board virtual thermal limit reached", "stopped to prevent copper/chip damage: let board cool and check heatsinks/blower"},
         {"CAL-801", Severity::Warning, "robot not calibrated: running on nominal values", "run CALIBRATE after assembly or after replacing a motor, servo or sensor"},
         {"CAL-802", Severity::Fault, "servo end point outside the PWM range", "the servo horn is too far off: refit the 20T gear one tooth towards the neutral mark"},
         {"CAL-803", Severity::Fault, "calibration step failed", "see the calibration certificate for the failed item"},
@@ -98,7 +103,9 @@ std::string report_json(const SelfTest& st, const Calibration& c, const std::vec
     }
     o += dtcs.empty() ? "],\n" : "\n  ],\n";
     o += "  \"health\": {\"travel_mm\": " + pair(h.travel_mm) + ", \"peak_current_a\": " + pair(h.peak_current_a) + ", \"max_temp_c\": " +
-         pair(h.max_temp_c) + ", \"swivels\": " + std::to_string(h.swivels) + ", \"fork_cycles\": " + std::to_string(h.fork_cycles) +
+         pair(h.max_temp_c) + ", \"max_board_temp_c\": " + num(h.max_board_temp_c) + ", \"hottest_part\": \"" + esc(h.hottest_part) +
+         "\", \"tmc_otpw_count\": " + std::to_string(h.tmc_otpw_count) + ", \"tmc_ot_count\": " + std::to_string(h.tmc_ot_count) +
+         ", \"swivels\": " + std::to_string(h.swivels) + ", \"fork_cycles\": " + std::to_string(h.fork_cycles) +
          ", \"picks\": " + std::to_string(h.picks) + ", \"places\": " + std::to_string(h.places) + ", \"tasks\": " + std::to_string(h.tasks) +
          ", \"run_s\": " + num(h.run_s) + "}\n}\n";
     return o;

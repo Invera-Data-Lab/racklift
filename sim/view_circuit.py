@@ -319,7 +319,7 @@ if (D.bus) {
 // test plots of the board (pcb/body_board_O4/plots)
 if (D.tests?.items) {
   const T = D.tests;
-  document.getElementById('tests').innerHTML = `<h2 id="board-tests">${esc(T.title)}</h2><p class="note">${esc(T.note)}</p><ul class="facts">${T.facts.map((x) => `<li>✓ ${esc(x)}</li>`).join('')}</ul>
+  document.getElementById('tests').innerHTML = `<h2 id="board-tests"><i class="ph ph-chart-line-up"></i> ${esc(T.title)}</h2><p class="note">${esc(T.note)}</p><ul class="facts">${T.facts.map((x) => `<li><i class="ph ph-check-circle" style="color:#34d399;vertical-align:-1px;margin-right:4px"></i>${esc(x)}</li>`).join('')}</ul>
     <div class="plots">${T.items.map((x) => `<figure><img src="${x.src}" alt="${esc(x.title + ': ' + x.text)}"><figcaption><b>${esc(x.title)}.</b> ${esc(x.text)}</figcaption></figure>`).join('')}</div>`;
 }
 const todo = Object.values(P).filter((p) => isNew(p.sl));

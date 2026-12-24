@@ -76,11 +76,16 @@ bool Controller::run_cal_step(Step& s, bool first) {
         if (first) {
             st_ = SelfTest{};
             for (int i = 0; i < 2; ++i) cal_raw0_[i] = double(hal_.drive_encoder(L[i]));
-            // immediate checks
+            // immediate checks: REV O6 on-board digital buses (PCA9685 I2C, MCP23017 I2C, TMC2209 UART)
             std::string missing;
             for (int n = 1; n <= 3; ++n)
-                if (!hal_.node_ok(n)) missing += std::string(missing.empty() ? "" : ", ") + (n == 1 ? "H1 leg" : n == 2 ? "H2 leg" : "body");
-            st_.items.push_back({"bus nodes", missing.empty(), missing.empty() ? "H1 leg, H2 leg, body answer" : "no answer from: " + missing});
+                if (!hal_.node_ok(n)) missing += std::string(missing.empty() ? "" : ", ") +
+                    (n == DevPca9685 ? "PCA9685 (I2C)" : n == DevMcp23017 ? "MCP23017 (I2C)" : "TMC2209 (UART)");
+            st_.items.push_back({"on-board buses (I2C/UART)", missing.empty(),
+                                 missing.empty() ? "PCA9685, MCP23017, TMC2209 answer" : "no answer from: " + missing});
+            const TmcStatus tmc = hal_.tmc_status();
+            st_.items.push_back({"TMC2209 UART thermal", tmc.uart_ok && !tmc.ot,
+                                 !tmc.uart_ok ? "no UART answer" : tmc.ot ? "OT shutdown active" : tmc.otpw ? "OTPW >= 120 C" : "OK (< 120 C)"});
             const double v = hal_.supply_v();
             st_.items.push_back({"supply voltage", v > SUPPLY_MIN_V && v < SUPPLY_MAX_V, fmt("%.2f V", v)});
             bool hall_ok = true;
@@ -122,14 +127,15 @@ bool Controller::run_cal_step(Step& s, bool first) {
             step_t0_ = t;
             return false;
         }
-        if (s.phase == 2) {                                    // short pulse up, measuring current and travel
-            for (int i = 0; i < 2; ++i) acc_[i] = std::max(acc_[i], hal_.motor_current_a(L[i]));
+        if (s.phase == 2) {                                    // short pulse up, verifying DRV8871 motion via encoders (+ estimated current)
+            for (int i = 0; i < 2; ++i) acc_[i] = std::max(acc_[i], effective_motor_current_a(i));
             if (t - step_t0_ < 0.2) { drive_out(PULSE_DUTY); return false; }
             drive_out(0.0);
             double mv[2];
             for (int i = 0; i < 2; ++i) mv[i] = leg_mm(i) - cal_raw0_[i];
-            const bool cur_ok = acc_[0] > 0.05 && acc_[1] > 0.05;
-            st_.items.push_back({"drive motors (L298N)", cur_ok, fmt("peak H1 %.2f A, H2 %.2f A", acc_[0], acc_[1])});
+            const bool drv_ok = (std::abs(mv[0]) > 0.2 && std::abs(mv[1]) > 0.2) || (acc_[0] > 0.05 && acc_[1] > 0.05);
+            st_.items.push_back({"drive motors (DRV8871)", drv_ok,
+                                 fmt("H1 %+.1f mm (est %.2f A), H2 %+.1f mm (est %.2f A)", mv[0], acc_[0], mv[1], acc_[1])});
             if (cal_.valid) {
                 const bool dir_ok = mv[0] > 0.2 && mv[1] > 0.2;
                 st_.items.push_back({"drive direction", dir_ok, fmt("H1 %+.1f mm, H2 %+.1f mm on an up pulse", mv[0], mv[1])});
@@ -154,8 +160,9 @@ bool Controller::run_cal_step(Step& s, bool first) {
         ++report_ver_;
         const struct { const char* item; const char* code; } map[] = {
             {"calibration", "CAL-801"}, {"supply voltage", "PWR-601"}, {"encoders quiet at rest", "DRV-103"},
-            {"bus nodes", "BUS-501"}, {"crossing Hall sensors (49E)", "HAL-303"}, {"swivel end-stop switches (A3144)", "SWV-202"},
-            {"fork limit switches", "FRK-401"}, {"load cell (HX711)", "LDC-701"}, {"drive motors (L298N)", "DRV-104"},
+            {"on-board buses (I2C/UART)", "BUS-501"}, {"TMC2209 UART thermal", "FRK-411"},
+            {"crossing Hall sensors (49E)", "HAL-303"}, {"swivel end-stop switches (A3144)", "SWV-202"},
+            {"fork limit switches", "FRK-401"}, {"load cell (HX711)", "LDC-701"}, {"drive motors (DRV8871)", "DRV-104"},
             {"drive direction", "DRV-105"}};
         for (const auto& m : map)
             for (const auto& it : st_.items)
@@ -285,6 +292,7 @@ bool Controller::run_cal_step(Step& s, bool first) {
         const double upd = cfg_.servo_us_per_pod_deg, win = SWITCH_WINDOW_DEG * upd;
         const double nom0 = cfg_.servo_us_at_0;
         const char* name[2] = {"H1", "H2"};
+        if (hal_.now_s() < swivel_ready_t_) return false;     // power-up hold (6 V rail settling) or a jam cool-down
         if (first) {
             s.phase = 0;
             for (int i = 0; i < 2; ++i) {

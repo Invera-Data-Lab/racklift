@@ -1,5 +1,5 @@
 {
- "_about": "Block diagram of the robot's electronics for the dashboard's Circuit page (sim/view_circuit.py): one 2-layer SMD body board REV O (ESP32-WROOM-32E, 2x DRV8871, TMC2209, PCA9685, MCP23017, HX711, XL4015 6 V + TPS54302 5 V bucks, Seeed PCBA) and a passive leg hub on each leg over a 14-pin umbilical. Pins: docs/hardware/electronics.md.",
+ "_about": "Block diagram of the robot's electronics for the dashboard's Circuit page (sim/view_circuit.py): ONE combined 2-layer SMD body board ASTIK REV O6 (ESP32-WROOM-32E, TPS54302 5 V + XL4015 6 V bucks, AP2112K 3.3 V LDO, 2x DRV8871, TMC2209, PCA9685, MCP23017, HX711, CH340C USB-C, AO4407A reverse-polarity FET, SMBJ18A TVS, buzzer) + two 1-layer home-etched passive leg_hub PCBs over 14-pin JST-XH umbilicals.",
  "kinds": {
   "bat": {
    "color": "#dc2626",
@@ -7,19 +7,19 @@
   },
   "p12": {
    "color": "#ef4444",
-   "label": "VBAT bus (4S pack: 13.2-16.8 V)"
+   "label": "VBAT bus (protected 4S)"
   },
   "p6": {
    "color": "#a855f7",
-   "label": "6 V (servo)"
+   "label": "6.1 V (servo rail)"
   },
   "p5": {
    "color": "#f97316",
-   "label": "5 V"
+   "label": "5.1 V (sensors + LDO)"
   },
   "p3": {
    "color": "#ec4899",
-   "label": "3.3 V"
+   "label": "3.3 V (logic)"
   },
   "chg": {
    "color": "#f43f5e",
@@ -28,7 +28,7 @@
   },
   "i2c": {
    "color": "#eab308",
-   "label": "I2C bus (D21 SDA / D22 SCL)"
+   "label": "on-board I2C (IO21/IO22)"
   },
   "sig": {
    "color": "#38bdf8",
@@ -54,51 +54,59 @@
    "title": "Dock (off the robot)",
    "x": 20,
    "y": 20,
-   "w": 250,
-   "h": 250
+   "w": 240,
+   "h": 240
   },
   {
    "id": "power",
-   "title": "Power (on the body)",
-   "x": 290,
+   "title": "Off-board Power, Safety & Cooling (B03 battery pod + wiring)",
+   "x": 280,
    "y": 20,
-   "w": 690,
-   "h": 250
+   "w": 710,
+   "h": 240
   },
   {
    "id": "body",
-   "title": "Body board (1 central PCB + body-mounted L298N)",
+   "title": "Combined All-in-One Body Board — ASTIK REV O6 (1 single 99 × 96 mm 2-layer SMD PCB)",
    "x": 20,
-   "y": 290,
-   "w": 960,
+   "y": 285,
+   "w": 970,
    "h": 760
   },
   {
-   "id": "laptop",
-   "title": "Laptop",
+   "id": "body_ext",
+   "title": "Body-Mounted External Devices (plugged into REV O6 J4 / J5 / J12)",
    "x": 20,
-   "y": 1070,
-   "w": 960,
-   "h": 150
+   "y": 1065,
+   "w": 970,
+   "h": 175
+  },
+  {
+   "id": "laptop",
+   "title": "Laptop & Radio Link",
+   "x": 20,
+   "y": 1260,
+   "w": 970,
+   "h": 145
   },
   {
    "id": "leg",
-   "title": "Leg hardware (passive leg_hub PCB — no MCU)",
-   "x": 1010,
+   "title": "Leg hardware (1-layer home-etched passive leg_hub REV D — no MCU)",
+   "x": 1020,
    "y": 20,
    "w": 520,
-   "h": 580,
+   "h": 595,
    "copies": [
     {
      "key": "H1",
-     "title": "H1 upper leg (sensors + motor + servo)",
+     "title": "H1 upper leg (1-layer leg_hub REV D + sensors + motor + servo)",
      "dy": 0,
      "parts": {}
     },
     {
      "key": "H2",
-     "title": "H2 lower leg (sensors + motor + servo)",
-     "dy": 610,
+     "title": "H2 lower leg (1-layer leg_hub REV D + sensors + motor + servo)",
+     "dy": 625,
      "parts": {}
     }
    ]
@@ -107,11 +115,11 @@
  "parts": {
   "CHG": {
    "label": "H63 charger (8 A CC/CV buck)",
-   "sl": "H63 + new: 24 V adapter, SS54 diode, 2 dock contact plates",
+   "sl": "H63 + 24 V adapter, SS54 diode, dock plates",
    "group": "dock",
    "x": 35,
-   "y": 60,
-   "w": 220,
+   "y": 55,
+   "w": 210,
    "needs": [
     "in: 24 V adapter",
     "out: 16.4 V (CV), 2.0 A limit (CC)",
@@ -119,305 +127,314 @@
    ]
   },
   "BAT": {
-   "label": "Battery 4S2P 18650",
-   "sl": "proposed: 8 x 18650 cells (in enlarged R42)",
+   "label": "Battery 4S2P 18650 (B03 pod)",
+   "sl": "8 x 18650 cells (in R42)",
    "group": "power",
-   "x": 305,
-   "y": 60,
+   "x": 295,
+   "y": 55,
+   "w": 205,
    "needs": [
-    "13.2-16.8 V (14.8 V nominal), ~5 Ah",
-    "4 cells in series, 2 in parallel"
+    "13.2-16.8 V (14.8 V nom), ~5 Ah",
+    "4S2P pack + XT60 one-way plug"
    ],
    "img": "https://tronic.lk/assets/uploads/3bdc19b2b52f18a19b6894a6536b261b.jpg"
   },
   "BMS": {
-   "label": "4S balanced BMS",
-   "sl": "proposed: 4S 40 A BMS (in R42)",
+   "label": "4S 40 A Balanced BMS",
+   "sl": "4S 40 A BMS (in R42)",
    "group": "power",
-   "x": 540,
-   "y": 60,
+   "x": 520,
+   "y": 55,
    "w": 210,
    "needs": [
-    "cells + balance wires",
+    "cells + 5-pin balance harness",
     "over/under-voltage & short protection",
     "dock charge via F2 3 A fuse"
    ],
    "img": "https://tronic.lk/assets/uploads/27c255d5ab6f3b1fca9e5d781c896410.jpg"
   },
   "MAIN": {
-   "label": "F1 10 A fuse + main switch",
-   "sl": "new: blade fuse holder + 10 A fuse, 10 A switch",
+   "label": "F1 10 A Fuse + Main Switch + Red E-Stop + Pre-Charge",
+   "sl": "10 A blade fuse + 10 A E-stop + pre-charge btn & 10 Ω 5 W",
    "group": "power",
-   "x": 540,
-   "y": 175,
-   "w": 210,
+   "x": 750,
+   "y": 55,
+   "w": 225,
    "needs": [
-    "everything on the robot goes through it",
-    "VBAT out to the body board J1 (AO4407A reverse-polarity FET + SMBJ18A on board)"
+    "red E-stop (>=10 A DC) in series with main switch",
+    "pre-charge push button + 10 Ω 5 W across main switch",
+    "feeds body_board J1 (KF350 2P)"
    ],
    "img": "https://tronic.lk/assets/uploads/bc05dc2babb9f48c09a43558b7247dbb.jpg"
   },
-  "BBUCK": {
-   "label": "TPS54302 3 A sync buck VBAT -> 5 V (on body board)",
-   "sl": "body board REV O (PCBA)",
-   "group": "power",
-   "x": 775,
-   "y": 60,
-   "w": 190,
+  "PROT": {
+   "label": "J1 VBAT Input + Reverse-Pol FET + TVS + VBAT Sense",
+   "sl": "on REV O6: J1, AO4407A, SMBJ18A, 100k/20k",
+   "group": "body",
+   "x": 35,
+   "y": 325,
+   "w": 250,
    "needs": [
-    "in: VBAT (13.2-16.8 V)",
-    "out: 5.10 V for 49E, A3144, encoders + AP2112K 3.3 V for the logic"
+    "J1 KF350 2P screw terminal from main switch",
+    "AO4407A P-FET + BZT52C10 + SMBJ18A 18 V TVS",
+    "100 k / 20 k (or 15 k) divider -> ESP32 IO36 ADC1"
+   ]
+  },
+  "BBUCK": {
+   "label": "TPS54302 3 A Sync Buck (5.1 V) + AP2112K (3.3 V)",
+   "sl": "on REV O6: U_5V, L1 22 uH, U_LDO",
+   "group": "body",
+   "x": 35,
+   "y": 470,
+   "w": 250,
+   "needs": [
+    "on-board 5.10 V rail (4.94-5.11 V) for 49E, A3144 & encoders",
+    "AP2112K-3.3 LDO (600 mA) -> clean 3.3 V for MCU, I2C & HX711",
+    "OR-diodes D_USB / D_5V (SS54) allow safe USB-C flashing"
    ]
   },
   "SBUCK": {
-   "label": "XL4015 5 A buck VBAT -> 6 V (on body board)",
-   "sl": "body board REV O (PCBA)",
-   "group": "power",
-   "x": 775,
-   "y": 165,
-   "w": 190,
+   "label": "XL4015 5 A Servo Buck (6.1 V)",
+   "sl": "on REV O6: U_6V, L2 22 uH 5 A, D2 SS54",
+   "group": "body",
+   "x": 35,
+   "y": 620,
+   "w": 250,
    "needs": [
-    "in: VBAT (13.2-16.8 V)",
-    "out: 6.1 V (~4 A, inductor-limited) for H1 + H2 servos"
+    "on-board 6.1 V servo rail (1.0 mm copper + stitched vias)",
+    "220 uF + 22 uF bulk caps -> J8/J9 pin 9 to H1 & H2 servos",
+    "firmware cuts jammed servo after 2 s"
    ]
   },
   "ESP": {
-   "label": "ESP32-WROOM-32E (on body board)",
-   "sl": "body board REV O (PCBA)",
+   "label": "ESP32-WROOM-32E + CH340C USB-C + Buzzer",
+   "sl": "on REV O6: U_ESP, U_USB, J_USB, USBLC6, BZ1",
    "group": "body",
-   "x": 310,
-   "y": 330,
-   "w": 265,
+   "x": 320,
+   "y": 325,
+   "w": 295,
    "needs": [
-    "3.3 V from AP2112K (USB-C or 5 V buck)",
-    "runs controller, ESP-NOW radio, USB-C diag (CH340C)",
-    "PCNT: H1 + H2 encoders; ADC1: VBAT + 4x 49E",
-    "LEDC 20 kHz: both DRV8871; UART: TMC2209",
-    "I2C (IO21 / IO22): PCA9685 + MCP23017"
+    "3.3 V from on-board AP2112K; auto-program via CH340C + Q1/Q2",
+    "PCNT: H1 & H2 Hall encoders (BAT54S 3.3 V clamped)",
+    "ADC1: VBAT sense + 4x 49E crossing Hall (10k/20k + 100 nF)",
+    "LEDC 20 kHz: direct PWM to on-board DRV8871 H1 & H2",
+    "UART: TMC2209 | I2C (IO21/IO22): PCA9685 + MCP23017 | IO14: BZ1"
+   ]
+  },
+  "HX": {
+   "label": "HX711 24-bit Load-Cell Amp (RC Filtered)",
+   "sl": "on REV O6: U_HX, RF1 10R, CF1 10uF, J5",
+   "group": "body",
+   "x": 320,
+   "y": 530,
+   "w": 295,
+   "needs": [
+    "on-board RC-filtered AVDD (~240x less buck noise in O4-O6)",
+    "J5 JST-XH 4P to 5 kg load cell (E+, E-, A+, A-)",
+    "DOUT (IO33), SCK (IO25) on-board traces to ESP32"
+   ]
+  },
+  "TMC": {
+   "label": "TMC2209-LA Silent Stepper Driver",
+   "sl": "on REV O6: U_TMC, 2x 0.11R 0.5W, J4",
+   "group": "body",
+   "x": 320,
+   "y": 670,
+   "w": 295,
+   "needs": [
+    "VBAT (0.90 mm copper to both VS pins + 220 uF + 100 nF)",
+    "STEP/DIR/UART -> ESP32 | EN/DIAG -> MCP23017 (all on-board)",
+    "J4 JST-XH 4P (OA1, OA2, OB1, OB2) -> E16 NEMA 17"
    ]
   },
   "PCA": {
-   "label": "PCA9685 16-ch PWM (on body board)",
-   "sl": "body board REV O (PCBA), I2C 0x40",
+   "label": "PCA9685 16-ch PWM Driver (I2C 0x40)",
+   "sl": "on REV O6: U_PCA, R_P1/R_P2 220R",
    "group": "body",
-   "x": 620,
-   "y": 330,
-   "w": 260,
+   "x": 650,
+   "y": 325,
+   "w": 320,
    "needs": [
-    "3.3 V + I2C from ESP32",
-    "drives H1 & H2 servos (50 Hz, 220 R series)",
-    "14 spare PWM outputs"
+    "3.3 V + on-board I2C from ESP32 (2.2 k pull-ups)",
+    "50 Hz PWM via 220 R series -> J8/J9 pin 11 (H1 & H2 servos)",
+    "14 spare PWM channels"
    ]
   },
   "MCP": {
-   "label": "MCP23017 I/O expander (on body board)",
-   "sl": "body board REV O (PCBA), I2C 0x20",
+   "label": "MCP23017 16-bit I/O Expander (I2C 0x20)",
+   "sl": "on REV O6: U_MCP, J12, status LED",
    "group": "body",
-   "x": 620,
+   "x": 650,
    "y": 465,
-   "w": 260,
+   "w": 320,
    "needs": [
-    "3.3 V + I2C from ESP32",
-    "reads 4x A3144 swivel switches (10 k pull-ups)",
-    "reads fork home / reach + ENABLE button",
-    "TMC2209 EN + DIAG, status LED"
+    "3.3 V + on-board I2C from ESP32",
+    "reads 4x A3144 swivel end-stops via J8/J9 (10 k pull-ups)",
+    "reads J12 fork HOME / REACH switches + ENABLE button",
+    "TMC2209 EN/DIAG + status LED"
    ]
   },
-  "SENSE": {
-   "label": "Battery voltage sense",
-   "sl": "body board REV O: 100 k + 20 k + 100 nF",
+  "DRV_H1": {
+   "label": "DRV8871 H1 Worm-Motor Driver",
+   "sl": "on REV O6: U_M1, R_IL1 24k (2.67 A)",
    "group": "body",
-   "x": 35,
-   "y": 330,
-   "w": 230,
+   "x": 650,
+   "y": 635,
+   "w": 320,
    "needs": [
-    "100 k / 20 k divider from VBAT",
-    "16.8 V -> 2.8 V into ESP32 IO36 (ADC1)"
-   ],
-   "img": "https://tronic.lk/assets/uploads/09ff193cfe46c1a09f2ab2afc198af25.jpg"
+    "VBAT (1.0 mm copper, 100 nF + shared 220 uF bulk)",
+    "IN1 / IN2 direct from ESP32 LEDC (20 kHz, on-board traces)",
+    "1.0 mm copper -> J8 pins 13 & 14 (H1 14-pin umbilical)"
+   ]
   },
-  "HX": {
-   "label": "HX711 load-cell amp (on body board)",
-   "sl": "body board REV O (PCBA)",
+  "DRV_H2": {
+   "label": "DRV8871 H2 Worm-Motor Driver",
+   "sl": "on REV O6: U_M2, R_IL2 24k, R_PD15 2.2k",
    "group": "body",
-   "x": 35,
-   "y": 450,
-   "w": 230,
+   "x": 650,
+   "y": 790,
+   "w": 320,
    "needs": [
-    "3.3 V on board, load cell on J5",
-    "DOUT (IO33), SCK (IO25) to ESP32"
+    "VBAT (1.2 mm copper, 100 nF + shared 220 uF bulk)",
+    "IN1 / IN2 direct from ESP32 LEDC (R_PD15 prevents boot spin)",
+    "1.0 mm copper -> J9 pins 13 & 14 (H2 14-pin umbilical)"
    ]
   },
   "LC": {
-   "label": "E05 load cell 5 kg",
-   "sl": "E05",
-   "group": "body",
+   "label": "E05 Load Cell 5 kg (TAL220)",
+   "sl": "E05 -> body J5 (XH 4P)",
+   "group": "body_ext",
    "x": 35,
-   "y": 565,
-   "w": 230,
+   "y": 1105,
+   "w": 220,
    "needs": [
-    "4 wires to HX711 (E+, E-, A+, A-)"
-   ]
-  },
-  "BTN": {
-   "label": "ENABLE button",
-   "sl": "new: push button",
-   "group": "body",
-   "x": 310,
-   "y": 520,
-   "w": 230,
-   "needs": [
-    "to GND -> MCP23017 GPA6 (pull-up)"
-   ],
-   "img": "https://tronic.lk/assets/uploads/268d1ee5a0873e315e663f21ed9340e1.jpg"
-  },
-  "FSW": {
-   "label": "Fork switches x 2 (home, reach)",
-   "sl": "forklift BOM (KW4-3Z-3)",
-   "group": "body",
-   "x": 310,
-   "y": 625,
-   "w": 230,
-   "needs": [
-    "to GND -> MCP23017 GPA4/5 (pull-ups)"
-   ],
-   "img": "https://tronic.lk/assets/uploads/d06571f18d1e47ef4bbfdac14a772c0a.jpg"
-  },
-  "TMC": {
-   "label": "TMC2209 stepper driver (on body board)",
-   "sl": "body board REV O (PCBA)",
-   "group": "body",
-   "x": 35,
-   "y": 695,
-   "w": 230,
-   "needs": [
-    "VBAT (220 uF + 100 nF at VS) + 3.3 V VIO",
-    "0.11 R 0.5 W sense; STEP, DIR, UART -> ESP32; EN, DIAG -> MCP23017"
+    "4-wire Wheatstone bridge (E+, E-, A+, A-)",
+    "plugs into REV O6 J5 (JST-XH 4P)"
    ]
   },
   "STEP": {
-   "label": "E16 NEMA 17 (17HS4401)",
-   "sl": "E16",
-   "group": "body",
-   "x": 35,
-   "y": 835,
-   "w": 230,
+   "label": "E16 NEMA 17 Stepper (17HS4401)",
+   "sl": "E16 -> body J4 (XH 4P)",
+   "group": "body_ext",
+   "x": 275,
+   "y": 1105,
+   "w": 225,
    "needs": [
-    "4 coil wires from TMC2209",
-    "41.8 x 41.8 x 40.3 mm"
+    "4 coil wires (OA1, OA2, OB1, OB2) from J4",
+    "drives 2-stage forklift T8 lead screw"
    ],
    "img": "https://tronic.lk/assets/uploads/128ef2581edeb9ec4b109bb6c636a197.jpg"
   },
-  "L298_H1": {
-   "label": "DRV8871 H1 motor driver (on body board)",
-   "sl": "body board REV O (PCBA)",
-   "group": "body",
-   "x": 620,
-   "y": 650,
-   "w": 260,
+  "FSW": {
+   "label": "Fork Limit Switches x 2 (HOME, REACH)",
+   "sl": "KW4-3Z-3 -> body J12 (XH 4P)",
+   "group": "body_ext",
+   "x": 520,
+   "y": 1105,
+   "w": 220,
    "needs": [
-    "VBAT (>= 1.2 mm copper, 100 nF + 220 uF)",
-    "IN1 / IN2 from ESP32 (20 kHz), ILIM 24 k = 2.67 A",
-    "2 motor wires out to H1 (J8 pins 13 / 14)"
-   ]
+    "pins 1-3 of J12 (GND, HOME, REACH)",
+    "read by MCP23017 GPA4/GPA5"
+   ],
+   "img": "https://tronic.lk/assets/uploads/d06571f18d1e47ef4bbfdac14a772c0a.jpg"
   },
-  "L298_H2": {
-   "label": "DRV8871 H2 motor driver (on body board)",
-   "sl": "body board REV O (PCBA)",
-   "group": "body",
-   "x": 620,
-   "y": 825,
-   "w": 260,
+  "BTN": {
+   "label": "ENABLE Start / Stop Button",
+   "sl": "push button -> body J12 pin 4",
+   "group": "body_ext",
+   "x": 760,
+   "y": 1105,
+   "w": 215,
    "needs": [
-    "VBAT (>= 1.2 mm copper, 100 nF + 220 uF)",
-    "IN1 / IN2 from ESP32 (20 kHz), R_PD15 off at boot",
-    "2 motor wires out to H2 (J9 pins 13 / 14)"
-   ]
-  },
-  "LAPTOP": {
-   "label": "Laptop: dashboard + diagnostics",
-   "sl": "owned",
-   "group": "laptop",
-   "x": 310,
-   "y": 1110,
-   "w": 265,
-   "needs": [
-    "wireless: E10 ESP-NOW dongle",
-    "wired: USB-C to 30-pin ESP32"
-   ]
+    "J12 pin 4 (BTN_EN) to pin 1 (GND)",
+    "read by MCP23017 GPA6 (pull-up)"
+   ],
+   "img": "https://tronic.lk/assets/uploads/268d1ee5a0873e315e663f21ed9340e1.jpg"
   },
   "DONGLE": {
-   "label": "E10 ESP32-C3 radio dongle",
+   "label": "E10 ESP32-C3 Radio Dongle",
    "sl": "E10",
    "group": "laptop",
    "x": 35,
-   "y": 1110,
-   "w": 230,
+   "y": 1295,
+   "w": 240,
    "needs": [
-    "USB powered, ESP-NOW to ESP32"
+    "USB powered, ESP-NOW 2.4 GHz link to ESP32"
+   ]
+  },
+  "LAPTOP": {
+   "label": "Laptop: Dashboard + Diagnostics + Flashing",
+   "sl": "owned",
+   "group": "laptop",
+   "x": 320,
+   "y": 1295,
+   "w": 320,
+   "needs": [
+    "wireless: E10 ESP-NOW dongle",
+    "wired: USB-C direct to REV O6 J_USB (CH340C)"
    ]
   },
   "HARNESS": {
-   "label": "Passive leg hub PCB",
-   "sl": "H72 14-pin JST-XH umbilical",
+   "label": "Passive Leg Hub PCB (1-layer REV D)",
+   "sl": "home-etched 54×35 mm + XH-14A umbilical",
    "group": "leg",
-   "x": 1025,
+   "x": 1035,
    "y": 60,
-   "w": 225,
+   "w": 230,
    "needs": [
-    "J1: 14-pin JST-XH from body J8 / J9 (separate sensor / servo GND)",
-    "no MCU / no CAN: passive breakout only",
-    "J2 P08, J3 P09, J4 encoder, J5 servo, J6 motor"
+    "J1: 14-pin JST-XH from REV O6 J8 (H1) / J9 (H2)",
+    "separate Sensor GND (pin 2) & Servo GND (pins 10, 12)",
+    "J2 P08, J3 P09, J4 enc, J5 servo (+1000 uF), J6 motor"
    ]
   },
   "MOT": {
-   "label": "E01 4632-370 motor + DIY Hall enc",
+   "label": "E01 4632-370 Motor + DIY Hall Enc",
    "sl": "E01",
    "group": "leg",
-   "x": 1270,
+   "x": 1285,
    "y": 60,
    "w": 240,
    "needs": [
-    "2 motor wires from body HW-093 L298N",
-    "DIY Hall encoder on P06 -> 5V + A/B to ESP32 PCNT"
+    "2 motor wires from on-board DRV8871 (J6)",
+    "DIY Hall encoder on P06 -> 5 V + A/B to ESP32 PCNT (J4)"
    ],
    "img": "https://tronic.lk/assets/uploads/8f6bbf0db37bbb936e22e684941b1cd8.jpg"
   },
   "SERVO": {
-   "label": "E02 TD-8125MG swivel servo",
-   "sl": "E02 + H65",
+   "label": "E02 TD-8125MG Swivel Servo",
+   "sl": "E02 + H65 1000 uF on the leg hub",
    "group": "leg",
-   "x": 1270,
-   "y": 215,
+   "x": 1285,
+   "y": 225,
    "w": 240,
    "needs": [
-    "6 V from body XL4015 + 1000 uF cap",
-    "PWM signal from body PCA9685"
+    "6.1 V from REV O6 XL4015 (J8/J9 pin 9 -> leg hub J5)",
+    "1000 uF local cap on leg_hub + 50 Hz PWM from PCA9685"
    ],
    "img": "https://tronic.lk/assets/uploads/0bb71b672d5d4ca844e6c4179c9c1ae1.jpg"
   },
   "H49": {
-   "label": "P08 PCB: 2 x 49E crossing Hall",
-   "sl": "E03 + H66 + H67",
+   "label": "P08 PCB: 2 × 49E Crossing Hall",
+   "sl": "E03 + H66 + H67 (1-layer home-etch)",
    "group": "leg",
-   "x": 1025,
-   "y": 240,
-   "w": 225,
+   "x": 1035,
+   "y": 250,
+   "w": 230,
    "needs": [
-    "5 V from body MP1584",
-    "2 analog signals -> 10k/20k dividers -> ESP32 ADC1"
+    "5.1 V from REV O6 TPS54302 (J2)",
+    "2 analog signals -> on-board 10k/20k + 100 nF -> ESP32 ADC1"
    ]
   },
   "H31": {
-   "label": "P09 PCB: 2 x A3144 end-stops",
-   "sl": "E04 + H67",
+   "label": "P09 PCB: 2 × A3144 Swivel End-Stops",
+   "sl": "E04 + H67 (1-layer home-etch)",
    "group": "leg",
-   "x": 1025,
-   "y": 405,
-   "w": 225,
+   "x": 1035,
+   "y": 420,
+   "w": 230,
    "needs": [
-    "5 V from body MP1584",
-    "0 deg & 90 deg outputs -> body MCP23017"
+    "5.1 V from REV O6 TPS54302 (J3)",
+    "0 deg & 90 deg outputs -> REV O6 MCP23017"
    ]
   }
  },
@@ -425,7 +442,7 @@
   [
    "BAT",
    "BMS",
-   "cells + balance (JST-XH 5p + 2w pack)",
+   "cells + balance (XH 5p + 2w pack)",
    "bat",
    {
     "conn": "XH 5p + 2w"
@@ -443,289 +460,316 @@
   [
    "BMS",
    "MAIN",
-   "4S 13.2-16.8 V (2x 16 AWG)",
+   "4S 13.2-16.8 V (2x 16 AWG + XT60)",
    "bat",
    {
-    "conn": "2w (16 AWG)"
+    "conn": "XT60 16 AWG"
    }
   ],
   [
    "MAIN",
+   "PROT",
+   "VBAT into REV O6 J1 (KF350 2p)",
+   "p12",
+   {
+    "conn": "J1 Screw 2p"
+   }
+  ],
+  [
+   "PROT",
    "BBUCK",
-   "VBAT (2-pin screw, 2w)",
-   "p12",
-   {
-    "conn": "Screw 2p (2w)"
-   }
-  ],
-  [
-   "MAIN",
-   "SBUCK",
-   "VBAT (2-pin screw, 2w)",
-   "p12",
-   {
-    "conn": "Screw 2p (2w)"
-   }
-  ],
-  [
-   "MAIN",
-   "SENSE",
-   "VBAT (PCB trace)",
+   "protected VBAT (on-board PCB copper)",
    "p12",
    {
     "conn": "PCB trace"
    }
   ],
   [
-   "MAIN",
+   "PROT",
+   "SBUCK",
+   "protected VBAT (on-board PCB pour)",
+   "p12",
+   {
+    "conn": "PCB pour"
+   }
+  ],
+  [
+   "PROT",
    "TMC",
-   "VBAT via J1 3.5mm screw 2p (2w)",
+   "protected VBAT (0.90 mm PCB trace)",
    "p12",
    {
-    "conn": "J1 Screw 2p (2w)"
+    "conn": "PCB trace"
    }
   ],
   [
-   "MAIN",
-   "L298_H1",
-   "VBAT via J3 3.5mm screw 2p (2w)",
+   "PROT",
+   "DRV_H1",
+   "protected VBAT (1.0 mm PCB trace)",
    "p12",
    {
-    "conn": "J3 Screw 2p (2w)"
+    "conn": "PCB trace"
    }
   ],
   [
-   "MAIN",
-   "L298_H2",
-   "VBAT via J3 3.5mm screw 2p (2w)",
+   "PROT",
+   "DRV_H2",
+   "protected VBAT (1.2 mm PCB trace)",
    "p12",
    {
-    "conn": "J3 Screw 2p (2w)"
+    "conn": "PCB trace"
+   }
+  ],
+  [
+   "PROT",
+   "ESP",
+   "VBAT sense divider -> IO36 ADC1 (PCB trace)",
+   "ana",
+   {
+    "conn": "PCB trace"
    }
   ],
   [
    "BBUCK",
    "ESP",
-   "5 V via J2 3.5mm screw 3p (2w: 5V/GND)",
-   "p5",
+   "3.3 V LDO rail (on-board PCB trace)",
+   "p3",
    {
-    "conn": "J2 Screw 3p (2w)"
+    "conn": "PCB trace"
    }
   ],
   [
    "BBUCK",
-   "HARNESS.H1",
-   "5 V via body_board J8 (pin 1, XH 12p)",
-   "p5",
+   "HX",
+   "3.3 V RC-filtered AVDD (on-board PCB trace)",
+   "p3",
    {
-    "conn": "J8 XH 12p (1w)"
+    "conn": "PCB trace"
    }
   ],
   [
    "BBUCK",
-   "HARNESS.H2",
-   "5 V via body_board J9 (pin 1, XH 12p)",
-   "p5",
+   "PCA",
+   "3.3 V logic rail (on-board PCB trace)",
+   "p3",
    {
-    "conn": "J9 XH 12p (1w)"
+    "conn": "PCB trace"
    }
   ],
   [
-   "SBUCK",
-   "HARNESS.H1",
-   "6 V (3 A) via body_board J13 -> J8 (pin 9)",
-   "p6",
+   "BBUCK",
+   "MCP",
+   "3.3 V logic rail (on-board PCB trace)",
+   "p3",
    {
-    "conn": "J8 XH 12p (1w)"
-   }
-  ],
-  [
-   "SBUCK",
-   "HARNESS.H2",
-   "6 V (3 A) via body_board J13 -> J9 (pin 9)",
-   "p6",
-   {
-    "conn": "J9 XH 12p (1w)"
+    "conn": "PCB trace"
    }
   ],
   [
    "ESP",
    "PCA",
-   "I2C (D21/D22) via J10 4p header (4w)",
+   "I2C IO21/IO22 (on-board PCB traces)",
    "i2c",
    {
-    "conn": "J10 Hdr 4p (4w)"
+    "conn": "PCB traces"
    }
   ],
   [
    "ESP",
    "MCP",
-   "I2C + INTA via J11 5p header (5w)",
+   "I2C IO21/IO22 (on-board PCB traces)",
    "i2c",
    {
-    "conn": "J11 Hdr 5p (5w)"
-   }
-  ],
-  [
-   "SENSE",
-   "ESP",
-   "VP (ADC1) via PCB trace",
-   "ana",
-   {
-    "conn": "PCB trace"
-   }
-  ],
-  [
-   "ESP",
-   "HX",
-   "3.3 V via J5 JST-XH 4p (pins 1-2)",
-   "p3",
-   {
-    "conn": "J5 XH 4p (2w)"
+    "conn": "PCB traces"
    }
   ],
   [
    "HX",
    "ESP",
-   "DT / SCK via J5 JST-XH 4p (pins 3-4)",
+   "DOUT IO33 / SCK IO25 (on-board PCB traces)",
    "ana",
    {
-    "conn": "J5 XH 4p (2w)"
-   }
-  ],
-  [
-   "LC",
-   "HX",
-   "4-wire bridge (E+, E-, A+, A-)",
-   "ana",
-   {
-    "conn": "4w soldered"
+    "conn": "PCB traces"
    }
   ],
   [
    "ESP",
    "TMC",
-   "STEP/DIR/EN/UART/DIAG (PCB traces)",
+   "STEP / DIR / UART (on-board PCB traces)",
    "sig",
    {
     "conn": "PCB traces"
    }
   ],
   [
+   "MCP",
    "TMC",
-   "STEP",
-   "4 coil wires: J4 JST-XH 4p -> JST-PH 6p",
-   "mot",
+   "EN / DIAG (on-board PCB traces)",
+   "sig",
    {
-    "conn": "XH 4p->PH 6p (4w)"
+    "conn": "PCB traces"
    }
   ],
   [
-   "BTN",
-   "MCP",
-   "GPA6 + GND (Dupont 2p, 2w)",
+   "ESP",
+   "DRV_H1",
+   "IN1 / IN2 20 kHz LEDC (on-board PCB traces)",
    "sig",
    {
-    "conn": "Dupont 2p (2w)"
+    "conn": "PCB traces"
+   }
+  ],
+  [
+   "ESP",
+   "DRV_H2",
+   "IN1 / IN2 20 kHz LEDC (on-board PCB traces)",
+   "sig",
+   {
+    "conn": "PCB traces"
+   }
+  ],
+  [
+   "LC",
+   "HX",
+   "4-wire bridge via REV O6 J5 (XH 4P)",
+   "ana",
+   {
+    "conn": "J5 XH 4p (4w)"
+   }
+  ],
+  [
+   "TMC",
+   "STEP",
+   "4 coil wires via REV O6 J4 (XH 4P -> PH 6P)",
+   "mot",
+   {
+    "conn": "J4 XH 4p (4w)"
    }
   ],
   [
    "FSW",
    "MCP",
-   "GPA4/5 + GND (Dupont 3p, 3w)",
+   "HOME + REACH + GND via REV O6 J12 (XH 4P)",
    "sig",
    {
-    "conn": "Dupont 3p (3w)"
+    "conn": "J12 XH 4p (3w)"
    }
   ],
   [
-   "PCA",
-   "L298_H1",
-   "ENA, IN1, IN2 (HW-093 JST 6p plug, 3w)",
+   "BTN",
+   "MCP",
+   "BTN_EN + GND via REV O6 J12 pin 4",
    "sig",
    {
-    "conn": "JST 6p (3w)"
+    "conn": "J12 pin 4 (2w)"
    }
   ],
   [
-   "PCA",
-   "L298_H2",
-   "ENA, IN1, IN2 (HW-093 JST 6p plug, 3w)",
-   "sig",
-   {
-    "conn": "JST 6p (3w)"
-   }
-  ],
-  [
-   "L298_H1",
+   "BBUCK",
    "HARNESS.H1",
-   "2 motor wires via J14 -> J8 (pins 11-12)",
+   "5.1 V + Sensor GND via J8 pins 1-2 (XH 14P)",
+   "p5",
+   {
+    "conn": "J8 XH 14p"
+   }
+  ],
+  [
+   "BBUCK",
+   "HARNESS.H2",
+   "5.1 V + Sensor GND via J9 pins 1-2 (XH 14P)",
+   "p5",
+   {
+    "conn": "J9 XH 14p"
+   }
+  ],
+  [
+   "SBUCK",
+   "HARNESS.H1",
+   "6.1 V + Servo GND via J8 pins 9,10,12 (XH 14P)",
+   "p6",
+   {
+    "conn": "J8 XH 14p"
+   }
+  ],
+  [
+   "SBUCK",
+   "HARNESS.H2",
+   "6.1 V + Servo GND via J9 pins 9,10,12 (XH 14P)",
+   "p6",
+   {
+    "conn": "J9 XH 14p"
+   }
+  ],
+  [
+   "PCA",
+   "HARNESS.H1",
+   "50 Hz servo PWM via J8 pin 11 (XH 14P)",
+   "sig",
+   {
+    "conn": "J8 XH 14p"
+   }
+  ],
+  [
+   "PCA",
+   "HARNESS.H2",
+   "50 Hz servo PWM via J9 pin 11 (XH 14P)",
+   "sig",
+   {
+    "conn": "J9 XH 14p"
+   }
+  ],
+  [
+   "DRV_H1",
+   "HARNESS.H1",
+   "2.67 A motor power via J8 pins 13-14 (XH 14P)",
    "mot",
    {
-    "conn": "J14->J8 (2w)"
+    "conn": "J8 XH 14p (2w)"
    }
   ],
   [
-   "L298_H2",
+   "DRV_H2",
    "HARNESS.H2",
-   "2 motor wires via J15 -> J9 (pins 11-12)",
+   "2.67 A motor power via J9 pins 13-14 (XH 14P)",
    "mot",
    {
-    "conn": "J15->J9 (2w)"
-   }
-  ],
-  [
-   "PCA",
-   "HARNESS.H1",
-   "servo PWM via J13 -> J8 (pin 10)",
-   "sig",
-   {
-    "conn": "J13->J8 (1w)"
-   }
-  ],
-  [
-   "PCA",
-   "HARNESS.H2",
-   "servo PWM via J13 -> J9 (pin 10)",
-   "sig",
-   {
-    "conn": "J13->J9 (1w)"
+    "conn": "J9 XH 14p (2w)"
    }
   ],
   [
    "HARNESS.H1",
    "ESP",
-   "49E + Hall enc via J8 JST-XH 12p (pins 3-6)",
+   "49E + Hall encoder via J8 pins 3-6 (XH 14P)",
    "ana",
    {
-    "conn": "J8 XH 12p (4w)"
+    "conn": "J8 XH 14p (4w)"
    }
   ],
   [
    "HARNESS.H2",
    "ESP",
-   "49E + Hall enc via J9 JST-XH 12p (pins 3-6)",
+   "49E + Hall encoder via J9 pins 3-6 (XH 14P)",
    "ana",
    {
-    "conn": "J9 XH 12p (4w)"
+    "conn": "J9 XH 14p (4w)"
    }
   ],
   [
    "HARNESS.H1",
    "MCP",
-   "0 / 90 deg A3144 via J12 -> J8 (pins 7-8)",
+   "0 / 90 deg A3144 via J8 pins 7-8 (XH 14P)",
    "ana",
    {
-    "conn": "J12->J8 (2w)"
+    "conn": "J8 XH 14p (2w)"
    }
   ],
   [
    "HARNESS.H2",
    "MCP",
-   "0 / 90 deg A3144 via J12 -> J9 (pins 7-8)",
+   "0 / 90 deg A3144 via J9 pins 7-8 (XH 14P)",
    "ana",
    {
-    "conn": "J12->J9 (2w)"
+    "conn": "J9 XH 14p (2w)"
    }
   ],
   [
@@ -740,16 +784,16 @@
   [
    "HARNESS",
    "SERVO",
-   "J5 3p header (6V + G + PWM) + H65 1000uF",
+   "J5 JR 3p (6.1 V + G + PWM) + 1000 uF",
    "p6",
    {
-    "conn": "J5 JR 3p (3w)"
+    "conn": "J5 JR 3p"
    }
   ],
   [
    "HARNESS",
    "H49",
-   "J2 JST-XH 4p -> P08 J1 (5V, G, HA, HB)",
+   "J2 XH 4p -> P08 PCB (5 V, G, HA, HB)",
    "ana",
    {
     "conn": "J2 XH 4p (4w)"
@@ -758,7 +802,7 @@
   [
    "HARNESS",
    "H31",
-   "J3 JST-XH 4p -> P09 lap (5V, G, S90, S0)",
+   "J3 XH 4p -> P09 PCB (5 V, G, S90, S0)",
    "ana",
    {
     "conn": "J3 XH 4p (4w)"
@@ -785,10 +829,10 @@
   [
    "LAPTOP",
    "ESP",
-   "USB-C cable (diag)",
+   "USB-C cable direct to REV O6 J_USB (diag/flash)",
    "rf",
    {
-    "conn": "USB-C"
+    "conn": "J_USB USB-C"
    }
   ]
  ]

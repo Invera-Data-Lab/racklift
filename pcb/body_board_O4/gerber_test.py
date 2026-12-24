@@ -4,7 +4,9 @@ the plated holes, and compares every pad's copper piece with the net it must hav
 import sys,re,json,glob,math,numpy as np
 from PIL import Image,ImageDraw
 from scipy import ndimage as nd
-G,PJ,OUT=sys.argv[1:4]; S=40; W,H=99*S,96*S
+G,PJ,OUT=sys.argv[1:4]; S=40
+BW,BH=(float(sys.argv[4]),float(sys.argv[5])) if len(sys.argv)>5 else (99,96)   # board size mm (default: body board)
+W,H=int(round(BW*S)),int(round(BH*S))
 def draw(path):
     t=open(path).read(); im=Image.new('L',(W,H)); d=ImageDraw.Draw(im); ap={}; mac={}
     for m in re.finditer(r'%AM(\w+)\*(.*?)%',t,re.S): mac[m.group(1)]=[l for l in m.group(2).replace('\n','').split('*') if l and not l.startswith('0 ')]

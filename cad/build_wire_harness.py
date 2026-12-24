@@ -24,9 +24,9 @@ import math
 import build123d as bd
 
 # Real FR4 front faces & mated JST-XH plug heights (10.0 mm mated height above FR4)
-Y_BODY_FR4 = -188.6
-Y_BODY_PLUG = Y_BODY_FR4 - 10.0      # -198.6 (top of mated XHP housing + clip tab)
-Y_BODY_BEND = Y_BODY_FR4 - 16.5      # -205.1 (clean wire-bend plane, 8.5 mm clear inside -213.6 lid!)
+Y_BODY_FR4 = -199.6                  # shifted -11.0 mm forward for 16 mm rear cooling plenum (heatsinks + 5015 blower)
+Y_BODY_PLUG = Y_BODY_FR4 - 10.0      # -209.6 (top of mated XHP housing + clip tab)
+Y_BODY_BEND = Y_BODY_FR4 - 16.5      # -216.1 (clean wire-bend plane, 8.5 mm clear inside -224.6 lid!)
 
 Y_LEG_FR4 = -185.4
 Y_LEG_PLUG = Y_LEG_FR4 - 10.0        # -195.4 (top of mated XHP housing + clip tab)
@@ -103,10 +103,10 @@ def _mated_plug(cx: float, y_fr4: float, cz: float, w_x: float, h_z: float, dept
 # Mated plug housings (exact world coords on body_board, H1 leg_hub, and H2 leg_hub):
 #   (cx, y_fr4, cz, w_x, h_z, depth_y, clip_side)
 MATED_PLUGS = [
-    # body_board REV O (Zone A, Y_fr4 = -188.6)
+    # body_board REV O6 (Zone A, Y_fr4 = -199.6, mounted rotated 180 deg in Z so J9/H2 is upper Z=195.8 and J8/H1 is lower Z=155.8; wire by board silkscreen J8=H1, J9=H2!)
     (0.0,    Y_BODY_FR4, 218.5, 10.5,  8.0,  9.5, "+Z"),   # J1 VBAT 2P terminal
-    (48.0,   Y_BODY_FR4, 195.8,  5.8, 37.4, 10.0, "+X"),   # J9 H1 14P JST-XH + clip tab
-    (48.0,   Y_BODY_FR4, 155.8,  5.8, 37.4, 10.0, "+X"),   # J8 H2 14P JST-XH + clip tab
+    (48.0,   Y_BODY_FR4, 195.8,  5.8, 37.4, 10.0, "+X"),   # J9 H2 14P JST-XH + clip tab (upper plug on 180-deg mount)
+    (48.0,   Y_BODY_FR4, 155.8,  5.8, 37.4, 10.0, "+X"),   # J8 H1 14P JST-XH + clip tab (lower plug on 180-deg mount)
     (13.25,  Y_BODY_FR4, 182.5, 12.4,  5.8, 10.0, "-Z"),   # J5 Load Cell 4P JST-XH + clip tab
     (-13.25, Y_BODY_FR4, 136.0, 12.4,  5.8, 10.0, "-Z"),   # J4 Stepper 4P JST-XH + clip tab
     (-36.5,  Y_BODY_FR4, 156.8,  5.8, 12.4, 10.0, "-X"),   # J12 Limit Sw 4P JST-XH + clip tab
@@ -155,9 +155,9 @@ WIRE_ROUTES = [
             (48.0, Y_BODY_PLUG, 195.8),
             (48.0, Y_BODY_BEND, 195.8),
             (65.0, Y_BODY_BEND, 195.8),
-            (65.0, -190.5,      195.8),
-            (65.0, -190.5,      234.5),
-            (37.5, -190.5,      234.5),
+            (65.0, -204.0,      195.8),
+            (65.0, -204.0,      234.5),
+            (37.5, -204.0,      234.5),
             (37.5, -187.0,      234.5),
             (37.5, -187.0,      326.8),
             (0.0,  -187.0,      326.8),
@@ -175,9 +175,9 @@ WIRE_ROUTES = [
             (48.0, Y_BODY_PLUG, 155.8),
             (48.0, Y_BODY_BEND, 155.8),
             (65.0, Y_BODY_BEND, 155.8),
-            (65.0, -190.5,      155.8),
-            (65.0, -190.5,      121.0),
-            (37.5, -190.5,      121.0),
+            (65.0, -204.0,      155.8),
+            (65.0, -204.0,      121.0),
+            (37.5, -204.0,      121.0),
             (37.5, -187.0,      121.0),
             (37.5, -187.0,       90.8),
             (0.0,  -187.0,       90.8),
@@ -196,8 +196,8 @@ WIRE_ROUTES = [
             (-13.25, Y_BODY_PLUG, 136.0),
             (-13.25, Y_BODY_BEND, 136.0),
             (-13.25, Y_BODY_BEND, 120.8),
-            (-13.25, -190.0,      120.8),
-            (42.0,   -190.0,      120.8),
+            (-13.25, -203.5,      120.8),
+            (42.0,   -203.5,      120.8),
             (42.0,   -196.0,      135.0),
             (138.0,  -196.0,      135.0),
             (138.0,  -196.0,      160.0),
@@ -216,8 +216,8 @@ WIRE_ROUTES = [
             (13.25, Y_BODY_PLUG, 182.5),
             (13.25, Y_BODY_BEND, 182.5),
             (13.25, Y_BODY_BEND, 120.8),
-            (13.25, -193.0,      120.8),
-            (48.0,  -193.0,      120.8),
+            (13.25, -205.5,      120.8),
+            (48.0,  -205.5,      120.8),
             (48.0,  -190.0,      135.0),
             (142.0, -190.0,      135.0),
             (142.0, -158.0,      135.0),
@@ -234,8 +234,8 @@ WIRE_ROUTES = [
             (-36.5, Y_BODY_PLUG, 156.8),
             (-36.5, Y_BODY_BEND, 156.8),
             (-36.5, Y_BODY_BEND, 120.8),
-            (-36.5, -194.0,      120.8),
-            (36.0,  -194.0,      120.8),
+            (-36.5, -206.5,      120.8),
+            (36.0,  -206.5,      120.8),
             (36.0,  -204.0,      135.0),
             (132.0, -204.0,      135.0),
             (132.0, -204.0,      166.0),
@@ -244,6 +244,18 @@ WIRE_ROUTES = [
             (154.0, -233.0,      174.0),
         ],
         ("pcb_body_mount", "tray_boom", "compartment_deck"),
+    ),
+
+    # 6c. 5015 24 V Blower Fan power cable (2x 24 AWG, Ø2.6 mm, 0.5 A fused after main switch):
+    (
+        "blower_power", 1.3, 6.0,
+        [
+            (-86.0, -190.0, 202.0),
+            (-86.0, -190.0, 214.0),
+            (-55.0, -190.0, 214.0),
+            (-55.0, -166.0, 214.0),
+        ],
+        ("battery_pod",),
     ),
 
     # 6b. Consolidated Forklift Loom — Limit Switch REACH branch (Ø3.0 mm):

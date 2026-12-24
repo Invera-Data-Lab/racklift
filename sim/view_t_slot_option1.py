@@ -438,14 +438,21 @@ window.addEventListener('resize', () => {
 });
 
 const clock = new THREE.Clock();
-let t = 0;
+let t = 0, lastRenderMs = 0, lastDomMs = 0, dirty = true;
+const elRpmVal = document.getElementById('rpm-val'), elSwVal = document.getElementById('sw-val');
+['click', 'change', 'input', 'resize', 'rl-hover-dirty'].forEach((ev) => window.addEventListener(ev, () => { dirty = true; }, true));
 
-function animate() {
+function animate(now) {
   requestAnimationFrame(animate);
+  if (document.hidden) { clock.getDelta(); return; }
+  now = now || performance.now();
+  const minInterval = window.__rlInteracting ? 14 : 33;
+  if (now - lastRenderMs < minInterval) return;
   const dt = Math.min(clock.getDelta(), 0.05);
   t += dt;
 
   const omega = rpm * 2 * Math.PI / 60;
+  let moved = Math.abs(omega) > 1e-4;
   climbAng += omega * dt;
   climbPivot.rotation.y = -climbAng;
 
@@ -453,15 +460,22 @@ function animate() {
     const ph = t % 5.0;
     swTarget = ph < 2.5 ? 0 : 90;
   }
-  swCur += (swTarget - swCur) * Math.min(1, dt * 7.0);
+  const dSw = (swTarget - swCur) * Math.min(1, dt * 7.0);
+  if (Math.abs(dSw) > 1e-3) { swCur += dSw; moved = true; }
   carriagePivot.rotation.z = swCur * Math.PI / 180;
   servoPinionPivot.rotation.z = -2.0 * swCur * Math.PI / 180;
 
-  document.getElementById('rpm-val').textContent = `${rpm} RPM (${(omega * 10.5).toFixed(0)} mm/s)`;
-  document.getElementById('sw-val').textContent = `${swCur.toFixed(1)}° / ${(2 * swCur).toFixed(1)}°`;
+  if (now - lastDomMs >= 125) {
+    lastDomMs = now;
+    elRpmVal.textContent = `${rpm} RPM (${(omega * 10.5).toFixed(0)} mm/s)`;
+    elSwVal.textContent = `${swCur.toFixed(1)}° / ${(2 * swCur).toFixed(1)}°`;
+  }
 
-  controls.update();
-  renderer.render(scene, camera);
+  const ctrlMoved = controls.update();
+  if (moved || ctrlMoved || dirty || perf.consumeDirty() || window.__rlInteracting) {
+    dirty = false; lastRenderMs = now;
+    renderer.render(scene, camera);
+  }
 }
 animate();
 </script>

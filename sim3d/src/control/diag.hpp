@@ -42,6 +42,9 @@ struct DtcRecord {
 struct Health {
     double travel_mm[2] = {0, 0};    // H1, H2 pinion travel
     double peak_current_a[2] = {0, 0}, max_temp_c[2] = {0, 0};
+    double max_board_temp_c = 25.0;  // peak virtual board temperature across all 14 REV O6 parts
+    std::string hottest_part = "U_ESP";
+    int tmc_otpw_count = 0, tmc_ot_count = 0;
     int swivels = 0, fork_cycles = 0, picks = 0, places = 0, tasks = 0;
     double run_s = 0;
 };

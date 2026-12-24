@@ -78,6 +78,7 @@ def check_full_forklift_clearances(
     move_body_keys = (
         "body_collar", "battery_pod", "battery_lid", "battery_pack", "body_fasteners",
         "pcb_body_mount", "pcb_body_cover", "pcb_body_board",
+        "pcb_body_heatsinks", "pcb_body_blower",
         "pcb_leg_up_mount", "pcb_leg_up_cover", "pcb_leg_up_board",
         "pcb_leg_lo_mount", "pcb_leg_lo_cover", "pcb_leg_lo_board",
     )
@@ -142,6 +143,7 @@ def check_full_forklift_clearances(
                       "fork_mid_stage", "fork_pinion_left", "fork_pinion_right", "fork_t8_nut", "fork_mid_fasteners", "fork_tines",
                       "fork_drive", "base_boom", "live_wishbone", "load_cell", "body_collar", "battery_pod",
                       "pcb_body_mount", "pcb_body_cover", "pcb_body_board",
+                      "pcb_body_heatsinks", "pcb_body_blower",
                       "pcb_leg_up_mount", "pcb_leg_up_cover", "pcb_leg_up_board",
                       "pcb_leg_lo_mount", "pcb_leg_lo_cover", "pcb_leg_lo_board")
         for bk in check_keys:
@@ -195,10 +197,11 @@ def main():
     forklift_parts = OC.build_objects_base_and_forklift()
     wire_harness, wire_cutters = WH.build_wire_harness(clearance_mm=1.5)
 
-    # Merge collar fasteners + loadcell/compartment fasteners cleanly (drop ref_rack_bay from Stage 14 since env has full 2-bay racks)
+    # Merge collar fasteners + hood M3 bolts + PCB M3 lid/mount bolts & nuts + loadcell/compartment fasteners
+    pcb_fast = pcb_parts.pop("pcb_fasteners")
     fast_all = bd.Compound(
-        children=[*fast_col.solids(), *hood_hw.solids(), *forklift_parts["base_fasteners"].solids()],
-        label="Robot_Body_Hood_Forklift_Fasteners",
+        children=[*fast_col.solids(), *hood_hw.solids(), *pcb_fast.solids(), *forklift_parts["base_fasteners"].solids()],
+        label="Robot_Body_Hood_PCB_Forklift_Fasteners",
     )
 
     # Auto-carve wire-routing channels & open U-slots strictly out of 3D-printed plastic parts

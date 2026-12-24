@@ -416,8 +416,13 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 relayout();
 const clock = new THREE.Clock();
-let listT = 0;
+let listT = 0, lastRenderMs = 0, dirty = true;
+['click', 'change', 'input', 'resize', 'rl-hover-dirty'].forEach((ev) => window.addEventListener(ev, () => { dirty = true; }, true));
 renderer.setAnimationLoop(() => {
+  if (document.hidden) { clock.getDelta(); return; }
+  const now = performance.now();
+  const minInterval = window.__rlInteracting ? 14 : 33;
+  if (now - lastRenderMs < minInterval) return;
   const dt = Math.min(0.05, clock.getDelta());
   if (playing) for (const b of robots) tickRobot(b, dt * speed);
   if ((listT += dt) > 0.4) {
@@ -425,8 +430,11 @@ renderer.setAnimationLoop(() => {
     document.getElementById('stMoves').textContent = moved;
     document.querySelectorAll('#robots .tk').forEach((el, i) => { el.textContent = robots[i] ? robots[i].task : ''; });
   }
-  controls.update();
-  renderer.render(scene, camera);
+  const ctrlMoved = controls.update();
+  if (playing || ctrlMoved || dirty || perf.consumeDirty() || window.__rlInteracting) {
+    dirty = false; lastRenderMs = now;
+    renderer.render(scene, camera);
+  }
 });
 </script>
 </body>

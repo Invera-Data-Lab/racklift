@@ -405,8 +405,13 @@ const sm = (t, a, b) => {
   return u * u * (3 - 2 * u);
 };
 
-let lastT = performance.now();
+let lastT = performance.now(), lastRenderMs = 0, lastHudMs = 0, dirty = true;
+['click', 'change', 'input', 'resize', 'rl-hover-dirty'].forEach((ev) => window.addEventListener(ev, () => { dirty = true; }, true));
 function tick(now) {
+  requestAnimationFrame(tick);
+  if (document.hidden) { lastT = now; return; }
+  const minInterval = window.__rlInteracting ? 14 : 33;
+  if (now - lastRenderMs < minInterval) return;
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   if (autoAnim) {
@@ -460,12 +465,14 @@ function tick(now) {
       liftMm = 0;
       loadMm = 240;
     }
-    syncSliders();
+    if (now - lastHudMs >= 125) { lastHudMs = now; syncSliders(); }
     applyTransforms();
   }
-  controls.update();
-  renderer.render(scene, camera);
-  requestAnimationFrame(tick);
+  const ctrlMoved = controls.update();
+  if (autoAnim || ctrlMoved || dirty || perf.consumeDirty() || window.__rlInteracting) {
+    dirty = false; lastRenderMs = now;
+    renderer.render(scene, camera);
+  }
 }
 
 resetPose();

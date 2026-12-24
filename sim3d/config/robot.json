@@ -15,15 +15,15 @@
   },
 
   "drive_driver": {
-    "part": "L298N dual H-bridge, both channels in parallel on each worm-gear motor (OUT1+OUT4, OUT2+OUT3, IN1+IN4, IN2+IN3, ENA+ENB)",
-    "drop_v0": 1.7,
-    "drop_ohm": 0.55,
-    "_drop": "saturation voltage source + sink: ~1.7 V + 1.1 V/A per bridge (datasheet: 1.8 .. 3.2 V at 1 A); two bridges in parallel share the current, so the per-amp part halves: ~1.7 V + 0.55 V/A. REALISTIC model only",
-    "continuous_a": 3.0,
-    "peak_a": 4.0,
-    "_limits": "paralleled bridges: ~3 A continuous (2 A per channel, derated for uneven sharing), 4 A peak",
+    "part": "DRV8871 brushed DC MOSFET H-bridge on body_board REV O6 (one chip per leg worm motor, ILIM = 24 kOhm -> 2.67 A)",
+    "drop_v0": 0.0,
+    "drop_ohm": 0.565,
+    "_drop": "MOSFET RDS(on) high + low side = 0.565 ohm typical (no BJT Vce_sat drop like L298N); REALISTIC model only",
+    "continuous_a": 2.67,
+    "peak_a": 3.6,
+    "_limits": "2.67 A hardware current chop via R_IL1/R_IL2 = 24 kOhm (keeps JST-XH umbilical pins below 3 A rating)",
     "motor_v_max": 12.0,
-    "_motor_v_max": "the leg board scales its PWM to the live supply so a full command puts at most this on the 12 V motor after the bridge's fixed loss: PWM = command x min(1, motor_v_max / (supply - drop_v0)). With the 4S pack the motor gets its full 12 V from a full to a nearly empty battery"
+    "_motor_v_max": "the controller scales its PWM to the live 4S supply so a full command puts at most 12 V on the 12 V motor: PWM = command x min(1, motor_v_max / supply)"
   },
 
   "swivel_servo": {
@@ -88,10 +88,10 @@
     "_about": "Body board REV O6 for racklift_sim --power (sim3d/src/sim/power.hpp): it replaces the L298N drive_driver and the simple supply model above. ESTIMATE values need measuring on the real board.",
     "_battery": "4S1P 18650 (what the R42 box fits, 25R / HG2 class) + 20 A BMS + 10 A fuse + switch + wires: resistances are ESTIMATES",
     "cells": 4, "parallel": 1, "cell_ah": 2.5, "cell_ohm": 0.025, "cell_slow_ohm": 0.02, "wire_ohm": 0.07, "start_charge": 1.0, "bms_cutoff_v": 12.0,
-    "_driver": "DRV8871: 0.565 ohm bridge, 24 k ILIM = 2.67 A; path = board copper (copper_test.py) + motor wires (ESTIMATE)",
-    "driver_v0": 0.0, "driver_ohm": 0.565, "driver_limit_a": 2.67, "motor_path_ohm": 0.10,
-    "_v6": "XL4015: 7 A switch limit less half the ripple; 240 uF on the board + 2 x 1000 uF on the leg hubs; path = copper + umbilical (ESTIMATE)",
-    "v6_set": 6.125, "v6_limit_a": 6.5, "v6_cap_f": 0.00224, "servo_path_ohm": 0.12,
+    "_driver": "DRV8871: 0.565 ohm bridge, 24 k ILIM = 2.67 A; motor_path_ohm = body + leg hub copper, umbilical, contacts and motor wires (pcb/system_power.py, docs/hardware/system_power.md)",
+    "driver_v0": 0.0, "driver_ohm": 0.565, "driver_limit_a": 2.67, "motor_path_ohm": 0.139,
+    "_v6": "XL4015: 7 A switch limit less half the ripple; 240 uF on the board + 2 x 1000 uF on the leg hubs; servo_path_ohm = 6 V loop through body + leg hub copper, umbilical, contacts and servo lead (pcb/system_power.py)",
+    "v6_set": 6.125, "v6_limit_a": 6.5, "v6_cap_f": 0.00224, "servo_path_ohm": 0.20,
     "_servo": "TD-8125MG: idle < 40 mA, running 0.21-0.26 A (datasheet), stall about 3 A at 6 V (2.6 A at 4.8 V, 3.4 A at 7.2 V)",
     "servo_idle_a": 0.04, "servo_run_a": 0.26, "servo_stall_a": 3.0,
     "stepper_run_a": 1.0, "stepper_hold_a": 0.5, "stepper_ohm": 1.5, "_stepper": "RMS per coil, set in firmware; hold = standstill current",
