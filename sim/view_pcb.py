@@ -139,7 +139,8 @@ PCB_HTML = r"""<!doctype html>
   .dl a:hover { color: #7dd3fc; } .dl small { color: var(--dim); margin-left: auto; }
   .note { color: var(--muted); font-size: 12px; } .empty { padding: 40px; color: var(--muted); }
   .view .pane.sch { overflow: auto; background: #0b1120; }
-  .schwrap { padding: 10px 14px; } .schsvg { font: 11.5px ui-monospace, Menlo, monospace; }
+  .schwrap { padding: 12px 16px; min-width: max-content; }
+  .schsvg { display: block; overflow: visible; font: 11.5px ui-monospace, Menlo, monospace; }
   .schsvg .box { fill: #111a2e; stroke: #cbd5e1; stroke-width: 1.3; } .schsvg .pin { stroke: #cbd5e1; stroke-width: 1.3; fill: none; }
   .schsvg .t { fill: #fde68a; font-weight: 600; } .schsvg .v { fill: #cbd5e1; font-weight: 400; }
   .schsvg .pn { fill: #64748b; font-size: 9.5px; } .schsvg .nm { fill: #93c5fd; font-size: 10.5px; }
@@ -300,72 +301,124 @@ const netColor = (n) => n === 'GND' ? '#94a3b8' : /12V/.test(n) ? '#ef4444' : /6
   : /3V3/.test(n) ? '#ec4899' : /^CAN/.test(n) ? '#eab308' : /^(HA|HB|ISENSE|SENSE|NTC)/.test(n) ? '#2dd4bf' : '#38bdf8';
 function schematic(b) {
   const P = Object.fromEntries(b.parts.filter((p) => Object.keys(p.nets || {}).length && !/^[WH]\d/.test(p.ref)).map((p) => [p.ref, p]));
-  const names = b.pin_names || {}, CW = 7.0, PIN = 20, STUB = 22;
+  const names = b.pin_names || {}, CW = 7.0, PIN = 20, STUB = 24;
   const tw = (s) => String(s).length * CW;
+  const pinSort = (a, z) => {
+    const na = /^\d+$/.test(a), nz = /^\d+$/.test(z);
+    if (na && nz) return Number(a) - Number(z);
+    if (na !== nz) return na ? -1 : 1;
+    return String(a).localeCompare(String(z));
+  };
   const flag = (x, y, net, side) => {             // side: 'l' = flag left of x, 'r' = right of x
     const w = tw(net) + 14, x0 = side === 'l' ? x - w : x, c = netColor(net);
     return `<g class="net" data-net="${esc(net)}"><rect x="${x0}" y="${y - 8}" width="${w}" height="16" rx="3" fill="${c}22" stroke="${c}"/>
       <text x="${x0 + w / 2}" y="${y + 4}" text-anchor="middle" fill="${c}">${esc(net)}</text></g>`;
   };
   const nc = (x, y) => `<path d="M${x - 4} ${y - 4} l8 8 M${x + 4} ${y - 4} l-8 8" stroke="#475569"/>`;
-  const maxFlag = (refs) => Math.max(40, ...refs.flatMap((r) => Object.values(P[r]?.nets || {}).map((n) => tw(n) + 14)));
-  // a box symbol, pins down its left side (and its right side for the 2nd ref of the Blue Pill)
+  const maxFlag = (refs) => Math.max(44, ...refs.flatMap((r) => Object.values(P[r]?.nets || {}).map((n) => tw(n) + 14)));
+  const getPins = (r) => {
+    const ks = Object.keys(P[r]?.nets || {});
+    if (names[r]?.length && ks.every((k) => /^\d+$/.test(k))) {
+      const m = Math.max(names[r].length, ...ks.map(Number));
+      return Array.from({ length: m }, (_, i) => String(i + 1));
+    }
+    return ks.sort(pinSort);
+  };
+  // Box symbol for connectors, ICs, switches, 3+ pin devices, or Blue Pill pair (U1B | U1A)
   const boxSym = (refs, x, y, title) => {
-    const left = refs[0], right = refs[1], n = Math.max(...refs.map((r) => (names[r] || Object.keys(P[r].nets)).length, 1),
-      (() => { const ks = refs.flatMap((r) => Object.keys(P[r].nets).map(Number)); return Math.max(...ks); })());
-    const inner = right ? 190 : 110, fl = maxFlag(refs), bx = x + fl + STUB, h = n * PIN + 16;
+    const left = refs[0], right = refs[1];
+    const lp = getPins(left), rp = right ? getPins(right) : [];
+    const n = Math.max(1, lp.length, rp.length);
+    const hasNames = refs.some((r) => (names[r] || []).length > 0);
+    const inner = right ? 200 : hasNames ? 132 : 92;
+    const flL = maxFlag([left]), flR = right ? maxFlag([right]) : 0;
+    const bx = x + flL + STUB, h = n * PIN + 16;
     let s = `<text class="t" x="${bx}" y="${y - 6}">${esc(title)}</text><rect class="box" x="${bx}" y="${y}" width="${inner}" height="${h}" rx="4"/>`;
-    const side = (r, isRight) => {
-      for (let i = 1; i <= n; i++) {
-        const yy = y + 8 + (i - 0.5) * PIN, net = P[r].nets[i], nm = (names[r] || [])[i - 1] || '';
+    const drawSide = (r, pins, isRight) => {
+      pins.forEach((pk, idx) => {
+        const yy = y + 8 + (idx + 0.5) * PIN, net = P[r].nets[pk];
+        const nm = (/^\d+$/.test(pk) && (names[r] || [])[Number(pk) - 1]) || '';
         const x0 = isRight ? bx + inner : bx, x1 = isRight ? x0 + STUB : x0 - STUB;
-        s += `<line class="pin" x1="${x0}" y1="${yy}" x2="${x1}" y2="${yy}"/><text class="pn" x="${(x0 + x1) / 2}" y="${yy - 3}" text-anchor="middle">${i}</text>`;
+        s += `<line class="pin" x1="${x0}" y1="${yy}" x2="${x1}" y2="${yy}"/><text class="pn" x="${(x0 + x1) / 2}" y="${yy - 3}" text-anchor="middle">${esc(pk)}</text>`;
         if (nm) s += `<text class="nm" x="${isRight ? x0 - 5 : x0 + 5}" y="${yy + 4}" text-anchor="${isRight ? 'end' : 'start'}">${esc(nm)}</text>`;
         s += net ? flag(x1, yy, net, isRight ? 'r' : 'l') : nc(x1, yy);
-      }
+      });
     };
-    side(left, false); if (right) side(right, true);
-    return { svg: s, w: fl + STUB + inner + (right ? STUB + maxFlag([right]) : 0), h: h + 22 };
+    drawSide(left, lp, false);
+    if (right) drawSide(right, rp, true);
+    return { svg: s, w: flL + STUB + inner + (right ? STUB + flR : 0), h: h + 26 };
   };
-  // a 2-pin part drawn sideways: net flag, pin, body (resistor / capacitor / electrolytic / jumper), pin, net flag
+  // 2-pin part drawn horizontally: net flag, pin, body (R / C / L / D / JP), pin, net flag
   const twoSym = (r, x, y, fl) => {
-    const p = P[r], a = p.nets[1] || '', c = p.nets[2] || '', x1 = x + fl, xb = x1 + STUB, yy = y + 14;
-    const kind = r[0] === 'R' ? 'r' : r.startsWith('JP') ? 'j' : /uF/.test(p.value) && +p.value.split('u')[0] >= 10 ? 'cp' : 'c';
+    const p = P[r], ks = Object.keys(p.nets || {}).sort(pinSort);
+    const a = p.nets[ks[0]] || '', c = p.nets[ks[1]] || '';
+    const x1 = x + fl, xb = x1 + STUB, yy = y + 14;
+    const isR = /^[RL]/.test(r), isJ = r.startsWith('JP'), isC = /^[C]/.test(r);
+    const isPol = isC && /uF/.test(p.value || '') && +String(p.value).split('u')[0] >= 10;
     let body = '';
-    if (kind === 'r') body = `<rect class="box" x="${xb}" y="${yy - 6}" width="40" height="12"/>`;
-    else if (kind === 'j') body = `<circle class="box" cx="${xb + 12}" cy="${yy}" r="3"/><circle class="box" cx="${xb + 28}" cy="${yy}" r="3"/><path class="pin" d="M${xb + 10} ${yy - 7} h20"/>`;
-    else body = `<path class="pin" d="M${xb + 17} ${yy - 9} v18 M${xb + 23} ${yy - 9} v18"/>${kind === 'cp' ? `<text class="pn" x="${xb + 9}" y="${yy - 6}">+</text>` : ''}`;
+    if (isR) body = `<rect class="box" x="${xb}" y="${yy - 6}" width="40" height="12"/>`;
+    else if (isJ) body = `<circle class="box" cx="${xb + 12}" cy="${yy}" r="3"/><circle class="box" cx="${xb + 28}" cy="${yy}" r="3"/><path class="pin" d="M${xb + 10} ${yy - 7} h20"/>`;
+    else if (isC) body = `<path class="pin" d="M${xb + 17} ${yy - 9} v18 M${xb + 23} ${yy - 9} v18"/>${isPol ? `<text class="pn" x="${xb + 9}" y="${yy - 6}">+</text>` : ''}`;
+    else body = `<rect class="box" x="${xb}" y="${yy - 6}" width="40" height="12" rx="2"/><text class="pn" x="${xb + 20}" y="${yy + 3}" text-anchor="middle">${esc(ks[0] || '')}·${esc(ks[1] || '')}</text>`;
     const xe = xb + 40;
-    return `<text class="t" x="${xb - 10}" y="${y - 2}">${esc(r)} <tspan class="v">${esc(p.value)}</tspan></text>
-      <line class="pin" x1="${x1}" y1="${yy}" x2="${xb + (kind === 'r' ? 0 : 17)}" y2="${yy}"/><line class="pin" x1="${xb + (kind === 'r' ? 40 : 23)}" y1="${yy}" x2="${xe + STUB}" y2="${yy}"/>
+    return `<text class="t" x="${xb - 10}" y="${y + 1}">${esc(r)} <tspan class="v">${esc(p.value || '')}</tspan></text>
+      <line class="pin" x1="${x1}" y1="${yy}" x2="${xb + (isC ? 17 : 0)}" y2="${yy}"/><line class="pin" x1="${xb + (isC ? 23 : 40)}" y1="${yy}" x2="${xe + STUB}" y2="${yy}"/>
       ${body}${a ? flag(x1, yy, a, 'l') : nc(x1, yy)}${c ? flag(xe + STUB, yy, c, 'r') : nc(xe + STUB, yy)}`;
   };
-  const cols = [['J8', 'J10', 'J11', 'J6', 'JP1'], ['R1', 'R2', 'C1', 'R3', 'R4', 'C2', 'R6', 'R5', 'C3', 'R7', 'C4', 'C5'],
-                ['BP'], ['U2', 'C7', 'C6', 'J1', 'J2'], ['J7', 'J9', 'J5', 'J3', 'J4']];
-  const placed = new Set(cols.flat().concat(['U1A', 'U1B']));
-  cols[4].push(...Object.keys(P).filter((r) => !placed.has(r)));
+  const isTwoPin = (r) => {
+    const p = P[r]; if (!p) return false;
+    const ks = Object.keys(p.nets || {});
+    return (ks.length === 2 && !/^J/.test(r)) || r.startsWith('JP');
+  };
+  const estH = (item) => {
+    if (item === 'BP') return Math.max(getPins('U1B').length, getPins('U1A').length) * PIN + 64;
+    if (isTwoPin(item)) return 46;
+    return getPins(item).length * PIN + 64;
+  };
+  // Group cleanly: connectors first, then ICs/Blue Pill/active parts, then 2-pin passives — balanced across columns!
+  const allRefs = Object.keys(P).sort();
+  const hasBP = !!(P.U1A && P.U1B);
+  const items = [];
+  if (hasBP) items.push('BP');
+  const conns = allRefs.filter((r) => /^J/.test(r) && !r.startsWith('JP'));
+  const ics = allRefs.filter((r) => !/^J/.test(r) && !isTwoPin(r) && !(hasBP && (r === 'U1A' || r === 'U1B')));
+  const passives = allRefs.filter((r) => isTwoPin(r));
+  // Pack into balanced columns of ~780 px max height so large boards (body_board) spread horizontally instead of clipping!
+  const MAX_COL_H = 780;
+  const packGroup = (list) => {
+    const outCols = [];
+    let cur = [], ch = 0;
+    for (const item of list) {
+      const eh = estH(item);
+      if (cur.length && ch + eh > MAX_COL_H) { outCols.push(cur); cur = []; ch = 0; }
+      cur.push(item); ch += eh;
+    }
+    if (cur.length) outCols.push(cur);
+    return outCols;
+  };
+  const cols = [...packGroup(conns), ...packGroup([...items, ...ics]), ...packGroup(passives)];
   let x = 20, H = 0, out = '';
   for (const col of cols) {
     let y = 34, w = 0;
-    const two = col.filter((r) => P[r] && Object.keys(P[r].nets).length === 2 && !/^J/.test(r) || (r.startsWith('JP') && P[r]));
-    const fl2 = Math.max(40, ...two.map((r) => Math.max(...Object.values(P[r].nets).map((n) => tw(n) + 14))));
+    const two = col.filter(isTwoPin);
+    const fl2 = two.length ? Math.max(44, ...two.map((r) => Math.max(...Object.values(P[r].nets).map((n) => tw(n) + 14)))) : 44;
     for (const r of col) {
       if (r === 'BP') {
-        if (!P.U1A || !P.U1B) continue;
-        const s = boxSym(['U1B', 'U1A'], x, y, 'E08 Blue Pill (U1B | U1A)'); out += s.svg; y += s.h + 26; w = Math.max(w, s.w); continue;
+        const s = boxSym(['U1B', 'U1A'], x, y, 'E08 Blue Pill (U1B | U1A)'); out += s.svg; y += s.h + 24; w = Math.max(w, s.w); continue;
       }
       if (!P[r]) continue;
-      if (two.includes(r)) { out += twoSym(r, x, y, fl2); y += 44; w = Math.max(w, 2 * fl2 + 2 * STUB + 40); continue; }
-      const s = boxSym([r], x, y, `${r}  ${P[r].value}`); out += s.svg; y += s.h + 26; w = Math.max(w, s.w);
+      if (isTwoPin(r)) { out += twoSym(r, x, y, fl2); y += 46; w = Math.max(w, 2 * fl2 + 2 * STUB + 40); continue; }
+      const s = boxSym([r], x, y, `${r}  ${P[r].value || ''}`.trim()); out += s.svg; y += s.h + 24; w = Math.max(w, s.w);
     }
-    H = Math.max(H, y); x += w + 60;
+    H = Math.max(H, y); x += w + 48;
   }
+  const W = Math.max(400, x);
   // net list underneath
   const nets = {};
   for (const p of Object.values(P)) for (const [pin, n] of Object.entries(p.nets)) (nets[n] = nets[n] || []).push(`${p.ref}.${pin}`);
   const rows = Object.keys(nets).sort().map((n) => `<tr><td><span class="net" data-net="${esc(n)}" style="color:${netColor(n)}">${esc(n)}</span></td><td>${nets[n].sort().join(', ')}</td></tr>`).join('');
   const csv = 'net,pins\n' + Object.keys(nets).sort().map((n) => `${n},"${nets[n].sort().join(' ')}"`).join('\n');
-  return `<div class="schwrap"><svg class="schsvg" width="${x}" height="${H + 10}" viewBox="0 0 ${x} ${H + 10}">${out}</svg>
+  return `<div class="schwrap"><svg class="schsvg" width="${W}" height="${H + 16}" viewBox="0 0 ${W} ${H + 16}">${out}</svg>
     <div class="netlist"><h3>Net list <a download="${esc(b.name)}_netlist.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}"><i class="ph ph-download-simple"></i> CSV</a></h3>
     <p>Drawn from the board itself (${Object.keys(nets).length} nets): the same flag name is the same wire. Hover a net to see all its pins.</p>
     <table>${rows}</table></div></div>`;
