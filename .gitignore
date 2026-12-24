@@ -41,6 +41,8 @@ sim3d/.xmake/
 
 # Freerouting jar (downloaded tool, ~66 MB): pcb/freeroute.py finds it here
 pcb/tools/
+# datasheets are the makers' own PDFs: kept local, sources in docs/hardware/datasheet_notes.json (pixi run datasheets --fetch)
+docs/datasheets/*.pdf
 # KiCad per-user / local files (the boards themselves are committed)
 pcb/**/kicad/.history/
 *.kicad_prl

@@ -27,10 +27,10 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import view_dashboard as D  # noqa: E402
 
-PAGES = ["/", "/print-parts/", "/buy-list/", "/circuit/", "/pcb/", "/diagnostics/"]
-APIS = ["/api/stages", "/api/print-parts", "/api/buy-list", "/api/circuit", "/api/pcb", "/api/diag"]
+PAGES = ["/", "/print-parts/", "/buy-list/", "/circuit/", "/pcb/", "/datasheets/", "/diagnostics/"]
+APIS = ["/api/stages", "/api/print-parts", "/api/buy-list", "/api/circuit", "/api/pcb", "/api/datasheets", "/api/diag"]
 # top-level routes a page may name root-relatively: they all move under --base
-ROUTES = r"(?:api/|stage/|pcb-files/|web/|print-stl/|buy-stl/|docs-drawing/|docs-dxf/|print-parts|buy-list|circuit|pcb|diagnostics)"
+ROUTES = r"(?:api/|stage/|pcb-files/|web/|print-stl/|buy-stl/|docs-drawing/|docs-dxf/|print-parts|buy-list|circuit|pcb|datasheets|diagnostics)"
 ASSET = re.compile(r"""["'`](/(?:stage|pcb-files|web|print-stl|buy-stl|docs-drawing|docs-dxf)/[^"'`\s${}]+)""")
 # the facility view's mount is the whole build folder: only these sub-folders are models it loads
 BUILD_SUBDIRS = ("rig", "light", "full")
@@ -107,6 +107,8 @@ def main():
             text = body.decode("utf-8", errors="replace")
             todo += [m for m in ASSET.findall(text)                         # files only (not a folder prefix)
                      if not m.endswith("/") and "<" not in m and urllib.parse.urlparse(m).path not in done]
+            if key == "/api/datasheets":                                     # the PDFs belong to their makers: quotes + links only
+                text = D.read_datasheets(local=False).decode("utf-8")
             if key.startswith("/api/pcb"):                                   # the PCB page builds its file links
                 for b in json.loads(text).get("boards", []):
                     todo += [f"/pcb-files/{b['name']}/{f}" for f in b.get("files", {}).values()]

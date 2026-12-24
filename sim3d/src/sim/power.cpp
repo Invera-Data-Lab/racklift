@@ -21,9 +21,9 @@ const char* PowerSystem::chip_name(int c) {
     static const char* n[] = {"6 V converter", "diode D2", "motor driver H1", "motor driver H2", "stepper driver", "3.3 V regulator"};
     return n[c];
 }
-// datasheet limits, the same as the board heat map (pcb/thermal_map.py LIMITS): DRV8871 150 C junction, TMC2209 shuts down
-// at 143 C, SS54 (D2), AP2112K, XL4015 and the rest 125 C
-double PowerSystem::chip_limit_c(int c) { return c == Drv1 || c == Drv2 ? 150 : c == Tmc ? 143 : 125; }
+// datasheet limits, the same as the board heat map (docs/hardware/datasheet_notes.json "limits"): DRV8871, SS54B (D2) and
+// AP2112K 150 C junction, TMC2209 shuts down at 143 C, XL4015 125 C
+double PowerSystem::chip_limit_c(int c) { return c == Tmc ? 143 : c == Buck6 ? 125 : 150; }
 
 void PowerSystem::init(const PowerParams& p) {
     p_ = p;

@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from view_diagnostics import DIAG_HTML, read_report  # noqa: E402  (sim/ is not a package)
 from view_buy_list import BUY_HTML, read_items as read_buy_items, stl_path as buy_stl_path  # noqa: E402
 from view_circuit import CIRCUIT_HTML, read_circuit  # noqa: E402
+from view_datasheets import DATASHEETS_HTML, datasheet_file, read_datasheets  # noqa: E402
 from view_pcb import PCB_HTML, read_boards, board_file  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1779,6 +1780,7 @@ function selectStage(id) {
   document.getElementById('buyFrame')?.classList.remove('active');
   document.getElementById('circuitFrame')?.classList.remove('active');
   document.getElementById('pcbFrame')?.classList.remove('active');
+  document.getElementById('datasheetsFrame')?.classList.remove('active');
 
   document.querySelectorAll('.card').forEach((c) => c.classList.toggle('active', c.dataset.id === id));
   const activeCard = document.querySelector(`.card[data-id="${id}"]`);
@@ -1838,6 +1840,8 @@ function buildNav() {
     note: 'block diagram: what each part needs', open: () => openCircuit() });
   PAGES.push({ id: 'pcb', group: 'Documents', icon: 'ph-cpu', label: 'PCB',
     note: 'leg board: 3D, copper, checks, files', open: () => openPcb() });
+  PAGES.push({ id: 'datasheets', group: 'Documents', icon: 'ph-books', label: 'Datasheets',
+    note: 'why each part, limits, all PDFs', open: () => openDatasheets() });
   PAGES.push({ id: 'diagnostics', group: 'Documents', icon: 'ph-stethoscope', label: 'Diagnostics',
     note: 'self-test, calibration, trouble codes', open: () => openDiagnostics() });
   let html = '', group = '';
@@ -1955,6 +1959,8 @@ function applyHash(first = false) {
       openCircuit();
     } else if (hashId === 'pcb') {
       openPcb();
+    } else if (hashId === 'datasheets') {
+      openDatasheets(state);
     } else if (hashId === 'diagnostics') {
       openDiagnostics();
     } else {
@@ -1977,6 +1983,7 @@ function openPrintParts(state) {
   document.getElementById('buyFrame')?.classList.remove('active');
   document.getElementById('circuitFrame')?.classList.remove('active');
   document.getElementById('pcbFrame')?.classList.remove('active');
+  document.getElementById('datasheetsFrame')?.classList.remove('active');
   document.getElementById('popoutLink').href = '/print-parts/';
   frames.forEach((fr) => fr.classList.remove('active'));
   let ppFr = document.getElementById('printPartsFrame');
@@ -2017,7 +2024,7 @@ function openBuyList() {
   updateViewPicker('buy-list');
   document.getElementById('popoutLink').href = '/buy-list/';
   frames.forEach((fr) => fr.classList.remove('active'));
-  for (const id of ['printPartsFrame', 'diagFrame', 'circuitFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  for (const id of ['printPartsFrame', 'diagFrame', 'circuitFrame', 'pcbFrame', 'datasheetsFrame']) document.getElementById(id)?.classList.remove('active');
   let fr = document.getElementById('buyFrame');
   if (!fr) {
     fr = document.createElement('iframe');
@@ -2037,7 +2044,7 @@ function openCircuit() {
   document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
   document.getElementById('popoutLink').href = '/circuit/';
   frames.forEach((fr) => fr.classList.remove('active'));
-  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'pcbFrame', 'datasheetsFrame']) document.getElementById(id)?.classList.remove('active');
   let fr = document.getElementById('circuitFrame');
   if (!fr) {
     fr = document.createElement('iframe');
@@ -2057,7 +2064,7 @@ function openPcb() {
   document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
   document.getElementById('popoutLink').href = '/pcb/';
   frames.forEach((fr) => fr.classList.remove('active'));
-  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'circuitFrame']) document.getElementById(id)?.classList.remove('active');
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'circuitFrame', 'datasheetsFrame']) document.getElementById(id)?.classList.remove('active');
   let fr = document.getElementById('pcbFrame');
   if (!fr) {
     fr = document.createElement('iframe');
@@ -2066,6 +2073,26 @@ function openPcb() {
     fr.src = '/pcb/';
     canvasStack.appendChild(fr);
   }
+  loadingOverlay.classList.add('gone');
+  fr.classList.add('active');
+}
+
+// DATASHEETS page (sim/view_datasheets.py): PDFs + why each part; #datasheets&C_6VC opens one part
+function openDatasheets(state) {
+  setHash('#datasheets' + (state ? '&' + state : ''));
+  updateViewPicker('datasheets');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  document.getElementById('popoutLink').href = '/datasheets/' + (state ? '#' + state : '');
+  frames.forEach((fr) => fr.classList.remove('active'));
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'circuitFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  let fr = document.getElementById('datasheetsFrame');
+  if (!fr) {
+    fr = document.createElement('iframe');
+    fr.id = 'datasheetsFrame';
+    fr.className = 'stage-frame';
+    fr.src = '/datasheets/' + (state ? '#' + state : '');
+    canvasStack.appendChild(fr);
+  } else if (state) fr.contentWindow.location.hash = state;
   loadingOverlay.classList.add('gone');
   fr.classList.add('active');
 }
@@ -2082,6 +2109,7 @@ function openDiagnostics() {
   document.getElementById('buyFrame')?.classList.remove('active');
   document.getElementById('circuitFrame')?.classList.remove('active');
   document.getElementById('pcbFrame')?.classList.remove('active');
+  document.getElementById('datasheetsFrame')?.classList.remove('active');
   let dgFr = document.getElementById('diagFrame');
   if (!dgFr) {
     dgFr = document.createElement('iframe');
@@ -2270,6 +2298,20 @@ def make_handler(manifest: list, print_parts: list, print_by_rel: dict, svg_by_n
 
             if path == "/api/circuit":
                 return self._send_bytes(read_circuit(), "application/json; charset=utf-8", "no-store")
+
+            if path == "/datasheets" or path == "/datasheets/":
+                return self._send_bytes(DATASHEETS_HTML.encode("utf-8"), "text/html; charset=utf-8", "no-cache")
+
+            if path == "/api/datasheets":
+                return self._send_bytes(read_datasheets(), "application/json; charset=utf-8", "no-store")
+
+            if path.startswith("/datasheet-files/"):
+                found = datasheet_file(urllib.parse.unquote(path[len("/datasheet-files/"):]))
+                if not found:
+                    self.send_error(404, "File not found")
+                    return
+                with open(found[0], "rb") as f:
+                    return self._send_bytes(f.read(), found[1], "no-cache")
 
             if path == "/pcb" or path == "/pcb/":
                 return self._send_bytes(PCB_HTML.encode("utf-8"), "text/html; charset=utf-8", "no-cache")

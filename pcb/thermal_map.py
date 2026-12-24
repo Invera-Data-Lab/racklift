@@ -11,7 +11,7 @@ pcb/body_board_O4/gerber_test.py (both layers, plated holes), then solves heat o
 It steps time (implicit Euler) from a cold board to 30 min and adds the steady state, and writes per scenario the top-layer
 temperature at each time (0.5 mm grid, uint8 over 20-220 C) and every part's temperature: a powered part's junction is the
 copper under its heat pad plus power x its junction-to-board resistance; an unpowered part takes the hottest copper under it.
-Part limits are typical datasheet ratings (LIMITS below); check the datasheet before trusting a margin. Estimates only.
+Part limits come from the datasheets (docs/hardware/datasheet_notes.json, see the dashboard's Datasheets page). Estimates only.
 """
 import base64, json, math, os, subprocess, sys, tempfile, zipfile, zlib
 import numpy as np
@@ -63,29 +63,16 @@ SENSORS = [("NTC under TMC2209 thermal vias", "B", 63.0, 19.5), ("NTC under DRV8
            ("NTC beside D2 on the top copper", "T", 79.0, 70.5)]
 
 # typical datasheet limits (C): ref or prefix -> (limit, what it is)
-LIMITS = [("U_TMC", 143, "TMC2209 thermal shutdown (warning at 120 C)"), ("U_M", 150, "DRV8871 max junction (shutdown 175 C)"),
-          ("U_6V", 125, "XL4015 max junction"), ("U_5V", 150, "TPS54302 max junction"), ("U_LDO", 125, "AP2112K max junction"),
-          ("U_ESP", 85, "ESP32-WROOM-32E max operating"), ("U_USB", 85, "CH340C max operating"), ("U_HX", 85, "HX711 max operating"),
-          ("U_PCA", 85, "PCA9685 max operating"), ("U_MCP", 125, "MCP23017-E max operating"), ("U_ESD", 125, "USBLC6 max"),
-          ("Q_REV", 150, "AO4407A max junction"), ("Q", 150, "MMBT3904 max junction"), ("D_TVS", 150, "SMBJ18A max"),
-          ("D_ZREV", 150, "BZT52 max junction"), ("D_E", 125, "BAT54S max junction"), ("D_PWR", 85, "LED max operating"),
-          ("D_STAT", 85, "LED max operating"), ("D", 125, "SS54 max junction"), ("L", 105, "CDRH127 inductor max (incl. self-heating)"),
-          ("J_USB", 80, "USB-C socket max"), ("J", 85, "JST-XH / terminal max"), ("SW", 70, "B3U button max"), ("BZ", 70, "buzzer max"),
-          ("R", 155, "0805 / 1206 resistor max")]
-ELEC_CAP, X5R_CAP = 105, 85      # 220 uF electrolytic, X5R MLCC (10/22/4.7 uF); other MLCC (X7R / C0G) 125
+# part limits come from docs/hardware/datasheet_notes.json "limits": each one is quoted from its datasheet and checked by
+# `pixi run datasheets` (pcb/datasheet_notes.py), so the heat map and the dashboard's Datasheets page can not disagree
+sys.path.insert(0, HERE)
+import datasheet_notes  # noqa: E402
+NOTES = json.load(open(datasheet_notes.NOTES, encoding="utf-8"))
 
 
 def limit(ref, value, footprint):
-    if ref.startswith("C"):
-        if "CP_Elec" in (footprint or "") or "220uF" in value:
-            return ELEC_CAP, "220 uF electrolytic, 105 C rated"
-        if any(v in value for v in ("10uF", "22uF", "4.7uF")):
-            return X5R_CAP, "X5R ceramic max"
-        return 125, "X7R / C0G ceramic max"
-    for pre, lim, what in LIMITS:
-        if ref.startswith(pre):
-            return lim, what
-    return 125, "assumed"
+    l = datasheet_notes.limit_for(NOTES, ref, value)
+    return (l["limit"], f'{l["name"]}: {l["what"]}') if l else (125, "assumed")
 
 
 def heat_cap(ref, value, w, h):
@@ -162,7 +149,7 @@ def main():
            "parts": partinfo, "scenarios": [],
            "notes": "Estimated on the real O6 copper (both layers, vias, FR4), still air h=10 W/m2K per face, no case or fan, "
                     "25 C room. Part losses and junction-to-board resistances from copper_test.py; part heat capacities estimated; "
-                    "limits are typical datasheet ratings. A closed box adds roughly 15-20 C."}
+                    "limits from the parts' datasheets (Datasheets page). A closed box adds roughly 15-20 C."}
     res["cooling"] = [{"id": c[0], "label": c[1], "fan": c[5]} for c in COOLING]
     res["sinks"] = [{"label": l, "size": sz, "fin_h": fh, "x": x, "y": y} for l, sz, fh, x, y, _ in SINKS]
     res["fan"] = FAN; res["sensors"] = [{"label": l, "side": sd, "x": x, "y": y} for l, sd, x, y in SENSORS]

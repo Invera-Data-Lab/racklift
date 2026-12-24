@@ -9,6 +9,10 @@
   connects to. A new electronic part gets a box and its links there (pins stay in `docs/hardware/electronics.md`). Its **PCB** page
   (`sim/view_pcb.py`) shows the boards made by `pixi run pcb-leg` (`pcb/make_pcb.py`: KiCad 10 build from
   `pcb/<board>/<board>.py`, single-layer route, DRC, 3D / toner PDF / Gerber export to `sim/build/pcb/<board>/`).
+  Its **Datasheets** page (`sim/view_datasheets.py`) holds every PDF used for the body board and why each part, value and
+  temperature limit was chosen, from `docs/hardware/datasheet_notes.json`; `pixi run datasheets` (`pcb/datasheet_notes.py`) fails
+  when a quote is not in its PDF, a calculation is wrong or a board part has no reason. A changed or new part needs its entry there
+  (use the datasheet of the maker really ordered). The PDFs stay local (`docs/datasheets/`, git-ignored: public repo).
   The board is then edited by hand in `pcb/<board>/kicad/`: `pixi run pcb-leg` only exports it (parts read from that file),
   `--regenerate` overwrites it, and `pixi run pcb-leg-labels` (`pcb/place_labels.py`) re-places the copper labels and the
   printed-silkscreen labels (`SILK_SIZE`) after parts move. The sensor heads are boards too (`pixi run pcb-p08` / `pcb-p09`):

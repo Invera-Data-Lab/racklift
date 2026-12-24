@@ -13,9 +13,11 @@ constexpr const char* PART_NAMES[ThermalEstimator::NUM_PARTS] = {
     "U_5V", "U_LDO", "Q_REV", "U_ESP", "C_6IN4", "C_VBAT", "C_6OUT1"
 };
 
+// Datasheet limits (docs/hardware/datasheet_notes.json "limits", dashboard Datasheets page). D2 (SS54B) and U_LDO are rated
+// 150 C; 125 C is kept here on purpose: a hot Schottky leaks more and this is only an estimate.
 constexpr double PART_LIMITS[ThermalEstimator::NUM_PARTS] = {
-    143.0, 150.0, 150.0, 125.0, 125.0, 105.0, 105.0,
-    150.0, 125.0, 150.0, 85.0, 85.0, 105.0, 105.0
+    143.0, 150.0, 150.0, 125.0, 125.0, 100.0, 100.0,
+    125.0, 125.0, 150.0, 85.0, 85.0, 105.0, 105.0
 };
 
 constexpr double PART_TAUS[ThermalEstimator::NUM_PARTS] = {

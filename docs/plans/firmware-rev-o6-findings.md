@@ -15,7 +15,7 @@ simulations, review rounds). Each line says where it lives in the code and wheth
 | BMS cuts at about 12 V, mid-swivel would leave the robot stuck | Below 13.2 V (3 s average): finish the job, put the load down, park, refuse jobs until 14.0 V | `battery_low_v`, `battery_ok_v` (PWR-602) | tests 13-14 |
 
 Note: in a solid jam the servos push for about 2.8 s in total (test 11) before they are released. The heat map gives D2
-about 84 C after 2 s and 94 C after 5 s of a double jam (limit 125 C), so this is inside the margin.
+about 84 C after 2 s and 94 C after 5 s of a double jam (datasheet limit 150 C, the controller uses 125 C), so this is inside the margin.
 
 ## Done in the controller (part 2: REV O6 HAL, virtual thermal sensor, TMC2209 UART)
 
@@ -27,7 +27,7 @@ All REV O6 board differences are now implemented in `sim3d/src/control/` and mod
 | No NTC on the motors | `ThermalEstimator::motor_c()` feeds `DRV-140` when `Hal::motor_temp_c() < 0` | test 16 |
 | TMC2209 UART temperature flags (120 / 143 / 150 / 157 C + StallGuard) | `Hal::tmc_status()`, `sim::Tmc2209`, `FRK-410` (120 C warning), `FRK-411` (143 C fork stop), `FRK-412` (StallGuard), shown on DEVICES / DIAG tabs | test 17 + `sim_tests` |
 | Board heat: no temperature sensors on REV O6 | `control::ThermalEstimator` (`thermal_estimator.hpp/.cpp`) implements the 14 × 12 matrix from `docs/hardware/thermal_estimator.md`; `BRD-610` cooling pause & `BRD-611` over-limit fault | test 16 |
-| 6 V at 4 A continuous heats D2 > 125 C without heatsinks | Covered by `ThermalEstimator` (`P_D2` tracked continuously with 15 C warning margin) | test 16 |
+| 6 V at 4 A continuous, no heatsinks: D2 129 C (rated 150 C), L2 97 C (rated 100 C), C_6IN4 88 C (X5R, rated 85 C) | Covered by `ThermalEstimator` (`P_D2` tracked continuously with 15 C warning margin) | test 16 |
 | One ESP32, no CAN bus | `BusDevice` (`DevPca9685`, `DevMcp23017`, `DevTmc2209`); `BUS-501` reports I²C / UART chips | test 18 + `sim_tests` |
 
 ## Firmware (ESP32), not in the shared controller
@@ -56,7 +56,7 @@ are solved together on their real copper and cable lengths (every net, signal li
 | Finding | Rule / where |
 |---|---|
 | Real loop resistances: servo 6 V loop about 0.20 ohm, motor loop about 0.14 ohm (the power model guessed 0.12 / 0.10) | `sim3d/config/robot.json` `servo_path_ohm` / `motor_path_ohm` now use them; `pixi run power`: lowest servo plug 5.60 V, 176 jobs, no faults |
-| Part limits differed between the power run and the board heat map | `sim/power.cpp chip_limit_c` now uses the datasheet limits (TMC2209 143 C shutdown, SS54 / AP2112K / XL4015 125 C, DRV8871 150 C) |
+| Part limits differed between the power run and the board heat map | All limits now come from the PDFs: `docs/hardware/datasheet_notes.json` (dashboard Datasheets page, `pixi run datasheets`). TMC2209 143 C, XL4015 / TPS54302 125 C, DRV8871 / SS54B / AP2112K 150 C, inductors 100 C (was 105), CH340C 70 C (was 85). `ThermalEstimator` keeps D2 and U_LDO at 125 C on purpose |
 | A jammed servo puts 3.0 A through umbilical pin 9 and the servo plug: the JST-XH rating (3 A with 22 AWG) | Crimp pins 9, 10, 12 (servo 6 V and its grounds) with 22 AWG wire; the jam release (about 2.8 s) keeps it brief |
 | Servo voltage at the plug: 6.03 V normal, 5.53 V with both servos jammed (min 4.8 V) | OK; most of the drop is the body board's shared 6 V trunk and the servo's own lead |
 | Sensor 5 V at the 49E / A3144 / encoder: about 5.07 V (min 4.5 V) | OK |
