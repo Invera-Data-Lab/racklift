@@ -1,13 +1,10 @@
-# RackLift5 electronics: body board REV O, passive leg hubs, diagnostic link
+# RackLift5 electronics: body board REV O6, passive leg hubs, diagnostic link
 
-Current design (2026-12-23): **one 2-layer SMD body board** (`pcb/body_board/body_board.py`, REV O, assembled by Seeed
-Fusion PCBA) does all the electronics; each leg has a **passive leg hub** (`pcb/leg_hub/leg_hub.py`) that only fans one
+Current design (2026-12-24): **one 2-layer SMD body board** (`pcb/body_board/body_board.py`, REV O6, bare boards from JLCPCB,
+soldered at home) does all the electronics; each leg has a **passive leg hub** (`pcb/leg_hub/leg_hub.py`) that only fans one
 14-pin cable out to the leg's devices. No CAN bus, no leg microcontrollers, no plug-in modules. The dashboard's **PCB**
 page shows every board (3D, copper, schematic, checks, files) and its **Circuit** page the block diagram
 (`docs/hardware/circuit.json`). Bought parts: `docs/SHOPPING_LIST.md`.
-
-The earlier plan (ESP32-S3 + CAN to a Blue Pill board on each leg, `pcb/leg_board`) is replaced; its board files stay
-in the repo but are not the robot's electronics any more.
 
 ## Architecture
 
@@ -15,7 +12,7 @@ in the repo but are not the robot's electronics any more.
  laptop ── USB ── E10 ESP32-C3 dongle ~~~~ ESP-NOW radio ~~~~┐
  laptop ── USB-C (wired diagnostic port + firmware upload) ───┤
                                                               ▼
-   BODY BOARD REV O (99 x 96 mm, 2-layer, top-side SMD, Seeed PCBA)
+   BODY BOARD REV O6 (99 x 96 mm, 2-layer, top-side SMD)
      ESP32-WROOM-32E  ── I2C ── PCA9685 (servo PWM, 0x40) · MCP23017 (switches / A3144 / TMC EN+DIAG, 0x20)
      2x DRV8871 (H1 / H2 worm motors, 20 kHz)   TMC2209 (fork stepper, UART)   HX711 (load cell)
      XL4015 6 V 5 A (servos) · TPS54302 5 V 3 A · AP2112K 3.3 V · AO4407A reverse-polarity FET + SMBJ18A
@@ -59,7 +56,7 @@ spare I/O: MCP23017 GPB1 / GPB4 / GPB5 / GPB6 (GPA7 / GPB7 output only) and PCA9
 | IO26 / IO27 (11 / 12) | H1 encoder A / B | 2.2 k series + 20 k pull-up + BAT54S clamp (3.3 V / 5 V encoders); PCNT |
 | IO14 / IO13 (13 / 16) | H2 encoder A / B | same |
 | IO18 / IO4 (30 / 26) | H1 DRV8871 IN1 / IN2 | 20 kHz LEDC; ILIM 24 k = 2.67 A (under the 3 A JST-XH pin) |
-| IO2 / IO15 (24 / 23) | H2 DRV8871 IN1 / IN2 | R_PD15 10 k holds IN2 low while GPIO15's strap pull-up is on (reset, flashing) |
+| IO2 / IO15 (24 / 23) | H2 DRV8871 IN1 / IN2 | R_PD15 2.2 k holds IN2 low while GPIO15's strap pull-up is on (reset, flashing) |
 | IO19 / IO23 (31 / 37) | TMC2209 STEP / DIR | |
 | IO17 / IO16 (28 / 27) | TMC2209 UART TX (1 k) / RX | single-wire PDN_UART, address 0; EN pulled up (off at boot), EN + DIAG on the MCP23017 |
 | IO21 / IO22 (33 / 36) | I2C SDA / SCL | 2.2 k pull-ups: PCA9685 0x40, MCP23017 0x20 |
@@ -87,12 +84,11 @@ capped at ~1.17 A RMS: set it to 0 in firmware to give the 17HS4401 its 1.7 A. M
 The sensors return on pin 2 and the servo on pins 10 / 12, so servo current does not shift the 49E readings. The leg hub
 fans out: J2 P08 (5V, GND, 49A, 49B), J3 P09 (5V, GND, S90, S0), J4 encoder, J5 servo (+ 1000 uF), J6 motor.
 
-## Ordering the body board (Seeed Fusion PCBA, 2 boards)
-`pixi run pcb-body` exports everything to `sim/build/pcb/body_board/`: `body_board_gerbers.zip` (copper, mask,
-silkscreen both sides, paste, drill), `body_board_REV_O_bom.csv` (part numbers from `MPN` in the board file, one line per
-part) and `body_board_REV_O_cpl.csv` (pick-and-place). The six through-hole connectors (J1, J4, J5, J8, J9, J12) are DNP:
-solder them yourself. Every part was checked against its datasheet and is in Seeed's Open Parts Library. Before paying:
-check part rotations in Seeed's assembly viewer and whether your account shows a PCBA coupon.
+## Ordering and building the body board
+Ordered 2026-12-24 at JLCPCB: 5 bare boards + a top paste stencil (`sim/build/pcb/jlc_order_REV_O6/`). The parts come from LCSC
+(`FINAL_LCSC_order_REV_O6.csv` there; the same list is section 4b of `docs/SHOPPING_LIST.md`) and are soldered at home: SMD parts
+with paste + stencil, then the through-hole plugs J1, J4, J5, J8, J9, J12. The PCA9685 chip comes from a module already owned.
+Why each part, and what may replace it: the dashboard's Datasheets page.
 
 Checks every board must pass before an order: KiCad DRC 0 errors / 0 unconnected at the board's own clearance, and
 `pcb/power_check.py` (narrowest copper feeding each power pin, buck loops, decoupling distances) without a LOW / FAR line
@@ -135,5 +131,3 @@ leg hub (P08 -> J2, P09 -> J3):
 ## Open questions
 * **Battery:** the R42 box fits **4S1P** (four flat-top 18650, lying 2 × 2) with a 4S 20 A BMS on top, not 4S2P; 4S1P needs
   high-drain cells (>= 10 A: 25R / HG2 / VTC6). Charger: H63 set to CV 16.4 V / CC 2.0 A from a 24 V adapter.
-* **CAD:** the robot model still carries the earlier plug-in modules (`cad/build_pcb_mounts.py`: ESP32 DevKit, HW-093
-  L298N, WCMCU-2317); the body board REV O and the leg hubs still need their mounts in the CAD.

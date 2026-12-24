@@ -129,7 +129,6 @@ CIRCUIT_HTML = r"""<!doctype html>
   th { color: var(--muted); font-weight: 600; font-size: 11.5px; } td ul { margin: 0; padding-left: 16px; } td .k { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
   .code { font: 600 11.5px ui-monospace, Menlo, monospace; color: #7dd3fc; } .code.new { color: #fbbf24; }
   td img.tn { width: 44px; height: 44px; object-fit: contain; background: #f8fafc; border-radius: 5px; float: left; margin: 0 9px 4px 0; }
-  #bus svg { margin-top: 4px; } #bus ul { margin: 8px 0 0; padding-left: 18px; color: #cbd5e1; font-size: 12.5px; }
   .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 12px; padding: 0; list-style: none; font-size: 12.5px; color: #cbd5e1; }
   .plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); gap: 16px; } .plots figure { margin: 0; }
   .plots img { width: 100%; height: auto; display: block; border-radius: 8px; background: #fff; } .plots figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; } .plots b { color: var(--text); }
@@ -139,7 +138,7 @@ CIRCUIT_HTML = r"""<!doctype html>
 <header><h1><i class="ph ph-circuitry"></i> Circuit</h1><span class="sub">block diagram: what each part needs · pins in docs/hardware/electronics.md</span><button class="btn on" id="toggleBadges" type="button">Wire badges</button><div class="legend" id="legend"></div></header>
 <div class="wrap"><svg id="svg"></svg>
 <p class="note">Hover a part or a line to pick it out. Amber IDs are parts that are not on the shopping list yet.</p>
-<div id="tests"></div><div id="bus"></div><div id="todo"></div><h2>What each part needs</h2><table id="tbl"></table></div>
+<div id="tests"></div><div id="todo"></div><h2>What each part needs</h2><table id="tbl"></table></div>
 <div id="tip"></div>
 <script type="module">
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -279,43 +278,6 @@ for (const p of Object.values(P)) {
     <td><ul>${(p.needs || []).map((n) => `<li>${esc(n)}</li>`).join('')}</ul></td><td><ul>${con}</ul></td></tr>`;
 }
 document.getElementById('tbl').innerHTML = rows;
-// CAN bus drawing: the nodes in chain order, 4 wires in each cable (CANH / CANL twisted), 120 ohm at the two ends
-if (D.bus) {
-  const B = D.bus, n = B.nodes.length, NW = 330, GAP = (1700 - 40 - n * NW) / (n - 1), WY = 150, WS = 18, H2 = 345;
-  const nx = (i) => 20 + i * (NW + GAP);
-  const wy = (k) => WY + k * WS;
-  let s = '';
-  B.wires.forEach((w, k) => { for (let i = 0; i < n - 1; i++) {
-    const x1 = nx(i) + NW, x2 = nx(i + 1);
-    if (w.pair) {                                        // twisted pair: two sine waves in antiphase
-      const mid = (wy(2) + wy(3)) / 2, amp = WS / 2, sgn = w.name === 'CANH' ? -1 : 1; let d = `M${x1},${wy(k)}`;
-      for (let x = x1; x <= x2; x += 4) d += ` L${x},${(mid + sgn * amp * Math.cos((x - x1) / (x2 - x1) * Math.PI * 14)).toFixed(1)}`;
-      s += `<path d="${d} L${x2},${wy(k)}" fill="none" stroke="${w.color}" stroke-width="2.6"/>`;
-    } else s += `<line x1="${x1}" y1="${wy(k)}" x2="${x2}" y2="${wy(k)}" stroke="${w.color}" stroke-width="2.6"/>`;
-  } });
-  B.cables.forEach((c, i) => { const cx = (nx(i) + NW + nx(i + 1)) / 2;
-    s += `<text x="${cx}" y="${WY - 30}" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">${esc(c.label)}</text>
-      <text x="${cx}" y="${WY - 14}" text-anchor="middle" fill="#94a3b8" font-size="11.5">${esc(c.note)}</text>
-      <text x="${cx}" y="${wy(3) + 30}" text-anchor="middle" fill="#94a3b8" font-size="11.5">CANH / CANL twisted</text>`; });
-  B.nodes.forEach((nd, i) => { const x = nx(i);
-    s += `<rect x="${x}" y="20" width="${NW}" height="${H2 - 30}" rx="9" fill="#162133" stroke="#33445f"/>
-      <text x="${x + 12}" y="42" fill="#f1f5f9" font-size="14" font-weight="700">${esc(nd.label)}</text>
-      <text x="${x + 12}" y="60" fill="#7dd3fc" font-size="11.5" font-family="ui-monospace, Menlo, monospace">${esc(nd.parts)}</text>
-      <text x="${x + 12}" y="78" fill="#a9b6c8" font-size="11.5">${esc(nd.conn)}</text>`;
-    B.wires.forEach((w, k) => {                              // pin labels on the sides that have a cable
-      if (i > 0) s += `<circle cx="${x}" cy="${wy(k)}" r="3.5" fill="${w.color}"/><text x="${x + 9}" y="${wy(k) + 4}" fill="${w.color}" font-size="11.5" font-weight="600">${w.pin} ${esc(w.name)}</text>`;
-      if (i < n - 1) s += `<circle cx="${x + NW}" cy="${wy(k)}" r="3.5" fill="${w.color}"/><text x="${x + NW - 9}" y="${wy(k) + 4}" text-anchor="end" fill="${w.color}" font-size="11.5" font-weight="600">${w.pin} ${esc(w.name)}</text>`;
-      if (i > 0 && i < n - 1) s += `<line x1="${x + 70}" y1="${wy(k)}" x2="${x + NW - 70}" y2="${wy(k)}" stroke="${w.color}" stroke-width="1.6" stroke-dasharray="4 3"/>`;
-    });
-    const tx = i === 0 ? x + NW - 120 : i === n - 1 ? x + 95 : x + NW / 2 - 12;   // 120 ohm across CANH / CANL
-    const y1 = wy(2), y2 = wy(3);
-    if (nd.term) s += `<path d="M${tx},${y1} l0,3 l-5,2 l10,3 l-10,3 l10,3 l-5,2 l0,2" fill="none" stroke="#f1f5f9" stroke-width="1.6"/>
-      <text x="${tx + 9}" y="${(y1 + y2) / 2 + 4}" fill="#f1f5f9" font-size="11.5" font-weight="700">120 Ω</text>`;
-    else s += `<text x="${tx - 40}" y="${y2 + 22}" fill="#fbbf24" font-size="11.5" font-weight="700">120 Ω removed</text>`;
-    nd.msgs.forEach((m, j) => { s += `<text x="${x + 12}" y="${wy(3) + 52 + j * 15}" fill="#a9b6c8" font-size="11">· ${esc(m)}</text>`; });
-  });
-  document.getElementById('bus').innerHTML = `<h2>${esc(B.title)}</h2><svg viewBox="0 0 1700 ${H2}">${s}</svg><ul>${B.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-}
 // test plots of the board (pcb/body_board_O4/plots)
 if (D.tests?.items) {
   const T = D.tests;

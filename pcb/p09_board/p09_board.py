@@ -1,6 +1,6 @@
 """P09 swivel end-stop head: single-sided, hand-solderable L-shaped PCB under P04 (2 x A3144 Hall switches, 0 / 90 deg).
 
-What it is: the board's data for pcb/make_pcb.py (pixi run pcb-p09), same format as pcb/leg_board/leg_board.py.
+What it is: the board's data for pcb/make_pcb.py (pixi run pcb-p09), same format as pcb/leg_hub/leg_hub.py.
 It replaces the printed P09 bridge: the board itself carries the A3144s at the CAD positions and is glued (thin VHB tape
 or a dab of epoxy) to P04's underside where P09 sat. Pod frame (cad/build_option1_dual_legs.py): board top face at
 z = 78.4 (P04's underside), bottom at 76.8; board frame x_board = x_pod + 18, y_board = 17.5 - y_pod.
@@ -17,7 +17,7 @@ z = 78.4 (P04's underside), bottom at 76.8; board frame x_board = x_pod + 18, y_
     the ICs' pins, so only one crossing is left
   * 1 x 100 nF lying flat on copper-side pads too, right on the +5V / GND pair (one is plenty for two digital switches
     30 mm apart; there is no flat room for a second) The outputs are open collector: pulled up to
-    3.3 V by the STM32's internal pull-ups
+    3.3 V by the body board's 10 k pull-ups
   * hand-routed (ROUTE_PATHS): one wire link, +5V over GND, as an insulated wire on the copper side (the top is
     against P04 there)
 Rules for this tiny board: 0.6 mm signal / 0.8 mm supply tracks, 0.5 mm clearance, 0.6 mm from the edge.

@@ -12,6 +12,15 @@ A quote in the json is one of:
   {"doc", "page", "text": "words" | ["words", ...]}   exact words of the page (spaces and line breaks do not matter)
   {"doc", "page", "row": "SMBJ18A", "has": ["29.2"]}  the whole table line that holds "row"; it must also hold every "has"
   {"doc", "page", "fig": [x0,y0,x1,y1], "label"}      a drawing, as fractions of the page (checked by eye, not by text)
+"swaps" (key = first ref of an item) says what may replace a part that is not in the shop: ease easy | close | exact, "ok"
+ranges with their source (datasheet needs a quote "q"; calculated; standard; rule = general practice), need / try / avoid
+texts. The board's own value must lie inside every range marked "value"; "ex" holds the formula behind a limit.
+"electric" gives size, voltage, current and power of every part: the highest voltage of each net (so a capacitor's real
+voltage and a resistor's real heat come from the board's own nets), capacitor ratings, case sizes, and hand-given rows for
+chips, diodes and plugs ("ours" rating, "sees" on this board, "buy" at least). The build fails when a part sees more than
+its rating. Temperatures come from "limits" and the heat map.
+"charts" compare our part with the normal options: kind bar / range (bars with lo, hi or a formula "ex") or line (points
+"pts" or a formula of x), "ours" marks our choice, refsx / refsy are limit lines. Every chart needs quotes "q" or a "web" source.
 Pages without text (scans) are read with tesseract OCR and marked "ocr". Needs poppler (pdftotext, pdftoppm).
 """
 import concurrent.futures as cf
@@ -157,6 +166,33 @@ def main():
 
     items = [i for g in notes["groups"] for i in g["items"]]
     quotes = [(f"{'/'.join(i['refs'][:2])}", q) for i in items for q in i.get("quotes", [])] + [(l["name"], q) for l in notes["limits"] for q in l["quotes"]]
+    for i in items:                                          # what may replace each part
+        w = notes["swaps"].get(i["refs"][0])
+        if not w:
+            bad.append(f"{i['refs'][0]}: no replacement note"); continue
+        i["swap"] = w; first = "/".join(i["refs"][:2])
+        quotes += [(first, q) for q in w.get("q", [])] + [(first, o["q"]) for o in w["ok"] if "q" in o]
+        bad += [f"{first}: range '{o['what']}' says datasheet but has no quote" for o in w["ok"] if o["from"] == "datasheet" and "q" not in o]
+    bad += [f"swaps: {k} is not the first ref of an item" for k in notes["swaps"] if k not in {i["refs"][0] for i in items}]
+    quotes += [("rules", q) for r in notes["swap_rules"] for q in r["quotes"]]
+    el = notes["electric"]
+    quotes += [(f"rating {k}", c["q"]) for k, c in el["caps"].items()] + [(f"rating {k}", r["q"]) for k, rs in el["chips"].items() for r in rs if "q" in r]
+    for c in notes["charts"]:
+        quotes += [("chart " + c["id"], q) for q in c.get("q", [])]
+        bad += [f"chart {c['id']}: {r} is not on the board" for r in c["refs"] if not any(r in i["refs"] for i in items)]
+        if not c.get("q") and not c.get("web"):
+            bad.append(f"chart {c['id']}: no source")
+        for b in c.get("bars", []):
+            if "ex" in b:
+                b["hi"] = round(eval(b["ex"], {"__builtins__": {}}, {}), 4)
+            if not c["x"][0] <= b.get("lo", c["x"][0]) <= b["hi"] <= c["x"][1]:
+                bad.append(f"chart {c['id']}: {b['name']} is outside the axis")
+        for l in c.get("lines", []):
+            if "ex" in l:
+                a, z = c["x"]
+                l["pts"] = [[round(a + (z - a) * k / 60, 4), round(eval(l["ex"], {"__builtins__": {}}, {"x": a + (z - a) * k / 60}), 4)] for k in range(61)]
+            if any(not c["y"][0] <= p[1] <= c["y"][1] for p in l["pts"]):
+                bad.append(f"chart {c['id']}: {l['name']} leaves the axis")
     keys = sorted({(q["doc"], q["page"]) for _, q in quotes})
     for doc, _ in keys:
         if doc not in docs:
@@ -193,6 +229,19 @@ def main():
             seen[r] = 1
     bad += [f"{r} ({v}) has no reason yet" for r, v in sorted(parts.items()) if r not in seen]
 
+    for i in items:
+        for o in i.get("swap", {}).get("ok", []):
+            lo, hi = o["min"], o["max"]
+            for side, ex in o.get("ex", {}).items():
+                v = eval(ex, {"__builtins__": {}}, env)
+                if abs(v - o[side]) > abs(o[side]) * .05:
+                    bad.append(f"{i['refs'][0]}: {o['what']} {side} {o[side]} but {ex} = {v:.3g}")
+            for r in (o.get("refs") or i["refs"]) if o.get("value") else []:
+                v = part_value(parts.get(r, ""))
+                k = UNIT.get(o["unit"])
+                if v is None or k is None or not (lo is None or v >= lo * k * .999) or not (hi is None or v <= hi * k * 1.001):
+                    bad.append(f"{r}: board value {parts.get(r)} is outside {lo} to {hi} {o['unit']}")
+
     try:                                                     # hottest estimate of each limited part, from the heat map
         th = json.load(open(os.path.join(BOARD, "thermal.json"), encoding="utf-8"))
         for l in notes["limits"]:
@@ -202,6 +251,10 @@ def main():
     except (OSError, KeyError) as e:
         print("no heat map temperatures:", e)
 
+    ratings(notes, items, board, parts, bad)
+    for i in items:                                          # the lines that prove the ratings, for the page
+        if "swap" in i:
+            i["swap"]["rq"] = [x["q"] for k in i["ratings"] for x in k["rows"] if "q" in x]
     pages = os.path.join(OUT, "pages"); os.makedirs(pages, exist_ok=True)
     want = {f"{d}-{p}.png" for d, p in keys}
     for f in os.listdir(pages):                              # this script's own old pages
@@ -215,6 +268,8 @@ def main():
         return os.path.isfile(out + ".png")
     with cf.ThreadPoolExecutor(6) as ex:
         bad += [f"{k[0]} p{k[1]}: could not draw the page" for k, ok in zip(keys, ex.map(render, keys)) if not ok]
+    notes["cases"] = {p["ref"]: p["footprint"] for p in board["parts"] if p["ref"] in parts}
+    del notes["swaps"], notes["electric"]
     notes["parts"] = parts; notes["rev"] = board.get("rev", "")
     notes["checked"] = {"quotes": len([1 for _, q in quotes if "fig" not in q]), "figures": len([1 for _, q in quotes if "label" in q and isinstance(q.get("fig"), bool)]),
                         "parts": len(parts), "problems": len(bad)}
@@ -223,6 +278,78 @@ def main():
         print("PROBLEM", b)
     print(f"datasheets: {len(docs)} documents, {len(quotes)} quotes on {len(keys)} pages, {len(seen)} of {len(parts)} board parts explained, {len(bad)} problems")
     return 1 if bad else 0
+
+
+V_GRADES, T_GRADES = (6.3, 10, 16, 25, 50), (70, 80, 85, 100, 105, 125, 150)
+
+
+def ratings(notes, items, board, parts, bad):
+    """item["ratings"]: one entry per kind of part (same value and case): size, voltage / current / power rows, temperature"""
+    el = notes["electric"]; nets = el["nets"]
+    P = {p["ref"]: p for p in board["parts"]}
+    try:
+        th = {s["id"]: s["cool"]["none"]["part_temps"] for s in json.load(open(os.path.join(BOARD, "thermal.json"), encoding="utf-8"))["scenarios"]}
+    except (OSError, KeyError):
+        th = {}
+    volt = lambda n: nets.get(n, nets["*"])
+    up = lambda grades, x: next((g for g in grades if g >= x), grades[-1])
+    for i in items:
+        kinds = {}
+        for r in i["refs"]:
+            if r in parts:
+                same = json.dumps(el["chips"].get(r))
+                kinds.setdefault((parts[r], P[r]["footprint"], same) if r not in el["power"] else (parts[r], P[r]["footprint"], str(el["power"][r])), []).append(r)
+        i["ratings"] = []
+        v_ok = next((o for o in i["swap"]["ok"] if o["what"] == "Voltage rating"), None) if "swap" in i else None
+        for (value, case, _), refs in kinds.items():
+            rows = [dict(x) for x in el["chips"].get(refs[0], [])]
+            if refs[0][0] == "C":
+                c = el["caps"].get(value.split()[0])
+                if not c:
+                    bad.append(f"{refs[0]}: no voltage rating for {value}"); continue
+                sees = max(abs(volt(a) - volt(b)) for a, b in (list(P[r]["nets"].values())[:2] for r in refs))
+                rows.append({"what": "Voltage", "ours": c["v"], "sees": round(sees, 1), "buy": max(up(V_GRADES, sees * 1.45), el["cap_buy"].get(refs[0], 0), v_ok["min"] if v_ok and len(kinds) == 1 else 0), "unit": "V", "q": c["q"]})
+            elif refs[0][0] == "R":
+                w = 0.5 if "0.5W" in value else 0.125
+                ohm = part_value(value)
+                p = el["power"].get(refs[0]) or [max(max(map(volt, P[r]["nets"].values())) ** 2 / ohm for r in refs), "worst case"]
+                rows.append({"what": "Power", "ours": w, "sees": p[0], "buy": 0.25 if w == .5 else 0.125 if p[0] > .03 else 0.0625, "unit": "W", "note": p[1]})
+                v = max(max(map(volt, P[r]["nets"].values())) for r in refs)
+                rows.append({"what": "Voltage", "ours": 200 if "1206" in case else 150, "sees": round(v, 1), "unit": "V", "note": "any resistor is enough"})
+            if not rows:
+                bad.append(f"{refs[0]}: no voltage / current rows")
+            for x in rows:
+                if x.get("ours") is not None and x.get("sees") is not None and x["sees"] > x["ours"]:
+                    bad.append(f"{refs[0]}: {x['what']} {x['sees']} {x['unit']} is over its rating {x['ours']}")
+                if x.get("ours") is not None and x.get("buy") is not None and x["buy"] > x["ours"]:
+                    bad.append(f"{refs[0]}: asks to buy {x['buy']} {x['unit']}, ours is only {x['ours']}")
+            size = el["sizes"].get(case)
+            if not size:
+                bad.append(f"{refs[0]}: no size for {case}")
+            t = {}
+            l = limit_for(notes, refs[0], value)
+            if l:
+                t = {"ours": l["limit"]}
+                if th:
+                    n, m = (max(th[s][r][-1] for r in refs) for s in ("normal", "6v4a"))
+                    t.update({"normal": round(n), "heavy": round(m), "buy": up(T_GRADES, max(n + 20, m))})
+                if refs[0][0] == "C" and th:                     # ceramics are sold as X5R (85 C) or X7R (125 C)
+                    if "220uF" in value:
+                        t.update({"buy": 105, "type": "105 °C type"})
+                    elif "pF" in value:
+                        t["type"] = "C0G (NP0)"
+                    else:
+                        t["type"] = "X5R or X7R" if t["buy"] <= 85 else "X7R"
+            i["ratings"].append({"refs": refs, "value": value, "size": size, "rows": rows, "temp": t})
+
+
+UNIT = {"uF": 1e-6, "nF": 1e-9, "pF": 1e-12, "k": 1e3, "ohm": 1, "uH": 1e-6}
+
+
+def part_value(text):
+    """'22uF 25V' -> 2.2e-5, '0.11R 0.5W' -> 0.11, '24k' -> 24000"""
+    m = re.match(r"([\d.]+)(u|n|p|k|R)", text)
+    return float(m.group(1)) * {"u": 1e-6, "n": 1e-9, "p": 1e-12, "k": 1e3, "R": 1}[m.group(2)] if m else None
 
 
 def limit_for(notes, ref, value):

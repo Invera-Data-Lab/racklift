@@ -1,6 +1,6 @@
 """P08 crossing-sensor head: single-sided, hand-solderable PCB under the P08 bracket's tip (2 x 49E linear Hall).
 
-What it is: the board's data for pcb/make_pcb.py (pixi run pcb-p08), same format as pcb/leg_board/leg_board.py.
+What it is: the board's data for pcb/make_pcb.py (pixi run pcb-p08), same format as pcb/leg_hub/leg_hub.py.
 Position (pod frame of cad/build_option1_dual_legs.py): the board lies flat under the P08 tip, its top face against the
 tip at z = -25.2 (P08's tip is cut back by the board's 1.6 mm), x -50.5 .. -32.0, y 36.4 .. 60.0; board frame:
 x_board = x_pod + 50.5, y_board = 60.0 - y_pod (KiCad y points down = pod -y).

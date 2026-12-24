@@ -45,11 +45,9 @@ light-models = { cmd = "python cad/export_light.py", inputs = ["sim/build/meshes
 rig = { cmd = "python cad/export_rig.py", depends-on = ["light-models"], inputs = ["sim/build/light/manifest.json", "cad/export_rig.py", "sim/view_robot.py"], outputs = ["sim/build/rig/robot_rig.json"], description = "Robot rig JSON (parts, groups, colours, mass estimates, rack geometry) -> sim/build/rig/ for the raylib sim" }
 
 # PCBs (pcb/): single-sided, hand-solderable boards made with KiCad 10 -> sim/build/pcb/<board>/ (dashboard PCB page)
-pcb-leg = { cmd = "python pcb/make_pcb.py pcb/leg_board/leg_board.py", description = "Leg board PCB: KiCad build, single-layer route, DRC, 3D + Gerber + toner PDF export" }
-pcb-leg-labels = { cmd = "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 pcb/place_labels.py pcb/leg_board/leg_board.py pcb/leg_board/kicad/leg_board.kicad_pcb", description = "Leg board: re-place copper labels beside their parts + small printed-silkscreen labels (close the board in KiCad first)" }
 pcb-p08 = { cmd = "python pcb/make_pcb.py pcb/p08_board/p08_board.py", description = "P08 crossing-sensor head PCB (2 x 49E): build / export" }
 pcb-p09 = { cmd = "python pcb/make_pcb.py pcb/p09_board/p09_board.py", description = "P09 swivel end-stop head PCB (2 x A3144, L-shaped): build / export" }
-pcb-body = { cmd = "python pcb/make_pcb.py pcb/body_board/body_board.py", description = "Body board REV O (2-layer SMD, Seeed PCBA): build / export; --regenerate re-routes it" }
+pcb-body = { cmd = "python pcb/make_pcb.py pcb/body_board/body_board.py", description = "Body board REV O6 (2-layer SMD, ordered: frozen): build / export; --regenerate re-routes it" }
 datasheets = { cmd = "python pcb/datasheet_notes.py", description = "Datasheets page: check every quote, calculation and part in docs/hardware/datasheet_notes.json against the PDFs, draw the pages (--fetch downloads missing PDFs)" }
 pcb-leg-hub = { cmd = "python pcb/make_pcb.py pcb/leg_hub/leg_hub.py", description = "Passive leg hub PCB: 14-pin JST-XH umbilical breakout for H1/H2 (no MCU)" }
 

@@ -208,11 +208,6 @@
     "owned": true,
     "src": "made: cut from a 1 m length of 8 mm rod the user already had (2026-12-21)"
   },
-  "H66": {
-    "rs": 5,
-    "src": "estimate, per resistor",
-    "est": true
-  },
   "H67": {
     "rs": 10,
     "src": "estimate, per capacitor",
@@ -239,9 +234,9 @@
     "est": true
   },
   "H73": {
-    "rs": 16500,
-    "src": "estimate: JLCPCB REV O6 bare PCB + stencil + LCSC SMD parts (~USD 52 incl. shipping)",
-    "est": true
+    "rs": 5763,
+    "src": "JLCPCB order paid 2026-12-24, USD 18.18 (5 PCBs + stencil)",
+    "owned": true
   },
   "H74": {
     "rs": 0,
@@ -283,5 +278,268 @@
     "qty": 1,
     "src": "estimate: momentary pre-charge push button + 10 ohm 5 W wirewound resistor",
     "est": true
+  },
+  "H101": {
+    "rs": 1196.23,
+    "src": "LCSC C701341, USD 3.7736 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H102": {
+    "rs": 841.25,
+    "src": "LCSC C2150710, USD 2.6538 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H103": {
+    "rs": 549.04,
+    "src": "LCSC C558584, USD 1.7320 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H104": {
+    "rs": 517.47,
+    "src": "LCSC C75864, USD 1.6324 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H105": {
+    "rs": 209.44,
+    "src": "LCSC C51661, USD 0.6607 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H106": {
+    "rs": 202.25,
+    "src": "LCSC C167262, USD 0.6380 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H107": {
+    "rs": 173.37,
+    "src": "LCSC C84681, USD 0.5469 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H108": {
+    "rs": 161.86,
+    "src": "LCSC C6705483, USD 0.5106 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H109": {
+    "rs": 79.47,
+    "src": "LCSC C311983, USD 0.2507 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H110": {
+    "rs": 59.85,
+    "src": "LCSC C165948, USD 0.1888 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H111": {
+    "rs": 36.36,
+    "src": "LCSC C2841482, USD 0.1147 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H112": {
+    "rs": 35.44,
+    "src": "LCSC C23380830, USD 0.1118 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H113": {
+    "rs": 25.96,
+    "src": "LCSC C49234121, USD 0.0819 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H114": {
+    "rs": 24.25,
+    "src": "LCSC C32513, USD 0.0765 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H115": {
+    "rs": 15.85,
+    "src": "LCSC C155227, USD 0.0500 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H116": {
+    "rs": 14.26,
+    "src": "LCSC C2827654, USD 0.0450 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H117": {
+    "rs": 13.03,
+    "src": "LCSC C353379, USD 0.0411 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H118": {
+    "rs": 5.86,
+    "src": "LCSC C47546, USD 0.0185 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H119": {
+    "rs": 2.54,
+    "src": "LCSC C41371422, USD 0.0080 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H120": {
+    "rs": 1.87,
+    "src": "LCSC C688883, USD 0.0059 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H121": {
+    "rs": 27.17,
+    "src": "LCSC C380359, USD 0.0857 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H122": {
+    "rs": 20.76,
+    "src": "LCSC C3340, USD 0.0655 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H123": {
+    "rs": 16.14,
+    "src": "LCSC C132173, USD 0.0509 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H124": {
+    "rs": 7.04,
+    "src": "LCSC C15850, USD 0.0222 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H125": {
+    "rs": 5.99,
+    "src": "LCSC C129651, USD 0.0189 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H126": {
+    "rs": 5.77,
+    "src": "LCSC C28323, USD 0.0182 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H127": {
+    "rs": 2.69,
+    "src": "LCSC C1711, USD 0.0085 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H128": {
+    "rs": 1.65,
+    "src": "LCSC C5375865, USD 0.0052 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H129": {
+    "rs": 10.46,
+    "src": "LCSC C859923, USD 0.0330 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H130": {
+    "rs": 0.92,
+    "src": "LCSC C4328, USD 0.0029 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H131": {
+    "rs": 0.89,
+    "src": "LCSC C25826, USD 0.0028 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H132": {
+    "rs": 0.86,
+    "src": "LCSC C27834, USD 0.0027 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H133": {
+    "rs": 0.79,
+    "src": "LCSC C49653174, USD 0.0025 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H134": {
+    "rs": 0.76,
+    "src": "LCSC C3016734, USD 0.0024 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H135": {
+    "rs": 0.76,
+    "src": "LCSC C3016807, USD 0.0024 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H136": {
+    "rs": 0.76,
+    "src": "LCSC C2907232, USD 0.0024 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H137": {
+    "rs": 0.76,
+    "src": "LCSC C2907234, USD 0.0024 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H138": {
+    "rs": 0.73,
+    "src": "LCSC C3016626, USD 0.0023 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H139": {
+    "rs": 0.67,
+    "src": "LCSC C3016631, USD 0.0021 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H140": {
+    "rs": 0.57,
+    "src": "LCSC C3016584, USD 0.0018 each on 2026-12-24 at about Rs 317 per USD, before shipping",
+    "est": true
+  },
+  "H80": {
+    "rs": 10,
+    "src": "estimate, per header",
+    "est": true
+  },
+  "H81": {
+    "rs": 900,
+    "src": "estimate, 30-50 g",
+    "est": true,
+    "qty": 1
+  },
+  "H82": {
+    "rs": 600,
+    "src": "estimate",
+    "est": true,
+    "qty": 1
+  },
+  "H83": {
+    "rs": 900,
+    "src": "estimate, per cell",
+    "est": true
+  },
+  "H84": {
+    "rs": 900,
+    "src": "estimate",
+    "est": true
+  },
+  "H85": {
+    "rs": 150,
+    "src": "estimate",
+    "est": true
+  },
+  "H86": {
+    "rs": 50,
+    "src": "estimate, per switch",
+    "est": true
+  },
+  "H87": {
+    "rs": 60,
+    "src": "estimate",
+    "est": true
+  },
+  "H88": {
+    "rs": 1500,
+    "src": "estimate, several colours",
+    "est": true,
+    "qty": 1
+  },
+  "H89": {
+    "rs": 1800,
+    "src": "estimate",
+    "est": true
+  },
+  "H90": {
+    "rs": 400,
+    "src": "estimate",
+    "est": true
+  },
+  "E17": {
+    "rs": 0,
+    "src": "owned",
+    "owned": true
   }
 }

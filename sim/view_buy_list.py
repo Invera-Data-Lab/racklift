@@ -34,9 +34,6 @@ MODELS = os.path.join(ROOT, "models", "components")
 STL_MAP = {
     "E01": "4632-370_worm_gear_motor.stl",
     "E02": "TD-8125MG_servo.stl",
-    "E07": "ESP32_30pin_USBC.stl",
-    "E11": "HW-093_L298N.stl",
-    "E15": "WCMCU-2317_MCP23017.stl",
     "E16": "17HS4401_NEMA17.stl",
     "H01": "openbuilds_t_slot/MT0134_gantry_plate.stl",
     "H02": "openbuilds_t_slot/V_wheel_stack.stl",
@@ -63,9 +60,9 @@ def _metal_stls() -> dict:
 
 def _icon(item: dict) -> str:
     text = " ".join(str(v) for v in item.values()).lower()
-    rules = [("ph-battery-charging", ("battery", "bms", "charger")), ("ph-cpu", ("esp32", "stm32", "blue pill", "devkit", "supermini")),
-             ("ph-circuitry", ("driver", "transceiver", "hx711", "buck", "converter", "module", "hall", "l298n", "tmc2209")),
-             ("ph-plugs", ("cable", "jst", "connector")), ("ph-wrench", ("programmer", "st-link")),
+    rules = [("ph-battery-charging", ("battery", "bms", "charger")), ("ph-cpu", ("esp32", "supermini")),
+             ("ph-circuitry", ("driver", "transceiver", "hx711", "buck", "converter", "module", "hall", "tmc2209", "regulator", "expander", "amplifier", "usb to serial")),
+             ("ph-plugs", ("cable", "jst", "connector")), ("ph-plug", ("resistor", "capacitor", "diode", "transistor", "inductor")),
              ("ph-engine", ("motor", "servo", "stepper")), ("ph-magnet", ("magnet",)),
              ("ph-circle-dashed", ("bearing", "608", "623", "625")), ("ph-hexagon", ("nut", "nyloc", "t-nut")),
              ("ph-screwdriver", ("screw", "bolt", "socket cap", "button head", "din 9", "iso 7380")),
@@ -515,20 +512,6 @@ function openPreview(url, title) {
         { p0: p(-15.5, 20.9 + pad * 0.7, 0.0), p1: p(15.5, 20.9 + pad * 0.7, 0.0), col: 0x22d3ee, txt: 'M3 pitch 31.0 mm', css: '#67e8f9' },
         { p0: p(-20.9, -15.5, 0.2), p1: p(-15.5, -15.5, 0.2), col: 0xf472b6, txt: 'Hole M3 (4.3 mm edge · 5.4 ctr)', css: '#f9a8d4' },
         { p0: p(-11.0, 0.0, 2.2), p1: p(11.0, 0.0, 2.2), col: 0xf472b6, txt: 'Pilot Ø22.0 × 2.0 mm', css: '#f9a8d4' },
-      ],
-      E11: [
-        { p0: p(-19.35, -hy - pad * 0.55, -1.6), p1: p(19.35, -hy - pad * 0.55, -1.6), col: 0x22d3ee, txt: 'Holes X 38.7 mm (Ø2.8)', css: '#67e8f9' },
-        { p0: p(-24.35 - pad * 0.6, -16.75, -1.6), p1: p(-24.35 - pad * 0.6, 16.95, -1.6), col: 0x22d3ee, txt: 'Holes Y 33.7 mm', css: '#67e8f9' },
-        { p0: p(-24.35, 16.95, 1.8), p1: p(-19.35, 16.95, 1.8), col: 0xf472b6, txt: 'Top hole Ø2.8 (3.6/3.2 edge · 5.0/4.6 ctr)', css: '#f9a8d4' },
-      ],
-      E07: [
-        { p0: p(-23.3, -14.1 - pad * 0.55, 0.0), p1: p(23.3, -14.1 - pad * 0.55, 0.0), col: 0x22d3ee, txt: 'Holes X 46.6 mm (Ø3.0)', css: '#67e8f9' },
-        { p0: p(-25.8 - pad * 0.6, -11.6, 0.0), p1: p(-25.8 - pad * 0.6, 11.6, 0.0), col: 0x22d3ee, txt: 'Holes Y 23.2 mm', css: '#67e8f9' },
-        { p0: p(-25.8, 14.1 + pad * 0.55, 0.0), p1: p(25.8, 14.1 + pad * 0.55, 0.0), col: 0xfacc15, txt: 'PCB 51.6 mm (+1.7 USB-C)', css: '#fde047' },
-        { p0: p(-25.8, -11.6, 1.8), p1: p(-23.3, -11.6, 1.8), col: 0xf472b6, txt: 'Hole Ø3.0 (1.0 mm edge · 2.5 ctr)', css: '#f9a8d4' },
-      ],
-      E15: [
-        { p0: p(-11.43, -10.65 - pad * 0.55, -1.6), p1: p(11.43, -10.65 - pad * 0.55, -1.6), col: 0x22d3ee, txt: '10-pin span 22.86 mm', css: '#67e8f9' },
       ],
     }[url.split('/').pop() ? (items.find((x) => x.stl === url)?.id || '') : ''] || [];
     for (const d of [...dims, ...extra]) {

@@ -176,7 +176,7 @@ make check                   # quick pre-commit suite (check-pod, build-crossing
 ```
 
 ### Custom PCBs (`pcb/`)
-Requires **KiCad 10**. Generates KiCad boards, runs DRC, and exports 3D GLBs, Gerbers, LCSC/Seeed BOM & CPL, and single-layer toner-transfer PDFs to `sim/build/pcb/`. Full schematics, pin maps, and thermal model: [`docs/hardware/electronics.md`](docs/hardware/electronics.md) & [`docs/hardware/thermal_estimator.md`](docs/hardware/thermal_estimator.md).
+Requires **KiCad 10**. Generates KiCad boards, runs DRC, and exports 3D GLBs, Gerbers, LCSC BOM & CPL, and single-layer toner-transfer PDFs to `sim/build/pcb/`. Full schematics, pin maps, and thermal model: [`docs/hardware/electronics.md`](docs/hardware/electronics.md) & [`docs/hardware/thermal_estimator.md`](docs/hardware/thermal_estimator.md).
 ```bash
 pixi run pcb-body            # body board REV O6: 2-layer SMD (ESP32-WROOM-32E, TMC2209, 2x DRV8871, PCA9685, MCP23017, HX711, XL4015, TPS54302)
 pixi run pcb-leg-hub         # passive leg hub REV D (H1/H2): 1-layer home-etched 14-pin umbilical breakout

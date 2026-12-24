@@ -1,4 +1,4 @@
-"""Build a single-sided, hand-solderable PCB from a board data module (e.g. pcb/leg_board/leg_board.py) with KiCad.
+"""Build a single-sided, hand-solderable PCB from a board data module (e.g. pcb/leg_hub/leg_hub.py) with KiCad.
 
 What it is: run with KiCad's own Python (it needs `pcbnew`); pcb/make_pcb.py does that for you.
   build:  python build_pcb.py build <board.py> <out_dir>     -> <out_dir>/<NAME>.kicad_pcb + pads.json (for the router)
@@ -9,7 +9,7 @@ What it is: run with KiCad's own Python (it needs `pcbnew`); pcb/make_pcb.py doe
   finish: python build_pcb.py finish <board.py> <out_dir>    -> adds repair.json (wire links for what DRC found
                                                                 unconnected, copper labels), refills GND, saves
 What it expects: the board module's PARTS / LIB / NET_W / SIGNAL_W / CLEARANCE / PAD_D / BOARD_W / BOARD_H /
-MOUNT_HOLES / NAME / TITLE / REV (see pcb/leg_board/leg_board.py). Footprints come from KiCad's own libraries.
+MOUNT_HOLES / NAME / TITLE / REV (see pcb/leg_hub/leg_hub.py). Footprints come from KiCad's own libraries.
 """
 import importlib.util
 import json

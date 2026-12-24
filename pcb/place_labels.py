@@ -1,6 +1,6 @@
 """Re-place a board's labels after it was edited by hand in KiCad: copper labels next to their own part, small silkscreen refs.
 
-What it is: run with KiCad's own Python (it needs `pcbnew`); `pixi run pcb-leg-labels` does that for the leg board.
+What it is: run with KiCad's own Python (it needs `pcbnew`); `python3 pcb/place_labels.py <board>.py <board>.kicad_pcb`.
     python place_labels.py <board.py> <board.kicad_pcb> [--silk 0.8] [--dry <out.kicad_pcb>]
   (make_pcb.py --regenerate runs it on the new board; run it yourself after moving parts in KiCad)
 What it does:

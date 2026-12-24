@@ -4,13 +4,13 @@ every other copper. Your existing tracks are not touched.
 
 What it is: run with KiCad's own Python (it needs `pcbnew`):
     python place_on_track.py <board.py> <board.kicad_pcb> REF:NET:VALUE [REF:NET:VALUE ...] [--near REF] [--dry out.kicad_pcb]
-    e.g. ... R8:PWM:10k R9:IN1:10k R10:IN2:10k --near J5     (L298N input pull-downs, as close to J5 as possible)
+    e.g. ... R8:PWM:10k R9:IN1:10k R10:IN2:10k --near J5     (pull-downs as close to J5 as possible)
 What it does: for each part, tries every point along its net's B.Cu tracks (0.25 mm steps), a 7.62 mm lying resistor
 and a 2.54 mm standing one, 4 turns each, with pad 1 on the track and pad 2 on the other end. A spot counts when pad 1
 clears every other net's copper by CLEARANCE, pad 2 clears every non-GND copper by CLEARANCE and sits inside the GND fill
 (so the refilled zone joins it), both pads keep EDGE_CLEARANCE from the edge and the body's courtyard overlaps no other
 part. Of all such spots it takes the one nearest the --near part (else the shortest). Pads get the board's oval shape.
-It refills the GND zone and saves; run DRC afterwards (pixi run pcb-leg does). Parts it cannot place are reported.
+It refills the GND zone and saves; run DRC afterwards (pixi run pcb-leg-hub does). Parts it cannot place are reported.
 It expects the board module's CLEARANCE / EDGE_CLEARANCE / PAD_D / PAD_LONG, and KiCad to have the board closed.
 """
 import importlib.util

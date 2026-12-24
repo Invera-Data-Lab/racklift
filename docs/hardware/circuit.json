@@ -115,7 +115,7 @@
  "parts": {
   "CHG": {
    "label": "H63 charger (8 A CC/CV buck)",
-   "sl": "H63 + 24 V adapter, SS54 diode, dock plates",
+   "sl": "H63 + H89 24 V adapter, SS54 diode, dock plates",
    "group": "dock",
    "x": 35,
    "y": 55,
@@ -128,7 +128,7 @@
   },
   "BAT": {
    "label": "Battery 4S2P 18650 (B03 pod)",
-   "sl": "8 x 18650 cells (in R42)",
+   "sl": "H83 (8 x 18650, in R42)",
    "group": "power",
    "x": 295,
    "y": 55,
@@ -141,7 +141,7 @@
   },
   "BMS": {
    "label": "4S 40 A Balanced BMS",
-   "sl": "4S 40 A BMS (in R42)",
+   "sl": "H84 (in R42)",
    "group": "power",
    "x": 520,
    "y": 55,
@@ -155,7 +155,7 @@
   },
   "MAIN": {
    "label": "F1 10 A Fuse + Main Switch + Red E-Stop + Pre-Charge",
-   "sl": "10 A blade fuse + 10 A E-stop + pre-charge btn & 10 Ω 5 W",
+   "sl": "H78 E-stop + fuse, H79 pre-charge, H85 switch",
    "group": "power",
    "x": 750,
    "y": 55,
@@ -327,7 +327,7 @@
   },
   "FSW": {
    "label": "Fork Limit Switches x 2 (HOME, REACH)",
-   "sl": "KW4-3Z-3 -> body J12 (XH 4P)",
+   "sl": "H86 -> body J12 (XH 4P)",
    "group": "body_ext",
    "x": 520,
    "y": 1105,
@@ -340,7 +340,7 @@
   },
   "BTN": {
    "label": "ENABLE Start / Stop Button",
-   "sl": "push button -> body J12 pin 4",
+   "sl": "H87 -> body J12 pin 4",
    "group": "body_ext",
    "x": 760,
    "y": 1105,
@@ -415,7 +415,7 @@
   },
   "H49": {
    "label": "P08 PCB: 2 × 49E Crossing Hall",
-   "sl": "E03 + H66 + H67 (1-layer home-etch)",
+   "sl": "E03 + H67 + H68 (1-layer home-etch)",
    "group": "leg",
    "x": 1035,
    "y": 250,

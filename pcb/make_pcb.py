@@ -1,6 +1,6 @@
 """Make a single-sided PCB end to end and export it for the dashboard's PCB page.
 
-What it is: the one command for a board in pcb/<board>/<board>.py (e.g. pcb/leg_board/leg_board.py):
+What it is: the one command for a board in pcb/<board>/<board>.py (e.g. pcb/leg_hub/leg_hub.py):
   1. build    KiCad's Python (pcb/build_pcb.py build): footprints, nets, outline, mounting holes -> pads.json
   2. route    with Freerouting if its jar is there (pcb/freeroute.py: B.Cu only), KiCad imports it and fills GND,
               DRC lists what is left, pcb/route1layer.py --repair joins that with wire links and places the copper
@@ -11,7 +11,7 @@ What it is: the one command for a board in pcb/<board>/<board>.py (e.g. pcb/leg_
               toner_B.Cu.pdf (1:1 black bottom copper for toner transfer: print it as is, it reads right after
               transfer), <board>.glb (3D with parts, for the dashboard), gerbers + drill (<board>_gerbers.zip),
               summary.json (size, counts, DRC, parts, connectors) read by sim/view_pcb.py.
-How to use: pixi run pcb-leg   (= python pcb/make_pcb.py pcb/leg_board/leg_board.py [--tries N] [--gnd-first])
+How to use: pixi run pcb-leg-hub   (= python pcb/make_pcb.py pcb/leg_hub/leg_hub.py [--tries N] [--gnd-first])
 What it expects: KiCad 10 at /Applications/KiCad (or KICAD_APP=/path/to/KiCad.app).
 """
 import importlib.util

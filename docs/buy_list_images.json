@@ -1,44 +1,12 @@
 {
   "_about": "Pictures for the dashboard's Buy list page (sim/view_buy_list.py): a shop photo (img) and its product page (page) per shopping-list ID. Parts with a CAD model get a 3D thumbnail instead (STL map in view_buy_list.py); anything else shows an icon. Add a line here to give an item a photo. Add \"type\": true when the photo shows the kind of part (another size or a kit), not the exact item: the card then says \"type photo\".",
-  "E08": {
-    "img": "https://tronic.lk/assets/uploads/7e8305f5ecee4710fc7c52bd7fb3c0ba.jpg",
-    "page": "https://tronic.lk/product/stm32f103c8t6-stm32-arm-minimum-system-development-boar"
-  },
-  "E09": {
-    "img": "https://alphatronic.lk/wp-content/uploads/2023/04/SN65HVD230-CAN-Module2.png",
-    "page": "https://alphatronic.lk/product/sn65hvd230-can-transceiver-module/"
-  },
   "E10": {
     "img": "https://alphatronic.lk/wp-content/uploads/2023/10/ESP32-C3-Supermini-WiFi-BT-Dev-Board.webp",
     "page": "https://alphatronic.lk/product/esp32-c3-supermini/"
   },
-  "E07": {
-    "img": "",
-    "page": "https://scionelectronics.com/product/esp32-development-board-wifi-bluetooth-networking-smart-component-esp-wroom-32-esp-32s/"
-  },
-  "E14": {
-    "img": "https://tronic.lk/assets/uploads/5786d6cc00b492377cde4f67d4b210a6.jpg",
-    "page": "https://tronic.lk/product/tmc2209-v2-0-silent-stepper-motor-driver-module-for-rep"
-  },
   "H61": {
     "img": "https://tronic.lk/assets/uploads/e1d7bee5cb2112c82760926ada8f713c.jpg",
     "page": "https://tronic.lk/product/short-4-way-pcb-mount-wire-clip-with-socket-xh-4px-100m"
-  },
-  "E11": {
-    "img": "https://tronic.lk/assets/uploads/6fdd662dac97dc7f87505a11da8b3279.jpg",
-    "page": "https://tronic.lk/product/l298n-motor-driver-module-for-arduino-normal"
-  },
-  "E12": {
-    "img": "https://tronic.lk/assets/uploads/b736721104fa9d557ab00812a45abbef.jpg",
-    "page": "https://tronic.lk/product/mp1584-4-5-28v-to-0-8v-18v-3a-dc-to-dc-adjustable-step-"
-  },
-  "H62": {
-    "img": "https://tronic.lk/assets/uploads/4a512eddea7e4841b9f1e5bb1ff724cb.jpg",
-    "page": "https://tronic.lk/product/stlink-st-link-v2-mini-usb-emulator-downloader-stm8-stm"
-  },
-  "H60": {
-    "img": "https://tronic.lk/assets/uploads/03b1e699fcf52b6aa6c4833c20af5fb1.jpg",
-    "page": "https://tronic.lk/product/double-sheathed-shield-cable-wire-4-core-4x0-3mm-flexib"
   },
   "H63": {
     "img": "https://tronic.lk/assets/uploads/2f3dfdb3258d8ef9dec8d02902bcedcc.jpg",
@@ -47,10 +15,6 @@
   "H64": {
     "img": "https://tronic.lk/assets/uploads/bdf9e3f0479a02c92d14cfe8c4120e15.jpg",
     "page": "https://tronic.lk/product/20a-300w-dc-to-dc-step-down-buck-adjustable-constant-vo"
-  },
-  "E13": {
-    "img": "https://tronic.lk/assets/uploads/d1a248a0de32e2ba860988eae2fd9689.jpg",
-    "page": "https://tronic.lk/product/xl4015-5a-dc-to-dc-step-down-charging-convertor-power-s"
   },
   "H65": {
     "img": "https://tronic.lk/assets/uploads/645ba6a56adc99837a760c0f13ef5c2f.jpg",
@@ -63,10 +27,6 @@
   "E05": {
     "img": "https://alphatronic.lk/wp-content/uploads/2021/04/load-cell-5kg.jpg",
     "page": "https://alphatronic.lk/product/bar-type-load-cell-1kg-5kg-10kg-20kg/"
-  },
-  "E06": {
-    "img": "https://tronic.lk/assets/uploads/4834bee9abbf879bf2e325e6f3c0aea4.jpg",
-    "page": "https://tronic.lk/product/hx711-dual-channel-24-bit-ad-conversion-weighing-sensor"
   },
   "H03": {
     "img": "https://tronic.lk/assets/uploads/35e2349053da5f35831a3fc55fe93b7b.jpg",
@@ -203,5 +163,165 @@
   "E03": {
     "img": "https://tronic.lk/assets/uploads/816cd26578671211d4c42b822b0168c8.jpg",
     "page": "https://tronic.lk/product/ss49e-linear-hall-effect-sensor-original"
+  },
+  "H101": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230202_Espressif-Systems-ESP32-WROOM-32E-N4_C701341_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C701341.html"
+  },
+  "H102": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230130_TRINAMIC-Motion-Control-GmbH-TMC2209-LA-T_C2150710_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C2150710.html"
+  },
+  "H103": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20260711_MICROCHIP-MCP23017T-E-SS_C558584_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C558584.html"
+  },
+  "H104": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20221231_Texas-Instruments-DRV8871DDAR_C75864_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C75864.html"
+  },
+  "H105": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20251022_XLSEMI-XL4015E1_C51661_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C51661.html"
+  },
+  "H106": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230112_Sumida-CDRH127-LDNP-220MC_C167262_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C167262.html"
+  },
+  "H107": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20221231_WCH-Jiangsu-Qin-Heng-CH340C_C84681_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C84681.html"
+  },
+  "H108": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230918_Avia-Semicon--Xiamen-HX711_C6705483_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C6705483.html"
+  },
+  "H109": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20181020_Texas-Instruments-TPS54302DDCR_C311983_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C311983.html"
+  },
+  "H110": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20260525_Korean-Hroparts-Elec-TYPE-C-31-M-12_C165948_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C165948.html"
+  },
+  "H111": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230120_UMW-Youtai-Semiconductor-Co---Ltd--AO4407A_C2841482_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C2841482.html"
+  },
+  "H112": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20240718_TECH-PUBLIC-AP2112K-3-3TRG1_C23380830_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C23380830.html"
+  },
+  "H113": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20250704_hanxia-HX-B3U-1000P-1-6N_C49234121_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C49234121.html"
+  },
+  "H114": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20260522_MDD-Microdiode-Semiconductor-SS54B_C32513_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C32513.html"
+  },
+  "H115": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20180914_Diodes-Incorporated-BZT52C10-7-F_C155227_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C155227.html"
+  },
+  "H116": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230120_TECH-PUBLIC-USBLC6-2SC6_C2827654_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C2827654.html"
+  },
+  "H117": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20190103_Shandong-Jingdao-Microelectronics-SMBJ18A_C353379_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C353379.html"
+  },
+  "H118": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20251025_Nexperia-BAT54S-215_C47546_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C47546.html"
+  },
+  "H119": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20241028_MDD-Microdiode-Semiconductor-MMBT3904-E_C41371422_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C41371422.html"
+  },
+  "H120": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230202_TUOZHAN-TZ-P2-0805GTCS2-0-8T_C688883_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C688883.html"
+  },
+  "H121": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230615_CCTC-TCC1206X5R226M250HT_C380359_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C380359.html"
+  },
+  "H122": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20221228_Honor-Elec-RVT1V221M0810_C3340_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C3340.html"
+  },
+  "H123": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20260525_YAGEO-CC0805KKX5R8BB475_C132173_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C132173.html"
+  },
+  "H124": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20180914_Samsung-Electro-Mechanics-CL21A106KAYNNNE_C15850_front_10.jpg",
+    "page": "https://www.lcsc.com/product-detail/C15850.html"
+  },
+  "H125": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230216_KEMET-C0805C223J5RACAUTO_C129651_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C129651.html"
+  },
+  "H126": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20200709_Samsung-Electro-Mechanics-CL21B105KBFNNNE_C28323_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C28323.html"
+  },
+  "H127": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230227_Samsung-Electro-Mechanics-CL21B104KBCNNNC_C1711_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C1711.html"
+  },
+  "H128": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230323_CCTC-TCC0805COG750J500BT_C5375865_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C5375865.html"
+  },
+  "H129": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20260312_YAGEO-RL1206FR-7W0R11L_C859923_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C859923.html"
+  },
+  "H130": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20260521_UNI-ROYAL-0805W8F2002T5E_C4328_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C4328.html"
+  },
+  "H131": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20250904_UNI-ROYAL-0805W8F3902T5E_C25826_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C25826.html"
+  },
+  "H132": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20220601_UNI-ROYAL-Uniroyal-Elec-0805W8F5101T5E_C27834_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C27834.html"
+  },
+  "H133": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20251118_GiantOhm-GR0805F24KT5G00_C49653174_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C49653174.html"
+  },
+  "H134": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230106_VO-SCR0805F10K_C3016734_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C3016734.html"
+  },
+  "H135": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230106_VO-SCR0805F100K_C3016807_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C3016807.html"
+  },
+  "H136": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230107_FOJAN-FRC0805F1001TS_C2907232_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C2907232.html"
+  },
+  "H137": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230107_FOJAN-FRC0805F2201TS_C2907234_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C2907234.html"
+  },
+  "H138": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20251111_VO-SCR0805F100R_C3016626_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C3016626.html"
+  },
+  "H139": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230605_VO-SCR0805F220R_C3016631_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C3016631.html"
+  },
+  "H140": {
+    "img": "https://assets.lcsc.com/images/lcsc/900x900/20230123_VO-SCR0805F10R_C3016584_front.jpg",
+    "page": "https://www.lcsc.com/product-detail/C3016584.html"
   }
 }

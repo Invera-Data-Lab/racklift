@@ -2,7 +2,7 @@
 
 What it is: run with KiCad's own Python (it needs `pcbnew`):
     python drag_parts.py <board.kicad_pcb> REF=dx,dy [REF=dx,dy ...] [--dry <out.kicad_pcb>]
-    e.g. python drag_parts.py leg_board.kicad_pcb U2=1.3,0 J1=1.3,-2.5 J2=1.3,-2.5
+    e.g. python drag_parts.py leg_hub.kicad_pcb U2=1.3,0 J1=1.3,-2.5 J2=1.3,-2.5
 What it does: moves each part by its own (dx, dy) mm. A track between two moved parts follows both pads (a straight run
 between parts moved alike stays straight). A track from a moved pad to a corner shifts parallel and its corner slides
 along the next track, like KiCad's drag: angles and the spacing to neighbouring tracks stay as they were (a piece that

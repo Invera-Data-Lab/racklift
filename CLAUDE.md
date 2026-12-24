@@ -7,25 +7,24 @@
   (`sim/view_diagnostics.py`) shows the robot's diagnostic report (`sim/build/diag/report.json`). Its **Circuit** page
   (`sim/view_circuit.py`) is the electronics block diagram from `docs/hardware/circuit.json`: what each part needs and what it
   connects to. A new electronic part gets a box and its links there (pins stay in `docs/hardware/electronics.md`). Its **PCB** page
-  (`sim/view_pcb.py`) shows the boards made by `pixi run pcb-leg` (`pcb/make_pcb.py`: KiCad 10 build from
+  (`sim/view_pcb.py`) shows the boards made by `pixi run pcb-body` / `pcb-leg-hub` (`pcb/make_pcb.py`: KiCad 10 build from
   `pcb/<board>/<board>.py`, single-layer route, DRC, 3D / toner PDF / Gerber export to `sim/build/pcb/<board>/`).
   Its **Datasheets** page (`sim/view_datasheets.py`) holds every PDF used for the body board and why each part, value and
   temperature limit was chosen, from `docs/hardware/datasheet_notes.json`; `pixi run datasheets` (`pcb/datasheet_notes.py`) fails
   when a quote is not in its PDF, a calculation is wrong or a board part has no reason. A changed or new part needs its entry there
   (use the datasheet of the maker really ordered). The PDFs stay local (`docs/datasheets/`, git-ignored: public repo).
-  The board is then edited by hand in `pcb/<board>/kicad/`: `pixi run pcb-leg` only exports it (parts read from that file),
-  `--regenerate` overwrites it, and `pixi run pcb-leg-labels` (`pcb/place_labels.py`) re-places the copper labels and the
+  The board is then edited by hand in `pcb/<board>/kicad/`: that command only exports it (parts read from that file),
+  `--regenerate` overwrites it, and `pcb/place_labels.py` (KiCad's Python) re-places the copper labels and the
   printed-silkscreen labels (`SILK_SIZE`) after parts move. The sensor heads are boards too (`pixi run pcb-p08` / `pcb-p09`):
   a board's data may give an `OUTLINE` polygon, parts flipped onto the copper side (`BOTTOM`), repo footprints
   (`pcb/footprints/RackLift.pretty`) and hand routes (`ROUTE_PATHS` / `ROUTE_HOPS`); their CAD models live in
   `cad/build_option1_dual_legs.py` (`build_sensor_pcbs`), so the legs collision check covers them.
-  The body (main) board (`pixi run pcb-body`, ESP32-S3 + TMC2209 + CAN carrier) is fully hand-routed: its J1 GPIOs are
-  assigned in the order the parts sit round it so one layer routes with one wire link; a new pin there means re-planning
-  that order (`docs/hardware/electronics.md` keeps the pin table).
+  The body (main) board (`pixi run pcb-body`, REV O6: ESP32-WROOM-32E + 2 x DRV8871 + TMC2209, all SMD) is ordered and frozen:
+  a change means a new revision (`docs/hardware/electronics.md` keeps the pin table). The leg hub has no MCU.
   A 2-layer board (`LAYERS = 2`, e.g. the REV O body board) that gives `POWER_FINISH` gets `pcb/power_finish.py` after
   routing (power nets re-routed wide with every other track fixed, widened, F.Cu GND pour + power-pad and stitching vias,
   each step DRC-checked); `pcb/power_check.py` then checks the copper that really feeds each power pin (`POWER_PATHS`,
-  `POWER_LOOPS`: DRC says nothing about current), and `pcb/export_assembly.py` writes the Seeed BOM / pick-and-place
+  `POWER_LOOPS`: DRC says nothing about current), and `pcb/export_assembly.py` writes the BOM / pick-and-place
   from `MPN` / `DNP`. Never order a board that `power_check.py` flags.
 - `pixi run dashboard-static` (`sim/export_static.py`) writes a static copy of the dashboard (every page, its data and every
   3D model) to `sim/build/static_site`, for the `gh-pages` branch (GitHub Pages of Invera-Data-Lab/racklift, served under `/racklift/`). A new route
