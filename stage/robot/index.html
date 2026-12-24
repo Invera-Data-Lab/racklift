@@ -201,7 +201,7 @@ const loader = new STLLoader();
 const LIGHT = new URLSearchParams(location.search).has('light');
 const gltfLoader = new GLTFLoader();
 const LIGHT_DIRS = { '/racklift/stage/robot/meshes_pod/': 'meshes_t_slot_option1', '/racklift/stage/robot/meshes_full/': 'meshes_forklift_robot_full' };
-function loadGeom(url, onLoad) {        // url = '/racklift/stage/robot/meshes_pod/<part>.stl?v=1798132165' etc.; full STL or its light GLB
+function loadGeom(url, onLoad) {        // url = '/racklift/stage/robot/meshes_pod/<part>.stl?v=1798133737' etc.; full STL or its light GLB
   if (!LIGHT) { loader.load(url, onLoad); return; }
   const pre = Object.keys(LIGHT_DIRS).find(p => url.startsWith(p));
   const glb = '/racklift/stage/robot/light/' + LIGHT_DIRS[pre] + '/' + url.slice(pre.length).split('?')[0].replace(/[.]stl$/, '.glb');
@@ -267,7 +267,7 @@ let scope = '';
 function addMesh(url, parent, material) {
   const h = new THREE.Group();
   parent.add(h);
-  const name = url.split('/').pop().replace('.stl?v=1798132165', '');
+  const name = url.split('/').pop().replace('.stl?v=1798133737', '');
   (HOLDERS[(scope ? scope + '/' : '') + name] ??= []).push(h);
   const bUrl = url + CACHE_BUST;
   const put = (g) => { h.add(new THREE.Mesh(g, material)); PartTree.refresh(h); window.dispatchEvent(new Event('rl-hover-dirty')); };
@@ -280,17 +280,17 @@ const railsGroup = new THREE.Group(), crossFixedGroup = new THREE.Group(), racks
 const rackMountsGroup = new THREE.Group(), sensorsEnvGroup = new THREE.Group();
 worldRoot.add(railsGroup, crossFixedGroup, racksRefGroup, rackMountsGroup, sensorsEnvGroup);
 
-addMesh('/racklift/stage/robot/meshes_full/rails_vert.stl?v=1798132165', railsGroup, mats.rails_vert);
-addMesh('/racklift/stage/robot/meshes_full/racks_vert.stl?v=1798132165', railsGroup, mats.racks_vert);
-addMesh('/racklift/stage/robot/meshes_full/rails_horiz.stl?v=1798132165', railsGroup, mats.rails_horiz);
-addMesh('/racklift/stage/robot/meshes_full/racks_horiz.stl?v=1798132165', railsGroup, mats.racks_horiz);
-addMesh('/racklift/stage/robot/meshes_full/crossings_fixed.stl?v=1798132165', crossFixedGroup, mats.crossings_fixed);
-addMesh('/racklift/stage/robot/meshes_full/rack_bays.stl?v=1798132165', racksRefGroup, mats.rack_bays);
-addMesh('/racklift/stage/robot/meshes_full/rack_mounts_cross.stl?v=1798132165', rackMountsGroup, mats.rack_mounts_cross);
-addMesh('/racklift/stage/robot/meshes_full/rack_mounts_vert.stl?v=1798132165', rackMountsGroup, mats.rack_mounts_vert);
-addMesh('/racklift/stage/robot/meshes_full/rack_mounts_horiz.stl?v=1798132165', rackMountsGroup, mats.rack_mounts_horiz);
-addMesh('/racklift/stage/robot/meshes_full/rack_mount_hw.stl?v=1798132165', rackMountsGroup, mats.rack_mount_hw);
-addMesh('/racklift/stage/robot/meshes_full/crossing_magnets.stl?v=1798132165', sensorsEnvGroup, mats.crossing_magnets);
+addMesh('/racklift/stage/robot/meshes_full/rails_vert.stl?v=1798133737', railsGroup, mats.rails_vert);
+addMesh('/racklift/stage/robot/meshes_full/racks_vert.stl?v=1798133737', railsGroup, mats.racks_vert);
+addMesh('/racklift/stage/robot/meshes_full/rails_horiz.stl?v=1798133737', railsGroup, mats.rails_horiz);
+addMesh('/racklift/stage/robot/meshes_full/racks_horiz.stl?v=1798133737', railsGroup, mats.racks_horiz);
+addMesh('/racklift/stage/robot/meshes_full/crossings_fixed.stl?v=1798133737', crossFixedGroup, mats.crossings_fixed);
+addMesh('/racklift/stage/robot/meshes_full/rack_bays.stl?v=1798133737', racksRefGroup, mats.rack_bays);
+addMesh('/racklift/stage/robot/meshes_full/rack_mounts_cross.stl?v=1798133737', rackMountsGroup, mats.rack_mounts_cross);
+addMesh('/racklift/stage/robot/meshes_full/rack_mounts_vert.stl?v=1798133737', rackMountsGroup, mats.rack_mounts_vert);
+addMesh('/racklift/stage/robot/meshes_full/rack_mounts_horiz.stl?v=1798133737', rackMountsGroup, mats.rack_mounts_horiz);
+addMesh('/racklift/stage/robot/meshes_full/rack_mount_hw.stl?v=1798133737', rackMountsGroup, mats.rack_mount_hw);
+addMesh('/racklift/stage/robot/meshes_full/crossing_magnets.stl?v=1798133737', sensorsEnvGroup, mats.crossing_magnets);
 
 function applyPodToHub(grp) {
   grp.matrixAutoUpdate = false;
@@ -327,14 +327,14 @@ for (const [bIdx, bx] of [[0, 0], [1, BAY_P]]) {
     const db = new THREE.Group(); rot.add(db);
     (HOLDERS[scope + '/deadbolt'] ??= []).push(db);
     for (const k of ['xp_rail', 'xp_rack', 'xp_rotor', 'xp_pivot_608zz', 'xp_pivot_m8_stack', 'xp_rotor_screws', 'xp_stop_pin', 'xp_tnuts']) {
-      addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798132165', rot, mats[k]);
+      addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798133737', rot, mats[k]);
     }
     // deadbolt on the turning piece: pin DOWN (locked) unless a pod is parked on this crossing (its cam lifts the pin)
-    for (const k of ['cp_bracket', 'cp_tnuts', 'cp_m5_bolts', 'cp_piv_pin', 'cp_spring']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798132165', db, cpMats[k]);
+    for (const k of ['cp_bracket', 'cp_tnuts', 'cp_m5_bolts', 'cp_piv_pin', 'cp_spring']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798133737', db, cpMats[k]);
     const lk = { locked: [], unlocked: [] };
     for (const k of ['cp_pin', 'cp_rocker', 'cp_roller']) {
-      lk.locked.push(addMesh('/racklift/stage/robot/meshes_pod/' + k + '_locked.stl?v=1798132165', db, cpMats[k]));
-      lk.unlocked.push(addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798132165', db, cpMats[k]));
+      lk.locked.push(addMesh('/racklift/stage/robot/meshes_pod/' + k + '_locked.stl?v=1798133737', db, cpMats[k]));
+      lk.unlocked.push(addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798133737', db, cpMats[k]));
     }
     crossLocks[`b${bIdx}_${tag}`] = lk;
     crossingTurns[`b${bIdx}_${tag}`] = rot;
@@ -344,12 +344,12 @@ scope = '';
 
 const robotGroup = new THREE.Group();
 worldRoot.add(robotGroup);
-const colGroup = addMesh('/racklift/stage/robot/meshes_full/column_bar.stl?v=1798132165', robotGroup, mats.column_bar);
-const plugGroup = addMesh('/racklift/stage/robot/meshes_full/anti_crush_inserts.stl?v=1798132165', robotGroup, mats.anti_crush);
+const colGroup = addMesh('/racklift/stage/robot/meshes_full/column_bar.stl?v=1798133737', robotGroup, mats.column_bar);
+const plugGroup = addMesh('/racklift/stage/robot/meshes_full/anti_crush_inserts.stl?v=1798133737', robotGroup, mats.anti_crush);
 
 const legMeshes = [], sensorPodHolders = [];
-const hoodUpperHolder = addMesh('/racklift/stage/robot/meshes_full/leg_hood_upper.stl?v=1798132165', robotGroup, mats.leg_hood_upper);
-const hoodLowerHolder = addMesh('/racklift/stage/robot/meshes_full/leg_hood_lower.stl?v=1798132165', robotGroup, mats.leg_hood_lower);
+const hoodUpperHolder = addMesh('/racklift/stage/robot/meshes_full/leg_hood_upper.stl?v=1798133737', robotGroup, mats.leg_hood_upper);
+const hoodLowerHolder = addMesh('/racklift/stage/robot/meshes_full/leg_hood_lower.stl?v=1798133737', robotGroup, mats.leg_hood_lower);
 
 function createHubLeg(zc, mirror) {
   const hubPos = new THREE.Group(); hubPos.position.set(0, 0, zc); if (mirror) hubPos.rotation.y = Math.PI;
@@ -358,17 +358,17 @@ function createHubLeg(zc, mirror) {
   const fixedG = new THREE.Group(), servoPivot = new THREE.Group(); servoPivot.position.set(-37.5, 0, 0);
   const carriagePivot = new THREE.Group(), climbPivot = new THREE.Group(); climbPivot.position.set(52.5, 0, 5.325);
   carriagePivot.add(climbPivot); podMap.add(fixedG, servoPivot, carriagePivot);
-  for (const k of ['body_mount', 'bearing_bot', 'bearing_top', 'm8_hardware', 'servo_body', 'fasteners_fixed']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798132165', fixedG, mats[k]);
-  for (const k of ['gear_20t', 'alum_horn', 'servo_spline', 'fasteners_gear']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798132165', servoPivot, mats[k]);
-  for (const k of ['carriage_pod', 'gear_40t', 'motor_cap', 'pinion_cover', 'bearing_pinion', 'motor_housing', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'screws_cap']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798132165', carriagePivot, mats[k]);
-  for (const k of ['motor_shaft', 'pinion', 'retainer', 'screw_pinion']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798132165', climbPivot, mats[k]);
-  sensorPodHolders.push(addMesh('/racklift/stage/robot/meshes_full/sensors_pod_fixed.stl?v=1798132165', fixedG, mats.sensors_pod_fixed));
+  for (const k of ['body_mount', 'bearing_bot', 'bearing_top', 'm8_hardware', 'servo_body', 'fasteners_fixed']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798133737', fixedG, mats[k]);
+  for (const k of ['gear_20t', 'alum_horn', 'servo_spline', 'fasteners_gear']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798133737', servoPivot, mats[k]);
+  for (const k of ['carriage_pod', 'gear_40t', 'motor_cap', 'pinion_cover', 'bearing_pinion', 'motor_housing', 'gantry_plate', 'v_wheels', 'fasteners_turn', 'screws_cap']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798133737', carriagePivot, mats[k]);
+  for (const k of ['motor_shaft', 'pinion', 'retainer', 'screw_pinion']) addMesh('/racklift/stage/robot/meshes_pod/' + k + '.stl?v=1798133737', climbPivot, mats[k]);
+  sensorPodHolders.push(addMesh('/racklift/stage/robot/meshes_full/sensors_pod_fixed.stl?v=1798133737', fixedG, mats.sensors_pod_fixed));
   // deadbolt trigger cam, one per pod (turns with the carriage). H2 is mounted turned 180 deg about its swivel axis, so
   // its cam sits on the other side of the pod to reach the (unturned) lower crossings' rocker roller.
-  const podCam = addMesh('/racklift/stage/robot/meshes_pod/cp_pod_cam.stl?v=1798132165', carriagePivot, cpMats.cp_pod_cam);
+  const podCam = addMesh('/racklift/stage/robot/meshes_pod/cp_pod_cam.stl?v=1798133737', carriagePivot, cpMats.cp_pod_cam);
   if (mirror) podCam.rotation.z = Math.PI;
-  sensorPodHolders.push(addMesh('/racklift/stage/robot/meshes_full/sensors_pod_turn.stl?v=1798132165', carriagePivot, mats.sensors_pod_turn));
-  sensorPodHolders.push(addMesh('/racklift/stage/robot/meshes_full/sensors_hardware.stl?v=1798132165', carriagePivot, mats.sensors_hardware));
+  sensorPodHolders.push(addMesh('/racklift/stage/robot/meshes_full/sensors_pod_turn.stl?v=1798133737', carriagePivot, mats.sensors_pod_turn));
+  sensorPodHolders.push(addMesh('/racklift/stage/robot/meshes_full/sensors_hardware.stl?v=1798133737', carriagePivot, mats.sensors_hardware));
   legMeshes.push(hubPos);
   return { hubPos, carriagePivot, servoPivot, climbPivot, zc };
 }
@@ -381,7 +381,7 @@ const collarGroup = new THREE.Group(), trayGroup = new THREE.Group(), forkGroup 
 robotGroup.add(collarGroup, trayGroup, forkGroup, batGroup);
 
 const bodyMeshes = {};
-const regBody = (name, parent, material) => { const h = addMesh('/racklift/stage/robot/meshes_full/' + name + '.stl?v=1798132165', parent, material); bodyMeshes[name] = h; return h; };
+const regBody = (name, parent, material) => { const h = addMesh('/racklift/stage/robot/meshes_full/' + name + '.stl?v=1798133737', parent, material); bodyMeshes[name] = h; return h; };
 
 regBody('body_collar', collarGroup, mats.body_collar);
 regBody('body_fasteners', collarGroup, mats.body_fasteners);
@@ -405,8 +405,8 @@ const fPinLMesh = new THREE.Group();
 const fPinRMesh = new THREE.Group();
 forkGroup.add(fPinLMesh, fPinRMesh);
 HOLDERS['fork_pinion_left'] = [fPinLMesh]; HOLDERS['fork_pinion_right'] = [fPinRMesh];
-loadGeom('/racklift/stage/robot/meshes_full/fork_pinion_left.stl?v=1798132165', (g) => { g.translate(-148.5, 202.0, 0); fPinLMesh.add(new THREE.Mesh(g, mats.fork_pinion_left)); PartTree.refresh(fPinLMesh); });
-loadGeom('/racklift/stage/robot/meshes_full/fork_pinion_right.stl?v=1798132165', (g) => { g.translate(-211.5, 202.0, 0); fPinRMesh.add(new THREE.Mesh(g, mats.fork_pinion_right)); PartTree.refresh(fPinRMesh); });
+loadGeom('/racklift/stage/robot/meshes_full/fork_pinion_left.stl?v=1798133737', (g) => { g.translate(-148.5, 202.0, 0); fPinLMesh.add(new THREE.Mesh(g, mats.fork_pinion_left)); PartTree.refresh(fPinLMesh); });
+loadGeom('/racklift/stage/robot/meshes_full/fork_pinion_right.stl?v=1798133737', (g) => { g.translate(-211.5, 202.0, 0); fPinRMesh.add(new THREE.Mesh(g, mats.fork_pinion_right)); PartTree.refresh(fPinRMesh); });
 const fNutMesh = regBody('fork_t8_nut', forkGroup, mats.fork_t8_nut);
 const fFastMesh = regBody('fork_mid_fasteners', forkGroup, mats.fork_mid_fasteners);
 const fTinesMesh = regBody('fork_tines', forkGroup, mats.fork_tines);

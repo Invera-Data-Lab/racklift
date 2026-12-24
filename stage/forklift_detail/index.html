@@ -202,7 +202,7 @@ function loadMesh(name, parent, recenter = null) {
   const holder = new THREE.Group();
   parent.add(holder);
   meshes[name] = holder;
-  loader.load('/racklift/stage/forklift_detail/meshes/' + name + '.stl?v=1798132165' + CACHE_BUST, (geom) => {
+  loader.load('/racklift/stage/forklift_detail/meshes/' + name + '.stl?v=1798133737' + CACHE_BUST, (geom) => {
     if (recenter) geom.translate(recenter[0], recenter[1], recenter[2]);
     holder.add(new THREE.Mesh(geom, mats[name]));
   });

@@ -278,6 +278,7 @@ function selectStage(id) {
   document.getElementById('buyFrame')?.classList.remove('active');
   document.getElementById('circuitFrame')?.classList.remove('active');
   document.getElementById('pcbFrame')?.classList.remove('active');
+  document.getElementById('datasheetsFrame')?.classList.remove('active');
 
   document.querySelectorAll('.card').forEach((c) => c.classList.toggle('active', c.dataset.id === id));
   const activeCard = document.querySelector(`.card[data-id="${id}"]`);
@@ -337,6 +338,8 @@ function buildNav() {
     note: 'block diagram: what each part needs', open: () => openCircuit() });
   PAGES.push({ id: 'pcb', group: 'Documents', icon: 'ph-cpu', label: 'PCB',
     note: 'leg board: 3D, copper, checks, files', open: () => openPcb() });
+  PAGES.push({ id: 'datasheets', group: 'Documents', icon: 'ph-books', label: 'Datasheets',
+    note: 'why each part, limits, all PDFs', open: () => openDatasheets() });
   PAGES.push({ id: 'diagnostics', group: 'Documents', icon: 'ph-stethoscope', label: 'Diagnostics',
     note: 'self-test, calibration, trouble codes', open: () => openDiagnostics() });
   let html = '', group = '';
@@ -454,6 +457,8 @@ function applyHash(first = false) {
       openCircuit();
     } else if (hashId === 'pcb') {
       openPcb();
+    } else if (hashId === 'datasheets') {
+      openDatasheets(state);
     } else if (hashId === 'diagnostics') {
       openDiagnostics();
     } else {
@@ -476,6 +481,7 @@ function openPrintParts(state) {
   document.getElementById('buyFrame')?.classList.remove('active');
   document.getElementById('circuitFrame')?.classList.remove('active');
   document.getElementById('pcbFrame')?.classList.remove('active');
+  document.getElementById('datasheetsFrame')?.classList.remove('active');
   document.getElementById('popoutLink').href = '/racklift/print-parts/';
   frames.forEach((fr) => fr.classList.remove('active'));
   let ppFr = document.getElementById('printPartsFrame');
@@ -516,7 +522,7 @@ function openBuyList() {
   updateViewPicker('buy-list');
   document.getElementById('popoutLink').href = '/racklift/buy-list/';
   frames.forEach((fr) => fr.classList.remove('active'));
-  for (const id of ['printPartsFrame', 'diagFrame', 'circuitFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  for (const id of ['printPartsFrame', 'diagFrame', 'circuitFrame', 'pcbFrame', 'datasheetsFrame']) document.getElementById(id)?.classList.remove('active');
   let fr = document.getElementById('buyFrame');
   if (!fr) {
     fr = document.createElement('iframe');
@@ -536,7 +542,7 @@ function openCircuit() {
   document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
   document.getElementById('popoutLink').href = '/racklift/circuit/';
   frames.forEach((fr) => fr.classList.remove('active'));
-  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'pcbFrame', 'datasheetsFrame']) document.getElementById(id)?.classList.remove('active');
   let fr = document.getElementById('circuitFrame');
   if (!fr) {
     fr = document.createElement('iframe');
@@ -556,7 +562,7 @@ function openPcb() {
   document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
   document.getElementById('popoutLink').href = '/racklift/pcb/';
   frames.forEach((fr) => fr.classList.remove('active'));
-  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'circuitFrame']) document.getElementById(id)?.classList.remove('active');
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'circuitFrame', 'datasheetsFrame']) document.getElementById(id)?.classList.remove('active');
   let fr = document.getElementById('pcbFrame');
   if (!fr) {
     fr = document.createElement('iframe');
@@ -565,6 +571,26 @@ function openPcb() {
     fr.src = '/racklift/pcb/';
     canvasStack.appendChild(fr);
   }
+  loadingOverlay.classList.add('gone');
+  fr.classList.add('active');
+}
+
+// DATASHEETS page (sim/view_datasheets.py): PDFs + why each part; #datasheets&C_6VC opens one part
+function openDatasheets(state) {
+  setHash('#datasheets' + (state ? '&' + state : ''));
+  updateViewPicker('datasheets');
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('active'));
+  document.getElementById('popoutLink').href = '/racklift/datasheets/' + (state ? '#' + state : '');
+  frames.forEach((fr) => fr.classList.remove('active'));
+  for (const id of ['printPartsFrame', 'diagFrame', 'buyFrame', 'circuitFrame', 'pcbFrame']) document.getElementById(id)?.classList.remove('active');
+  let fr = document.getElementById('datasheetsFrame');
+  if (!fr) {
+    fr = document.createElement('iframe');
+    fr.id = 'datasheetsFrame';
+    fr.className = 'stage-frame';
+    fr.src = '/racklift/datasheets/' + (state ? '#' + state : '');
+    canvasStack.appendChild(fr);
+  } else if (state) fr.contentWindow.location.hash = state;
   loadingOverlay.classList.add('gone');
   fr.classList.add('active');
 }
@@ -581,6 +607,7 @@ function openDiagnostics() {
   document.getElementById('buyFrame')?.classList.remove('active');
   document.getElementById('circuitFrame')?.classList.remove('active');
   document.getElementById('pcbFrame')?.classList.remove('active');
+  document.getElementById('datasheetsFrame')?.classList.remove('active');
   let dgFr = document.getElementById('diagFrame');
   if (!dgFr) {
     dgFr = document.createElement('iframe');
