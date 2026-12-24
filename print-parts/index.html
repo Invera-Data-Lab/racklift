@@ -204,6 +204,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { attachPerfOptimizer } from '/racklift/web/perf_opt.js';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
@@ -215,12 +216,13 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b101b);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 4000);
 camera.up.set(0, 0, 1);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 wrap.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+const perf = attachPerfOptimizer({ renderer, camera, controls });
 
 scene.add(new THREE.AmbientLight(0xffffff, 0.78));
 const d1 = new THREE.DirectionalLight(0xffffff, 1.05);

@@ -88,8 +88,8 @@
    ]
   },
   "meshes_t_slot_option1/carriage_pod": {
-   "full_tris": 27898,
-   "light_tris": 16736,
+   "full_tris": 27826,
+   "light_tris": 27826,
    "volume_error": 0.0,
    "bounds_mm": [
     [
@@ -926,8 +926,8 @@
    "volume_error": 0.0,
    "bounds_mm": [
     [
-     -132.5,
-     -168.0,
+     -137.5,
+     -180.0,
      213.6
     ],
     [
@@ -943,25 +943,25 @@
    "volume_error": 0.0,
    "bounds_mm": [
     [
-     -124.0,
-     -163.0,
-     159.0
+     -127.75,
+     -173.57,
+     136.0
     ],
     [
-     -60.0,
-     -133.0,
-     216.35
+     -61.25,
+     -128.57,
+     215.5
     ]
    ]
   },
   "meshes_forklift_robot_full/battery_pod": {
-   "full_tris": 3648,
-   "light_tris": 546,
-   "volume_error": 0.0,
+   "full_tris": 3898,
+   "light_tris": 584,
+   "volume_error": 0.0002,
    "bounds_mm": [
     [
-     -132.5,
-     -176.0,
+     -137.5,
+     -180.0,
      132.0
     ],
     [
@@ -989,19 +989,19 @@
    ]
   },
   "meshes_forklift_robot_full/body_fasteners": {
-   "full_tris": 32144,
-   "light_tris": 19284,
-   "volume_error": 0.0005,
+   "full_tris": 45880,
+   "light_tris": 27528,
+   "volume_error": 0.0008,
    "bounds_mm": [
     [
-     -26.85,
+     -101.0,
      -298.9,
-     128.0
+     46.75
     ],
     [
      218.5,
      -78.79,
-     278.83
+     316.25
     ]
    ]
   },
@@ -1023,8 +1023,8 @@
    ]
   },
   "meshes_forklift_robot_full/compartment_deck": {
-   "full_tris": 19106,
-   "light_tris": 11460,
+   "full_tris": 25116,
+   "light_tris": 15068,
    "volume_error": 0.0,
    "bounds_mm": [
     [
@@ -1047,7 +1047,7 @@
     [
      -44.5,
      -33.2,
-     45.5
+     129.5
     ],
     [
      402.64,
@@ -1059,7 +1059,7 @@
   "meshes_forklift_robot_full/crossings_fixed": {
    "full_tris": 29920,
    "light_tris": 17952,
-   "volume_error": 0.0004,
+   "volume_error": 0.0003,
    "bounds_mm": [
     [
      -48.0,
@@ -1346,14 +1346,14 @@
    ]
   },
   "meshes_forklift_robot_full/fork_rear_cradle": {
-   "full_tris": 9042,
-   "light_tris": 5424,
+   "full_tris": 10398,
+   "light_tris": 6236,
    "volume_error": 0.0,
    "bounds_mm": [
     [
      127.6,
      -338.9,
-     157.0
+     156.99
     ],
     [
      232.4,
@@ -1431,8 +1431,8 @@
    ]
   },
   "meshes_forklift_robot_full/leg_hood_lower": {
-   "full_tris": 6400,
-   "light_tris": 1920,
+   "full_tris": 11850,
+   "light_tris": 3554,
    "volume_error": 0.0,
    "bounds_mm": [
     [
@@ -1448,8 +1448,8 @@
    ]
   },
   "meshes_forklift_robot_full/leg_hood_upper": {
-   "full_tris": 6052,
-   "light_tris": 1814,
+   "full_tris": 11790,
+   "light_tris": 3536,
    "volume_error": 0.0,
    "bounds_mm": [
     [
@@ -1495,6 +1495,193 @@
      220.0,
      -151.65,
      158.8
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_body_blower": {
+   "full_tris": 2260,
+   "light_tris": 338,
+   "volume_error": 0.0153,
+   "bounds_mm": [
+    [
+     -101.99,
+     -197.6,
+     151.0
+    ],
+    [
+     -48.9,
+     -182.6,
+     203.0
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_body_board": {
+   "full_tris": 24,
+   "light_tris": 24,
+   "volume_error": 0.0,
+   "bounds_mm": [
+    [
+     -45.5,
+     -213.6,
+     129.0
+    ],
+    [
+     53.5,
+     -198.0,
+     225.0
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_body_cover": {
+   "full_tris": 50940,
+   "light_tris": 50452,
+   "volume_error": 0.0024,
+   "bounds_mm": [
+    [
+     -48.7,
+     -227.0,
+     125.8
+    ],
+    [
+     56.7,
+     -199.7,
+     228.2
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_body_heatsinks": {
+   "full_tris": 624,
+   "light_tris": 624,
+   "volume_error": 0.0,
+   "bounds_mm": [
+    [
+     -38.1,
+     -197.9,
+     140.5
+    ],
+    [
+     43.5,
+     -186.0,
+     214.3
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_body_mount": {
+   "full_tris": 15160,
+   "light_tris": 4548,
+   "volume_error": 0.0011,
+   "bounds_mm": [
+    [
+     -102.5,
+     -224.6,
+     113.0
+    ],
+    [
+     73.5,
+     -172.0,
+     243.7
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_leg_lo_board": {
+   "full_tris": 24,
+   "light_tris": 24,
+   "volume_error": 0.0,
+   "bounds_mm": [
+    [
+     -27.0,
+     -197.4,
+     46.0
+    ],
+    [
+     27.0,
+     -183.8,
+     81.0
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_leg_lo_cover": {
+   "full_tris": 11260,
+   "light_tris": 10764,
+   "volume_error": 0.006,
+   "bounds_mm": [
+    [
+     -30.2,
+     -210.8,
+     42.8
+    ],
+    [
+     30.2,
+     -185.5,
+     84.2
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_leg_lo_mount": {
+   "full_tris": 6282,
+   "light_tris": 3768,
+   "volume_error": 0.0,
+   "bounds_mm": [
+    [
+     -30.2,
+     -208.4,
+     42.8
+    ],
+    [
+     46.2,
+     -173.8,
+     99.7
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_leg_up_board": {
+   "full_tris": 24,
+   "light_tris": 24,
+   "volume_error": 0.0,
+   "bounds_mm": [
+    [
+     -27.0,
+     -197.4,
+     282.0
+    ],
+    [
+     27.0,
+     -183.8,
+     317.0
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_leg_up_cover": {
+   "full_tris": 11260,
+   "light_tris": 10764,
+   "volume_error": 0.006,
+   "bounds_mm": [
+    [
+     -30.2,
+     -210.8,
+     278.8
+    ],
+    [
+     30.2,
+     -185.5,
+     320.2
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/pcb_leg_up_mount": {
+   "full_tris": 6396,
+   "light_tris": 3836,
+   "volume_error": 0.0,
+   "bounds_mm": [
+    [
+     -30.2,
+     -208.4,
+     278.8
+    ],
+    [
+     46.2,
+     -173.8,
+     335.7
     ]
    ]
   },
@@ -1720,8 +1907,8 @@
    ]
   },
   "meshes_forklift_robot_full/tray_boom": {
-   "full_tris": 4672,
-   "light_tris": 2800,
+   "full_tris": 12806,
+   "light_tris": 3840,
    "volume_error": 0.0,
    "bounds_mm": [
     [
@@ -1733,6 +1920,23 @@
      228.0,
      -101.0,
      226.0
+    ]
+   ]
+  },
+  "meshes_forklift_robot_full/wire_harness": {
+   "full_tris": 232626,
+   "light_tris": 34892,
+   "volume_error": 0.0032,
+   "bounds_mm": [
+    [
+     -87.3,
+     -320.4,
+     36.0
+    ],
+    [
+     182.4,
+     -74.5,
+     383.5
     ]
    ]
   }

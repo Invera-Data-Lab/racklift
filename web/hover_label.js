@@ -57,27 +57,37 @@ export class HoverLabel {
     this.current = null;                          // { key, link } of the part under the mouse
     this.ray = new THREE.Raycaster();
     this.mouse = new THREE.Vector2();
-    this.pending = false; this.last = 0; this.buttons = 0; this.cx = 0; this.cy = 0;
+    this.pending = false; this.last = 0; this.buttons = 0; this.cx = 0; this.cy = 0; this.inside = false;
     if (!document.getElementById('hl-css')) {
       const st = document.createElement('style'); st.id = 'hl-css'; st.textContent = CSS; document.head.appendChild(st);
     }
     this.tip = document.createElement('div');
     this.tip.className = 'hl-tip';
     document.body.appendChild(this.tip);
+    dom.addEventListener('pointerenter', () => { this.inside = true; });
     dom.addEventListener('pointermove', (e) => {
+      this.inside = true;
       this.buttons = e.buttons; this.cx = e.clientX; this.cy = e.clientY;
       const r = dom.getBoundingClientRect();
       this.mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      if (e.buttons) { this.hide(); return; }
+      if (e.buttons || window.__rlInteracting) { this.hide(); return; }
       this.schedule();
     });
-    dom.addEventListener('pointerleave', () => this.hide());
-    dom.addEventListener('pointerdown', (e) => { this.down = { x: e.clientX, y: e.clientY, cur: this.current }; this.hide(); });
-    dom.addEventListener('pointerup', (e) => {     // a click (not an orbit / pan drag) on a linked part follows its link
+    dom.addEventListener('wheel', () => this.hide(), { passive: true });
+    dom.addEventListener('pointerleave', () => { this.inside = false; this.hide(); });
+    dom.addEventListener('pointerdown', (e) => { this.buttons = e.buttons || 1; this.down = { x: e.clientX, y: e.clientY, cur: this.current }; this.hide(); });
+    const onUp = (e) => {     // a click (not an orbit / pan drag) on a linked part follows its link; after any drag, resume hover!
+      this.buttons = e.buttons || 0;
       const d = this.down; this.down = null;
-      if (!d || !d.cur || !d.cur.link || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
-      d.cur.link.go();
-    });
+      if (d && d.cur && d.cur.link && e.button === 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 4) {
+        d.cur.link.go();
+        return;
+      }
+      if (this.inside && !this.buttons && !window.__rlInteracting) this.schedule();
+    };
+    dom.addEventListener('pointerup', onUp);
+    window.addEventListener('pointerup', () => { this.buttons = 0; if (this.inside && !window.__rlInteracting) this.schedule(); });
+    window.addEventListener('rl-interact-end', () => { if (this.inside && !this.buttons && !window.__rlInteracting) this.schedule(); });
   }
 
   hide() { this.tip.style.display = 'none'; this.light(null); this.current = null; this.dom.style.cursor = ''; }
@@ -88,13 +98,14 @@ export class HoverLabel {
     if (this.lit) this.lit.traverse((o) => { if (o.isMesh && o.material && o.material.userData.hlOf) o.material = o.material.userData.hlOf; });
     this.lit = holder;
     if (holder) holder.traverse((o) => { if (o.isMesh && o.material && !o.material.userData.hlOf) o.material = highlightOf(o.material); });
+    window.dispatchEvent(new Event('rl-hover-dirty'));
   }
 
   schedule() {
     if (this.pending) return;
     this.pending = true;
-    const wait = Math.max(0, 60 - (performance.now() - this.last));
-    setTimeout(() => { this.pending = false; this.last = performance.now(); if (!this.buttons) this.pick(); }, wait);
+    const wait = Math.max(0, 70 - (performance.now() - this.last));
+    setTimeout(() => { this.pending = false; this.last = performance.now(); if (this.inside && !this.buttons && !window.__rlInteracting) this.pick(); }, wait);
   }
 
   static visibleChain(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }

@@ -61,10 +61,10 @@
   "fork_pinion_r": 8.0
  },
  "mass": {
-  "leg_kg": 0.52,
-  "robot_without_legs_kg": 3.127,
+  "leg_kg": 0.522,
+  "robot_without_legs_kg": 3.577,
   "fork_moving_kg": 0.043,
-  "robot_total_kg": 4.211
+  "robot_total_kg": 4.663
  },
  "parts": [
   {
@@ -493,7 +493,7 @@
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.1195,
+   "mass_kg": 0.1208,
    "label": "P10-UP / P10-LO leg hoods"
   },
   {
@@ -506,7 +506,7 @@
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.1192,
+   "mass_kg": 0.1229,
    "label": "P10-UP / P10-LO leg hoods"
   },
   {
@@ -532,7 +532,7 @@
    "metalness": 0.8,
    "roughness": 0.42,
    "material": "steel",
-   "mass_kg": 0.0879,
+   "mass_kg": 0.1346,
    "label": "B01 body collar"
   },
   {
@@ -545,7 +545,7 @@
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.1707,
+   "mass_kg": 0.1379,
    "label": "B03 battery pod + pack"
   },
   {
@@ -558,7 +558,7 @@
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.0139,
+   "mass_kg": 0.0186,
    "label": "B03 battery pod + pack"
   },
   {
@@ -584,7 +584,7 @@
    "metalness": 0.25,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.1534,
+   "mass_kg": 0.1516,
    "label": "Load-cell boom + wishbone (TAL220)"
   },
   {
@@ -623,7 +623,7 @@
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.2473,
+   "mass_kg": 0.2463,
    "label": "R46A/B deck, R47 cradle, R48 tie"
   },
   {
@@ -636,7 +636,7 @@
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.1563,
+   "mass_kg": 0.156,
    "label": "R46A/B deck, R47 cradle, R48 tie"
   },
   {
@@ -768,6 +768,162 @@
    "material": "bought",
    "mass_kg": 0.42,
    "label": "Base MGN rails + drive (NEMA17, T8)"
+  },
+  {
+   "key": "pcb_body_mount",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_body_mount.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_body_mount.glb",
+   "color": "#33b873",
+   "opacity": 1.0,
+   "metalness": 0.0,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.0897,
+   "label": "Body board + cooling shroud + wire guides (Zone A)"
+  },
+  {
+   "key": "pcb_body_cover",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_body_cover.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_body_cover.glb",
+   "color": "#22c55e",
+   "opacity": 0.45,
+   "metalness": 0.0,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.0188,
+   "label": "Body vented protective cover (Zone A)"
+  },
+  {
+   "key": "pcb_body_board",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_body_board.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_body_board.glb",
+   "color": "#15803d",
+   "opacity": 1.0,
+   "metalness": 0.15,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.0859,
+   "label": "Body board + cooling shroud + wire guides (Zone A)"
+  },
+  {
+   "key": "pcb_body_heatsinks",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_body_heatsinks.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_body_heatsinks.glb",
+   "color": "#94a3b8",
+   "opacity": 1.0,
+   "metalness": 0.72,
+   "roughness": 0.3,
+   "material": "bought",
+   "mass_kg": 0.048,
+   "label": "Body cooling (4x heatsinks + 5015 blower fan)"
+  },
+  {
+   "key": "pcb_body_blower",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_body_blower.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_body_blower.glb",
+   "color": "#1e293b",
+   "opacity": 1.0,
+   "metalness": 0.2,
+   "roughness": 0.5,
+   "material": "bought",
+   "mass_kg": 0.028,
+   "label": "Body cooling (4x heatsinks + 5015 blower fan)"
+  },
+  {
+   "key": "pcb_leg_up_mount",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_leg_up_mount.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_leg_up_mount.glb",
+   "color": "#2e8ee6",
+   "opacity": 1.0,
+   "metalness": 0.0,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.0254,
+   "label": "H1 leg_hub + shroud + guide (Zone D)"
+  },
+  {
+   "key": "pcb_leg_up_cover",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_leg_up_cover.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_leg_up_cover.glb",
+   "color": "#3b82f6",
+   "opacity": 0.45,
+   "metalness": 0.0,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.0056,
+   "label": "H1 vented protective cover (Zone D)"
+  },
+  {
+   "key": "pcb_leg_up_board",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_leg_up_board.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_leg_up_board.glb",
+   "color": "#1e40af",
+   "opacity": 1.0,
+   "metalness": 0.15,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.01,
+   "label": "H1 leg_hub + shroud + guide (Zone D)"
+  },
+  {
+   "key": "pcb_leg_lo_mount",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_leg_lo_mount.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_leg_lo_mount.glb",
+   "color": "#2e8ee6",
+   "opacity": 1.0,
+   "metalness": 0.0,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.0219,
+   "label": "H2 leg_hub + shroud + guide (Zone C)"
+  },
+  {
+   "key": "pcb_leg_lo_cover",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_leg_lo_cover.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_leg_lo_cover.glb",
+   "color": "#3b82f6",
+   "opacity": 0.45,
+   "metalness": 0.0,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.0056,
+   "label": "H2 vented protective cover (Zone C)"
+  },
+  {
+   "key": "pcb_leg_lo_board",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/pcb_leg_lo_board.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/pcb_leg_lo_board.glb",
+   "color": "#1e40af",
+   "opacity": 1.0,
+   "metalness": 0.15,
+   "roughness": 0.42,
+   "material": "petg",
+   "mass_kg": 0.01,
+   "label": "H2 leg_hub + shroud + guide (Zone C)"
+  },
+  {
+   "key": "wire_harness",
+   "group": "robot",
+   "mesh": "full/meshes_forklift_robot_full/wire_harness.glb",
+   "mesh_light": "light/meshes_forklift_robot_full/wire_harness.glb",
+   "color": "#f97316",
+   "opacity": 1.0,
+   "metalness": 0.05,
+   "roughness": 0.42,
+   "material": "bought",
+   "mass_kg": 0.08,
+   "label": "Wire harness (non-printed reference)"
   },
   {
    "key": "fork_mid_stage",
@@ -938,12 +1094,12 @@
    "group": "leg.fixed",
    "mesh": "full/meshes_forklift_robot_full/sensors_pod_fixed.glb",
    "mesh_light": "light/meshes_forklift_robot_full/sensors_pod_fixed.glb",
-   "color": "#06b6d4",
+   "color": "#2f6f4f",
    "opacity": 1.0,
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.0002,
+   "mass_kg": 0.0009,
    "label": "P04 body mount (fixed)"
   },
   {
@@ -1008,8 +1164,8 @@
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.0411,
-   "label": "P01 carriage pod + 40T + arm"
+   "mass_kg": 0.0409,
+   "label": "P01 carriage pod + arm"
   },
   {
    "key": "motor_cap",
@@ -1138,8 +1294,8 @@
    "metalness": 0.0,
    "roughness": 0.42,
    "material": "petg",
-   "mass_kg": 0.0074,
-   "label": "Sensors (P08/P09 Hall)"
+   "mass_kg": 0.0083,
+   "label": "P08 + P08 sensor PCB (2x 49E)"
   },
   {
    "key": "sensors_hardware",
@@ -1151,8 +1307,8 @@
    "metalness": 0.9,
    "roughness": 0.42,
    "material": "steel",
-   "mass_kg": 0.0014,
-   "label": "Sensors (P08/P09 Hall)"
+   "mass_kg": 0.0016,
+   "label": "P08 + P08 sensor PCB (2x 49E)"
   },
   {
    "key": "motor_shaft",

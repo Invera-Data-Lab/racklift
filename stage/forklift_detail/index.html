@@ -124,6 +124,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { attachPerfOptimizer } from '/racklift/web/perf_opt.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d121c);
@@ -131,8 +132,8 @@ scene.background = new THREE.Color(0x0d121c);
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 4000);
 camera.position.set(420, 340, 380);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('canvas-wrap').appendChild(renderer.domElement);
 
@@ -141,6 +142,7 @@ controls.target.set(180, 195, 130);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.update();
+const perf = attachPerfOptimizer({ renderer, camera, controls });
 
 scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.1));
 const d1 = new THREE.DirectionalLight(0xffffff, 1.1); d1.position.set(350, 520, 420); scene.add(d1);
@@ -200,7 +202,7 @@ function loadMesh(name, parent, recenter = null) {
   const holder = new THREE.Group();
   parent.add(holder);
   meshes[name] = holder;
-  loader.load('/racklift/stage/forklift_detail/meshes/' + name + '.stl?v=1798018101' + CACHE_BUST, (geom) => {
+  loader.load('/racklift/stage/forklift_detail/meshes/' + name + '.stl?v=1798129906' + CACHE_BUST, (geom) => {
     if (recenter) geom.translate(recenter[0], recenter[1], recenter[2]);
     holder.add(new THREE.Mesh(geom, mats[name]));
   });
@@ -384,8 +386,13 @@ const sm = (t, a, b) => {
   return u * u * (3 - 2 * u);
 };
 
-let lastT = performance.now();
+let lastT = performance.now(), lastRenderMs = 0, lastHudMs = 0, dirty = true;
+['click', 'change', 'input', 'resize', 'rl-hover-dirty'].forEach((ev) => window.addEventListener(ev, () => { dirty = true; }, true));
 function tick(now) {
+  requestAnimationFrame(tick);
+  if (document.hidden) { lastT = now; return; }
+  const minInterval = window.__rlInteracting ? 14 : 33;
+  if (now - lastRenderMs < minInterval) return;
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   if (autoAnim) {
@@ -439,12 +446,14 @@ function tick(now) {
       liftMm = 0;
       loadMm = 240;
     }
-    syncSliders();
+    if (now - lastHudMs >= 125) { lastHudMs = now; syncSliders(); }
     applyTransforms();
   }
-  controls.update();
-  renderer.render(scene, camera);
-  requestAnimationFrame(tick);
+  const ctrlMoved = controls.update();
+  if (autoAnim || ctrlMoved || dirty || perf.consumeDirty() || window.__rlInteracting) {
+    dirty = false; lastRenderMs = now;
+    renderer.render(scene, camera);
+  }
 }
 
 resetPose();

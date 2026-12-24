@@ -18,10 +18,13 @@
   aside.collapsed{width:0;overflow:hidden;border-right:none}
   .side-top{padding:11px 12px 9px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;flex-shrink:0}
   .brand-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .brand{display:flex;align-items:center;gap:8px;min-width:0}
-  .logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#38bdf8,#6366f1);display:grid;place-items:center;font-weight:800;color:#fff;font-size:12px;flex-shrink:0}
-  .brand h1{font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .brand span{display:block;font-size:10.5px;color:var(--muted)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;filter:drop-shadow(0 2px 8px rgba(56,189,248,.22))}
+  .logo img,.logo svg{width:34px;height:34px;display:block}
+  .brand h1{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800;letter-spacing:.03em;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand .vtag{font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.04em;color:#7dd3fc;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.38);padding:1px 5px;border-radius:5px}
+  .brand .codename{font:700 10.5px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#fb923c}
+  .brand span{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.01em}
 
   .tool-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
   .abtn{background:#182338;color:#e2e8f0;border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
@@ -95,8 +98,8 @@
   .main > aside.collapsed{width:100%;max-height:0;border-bottom:none}
   .main > .stage-area{order:2;flex:1;height:auto;min-height:0}
   .side-top{flex-direction:row;align-items:center;gap:10px;padding:8px 12px;border-bottom:none}
-  .side-top .brand{padding-right:14px;margin-right:4px;border-right:1px solid var(--border)}
-  .side-top .brand h1{font-size:13px}
+  .side-top .brand{padding-right:16px;margin-right:4px;border-right:1px solid var(--border)}
+  .side-top .brand h1{font-size:14px}
   .view-pick{flex-direction:row;align-items:center;gap:8px;margin:0;white-space:nowrap}
   .view-pick select{min-width:240px;padding:6px 8px}
   .view-note{display:none}
@@ -127,17 +130,18 @@
               border-radius:0 0 8px 8px;padding:4px 14px}
   @media (max-width: 1000px){ .side-top .status-line{display:none} .side-top .brand span{display:none} .view-pick select{min-width:170px} }
 </style>
+<link rel="icon" type="image/svg+xml" href="/racklift/web/logo.svg"/>
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"/>  <!-- Phosphor Icons (regular) -->
 </head>
 <body>
 <div class="main">
   <aside id="aside">
     <div class="side-top">
-      <div class="brand">
-        <div class="logo">R5</div>
+      <div class="brand" title="ASTIK · RackLift v5 — Data Lab, University of Colombo Physics Dept">
+        <div class="logo"><img src="/racklift/web/logo.svg" alt="RackLift5 ASTIK logo"/></div>
         <div>
-          <h1>RackLift5 Docs</h1>
-          <span id="stageCounter">Official docs · current design</span>
+          <h1>RACKLIFT <em class="vtag" style="font-style:normal">v5</em> <em class="codename" style="font-style:normal">ASTIK</em></h1>
+          <span id="stageCounter">Data Lab · UOC Physics · current design</span>
         </div>
       </div>
 

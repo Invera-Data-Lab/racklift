@@ -37,8 +37,8 @@
     padding: 2px 7px 2px 5px; border-radius: 999px; border: 1px solid; background: rgba(11,18,34,.88); }
   .badge .ph { font-size: 13px; color: inherit; }
   .badge.own { color: #34d399; border-color: #34d39966; } .badge.maybe { color: #94a3b8; border-color: #94a3b866; }
-  .badge.buy { color: #fbbf24; border-color: #fbbf2466; }
-  .card.buy { border-color: #fbbf2455; }
+  .badge.buy { color: #fbbf24; border-color: #fbbf2466; } .badge.ret { color: #64748b; border-color: #47556966; }
+  .card.buy { border-color: #fbbf2455; } .card.ret { opacity: .58; }
   .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--muted); } .legend span { display: flex; align-items: center; gap: 4px; }
   .est { font-size: 9.5px; color: #fbbf24; border: 1px solid #fbbf2466; border-radius: 3px; padding: 0 3px; margin-left: 4px; }
   header button { background: #1e3a5f; border: 1px solid #2f5a8a; color: #e0f2fe; border-radius: 7px; padding: 6px 11px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
@@ -152,7 +152,8 @@ function summary() {
   const card = (title, t, on, key) => `<div class="sumc ${key === 'total' ? 'total' : ''} ${on ? 'on' : ''}" data-sec="${esc(key)}">
     <div class="s">${esc(title)}</div>${t.buy ? `<div class="b">${rs(t.buy)}</div>` : '<div class="b zero">nothing to buy</div>'}
     <div class="o">${t.nbuy} to buy · ${rs(t.owned)} owned${t.est ? ` · ${rs(t.est)} est.` : ''}${t.unpriced?.length ? ` · ${t.unpriced.length} no price` : ''}</div></div>`;
-  const nb = (s) => items.filter((i) => (!s || i.section === s) && !i.owned).length;
+  const isToBuy = (i) => !i.owned && i.qty_n > 0;
+  const nb = (s) => items.filter((i) => (!s || i.section === s) && isToBuy(i)).length;
   document.getElementById('summary').innerHTML = secs.map((s) => card(s, { ...totals[s], nbuy: nb(s) }, sec.value === s, s)).join('') +
     card('Net total', { ...grand, unpriced: { length: grand.unpriced }, nbuy: nb('') }, !sec.value, 'total');
 }
@@ -160,20 +161,20 @@ document.getElementById('summary').addEventListener('click', (e) => { const c = 
   sec.value = c.dataset.sec === 'total' ? '' : c.dataset.sec; render(); });
 
 // printable table (Print / PDF): pictures, quantity, unit price, cost, status, shop; a subtotal per section and the net total
-const statusOf = (i) => i.owned ? (i.owned_sure ? 'own' : 'maybe') : 'buy';
-const statusText = { own: '✓ Owned', maybe: '? Probably owned', buy: '● To buy' };
+const statusOf = (i) => i.owned ? (i.owned_sure ? 'own' : 'maybe') : (i.qty_n === 0 ? 'ret' : 'buy');
+const statusText = { own: '✓ Owned', maybe: '? Probably owned', buy: '● To buy', ret: '— Replaced (qty 0)' };
 async function printList() {
   const btn = document.getElementById('printBtn'), scope = document.getElementById('pscope').value;
   btn.disabled = true; btn.innerHTML = '<i class="ph ph-hourglass"></i> Preparing…';
-  const list = items.filter((i) => scope === 'all' || !i.owned);
+  const list = items.filter((i) => scope === 'all' || (!i.owned && i.qty_n > 0));
   const pics = {};
   for (const i of list) if (!i.img && i.stl) pics[i.id] = await thumb(i.stl);
   let h = `<h1>RackLift5 buy list</h1><div class="meta">${scope === 'all' ? 'Every bought and workshop part' : 'Parts still to buy'} ·
     printed ${new Date().toISOString().slice(0, 10)} · from docs/SHOPPING_LIST.md · prices are the shops' listed prices (est. = estimate)</div>`;
   const secs = [...new Set(list.map((i) => i.section))];
   h += `<table><thead><tr><th>Section</th><th class="num">To buy</th><th class="num">Owned</th><th class="num">Items to buy</th></tr></thead>
-    ${secs.map((s) => `<tr><td>${esc(s)}</td><td class="num">${rs(totals[s].buy)}</td><td class="num">${rs(totals[s].owned)}</td><td class="num">${items.filter((i) => i.section === s && !i.owned).length}</td></tr>`).join('')}
-    <tr class="subtotal"><td>Net total</td><td class="num">${rs(grand.buy)}</td><td class="num">${rs(grand.owned)}</td><td class="num">${items.filter((i) => !i.owned).length}</td></tr></table>`;
+    ${secs.map((s) => `<tr><td>${esc(s)}</td><td class="num">${rs(totals[s].buy)}</td><td class="num">${rs(totals[s].owned)}</td><td class="num">${items.filter((i) => i.section === s && !i.owned && i.qty_n > 0).length}</td></tr>`).join('')}
+    <tr class="subtotal"><td>Net total</td><td class="num">${rs(grand.buy)}</td><td class="num">${rs(grand.owned)}</td><td class="num">${items.filter((i) => !i.owned && i.qty_n > 0).length}</td></tr></table>`;
   for (const s of secs) {
     const rows = list.filter((i) => i.section === s);
     h += `<h2>${esc(s)}</h2><table><thead><tr><th></th><th>ID</th><th>Part</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Cost</th><th>Status</th><th>Shop</th></tr></thead>`;
@@ -211,14 +212,14 @@ function render() {
     const where = pick(c, ['where']), used = pick(c, ['used']);
     const pic = i.img ? `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="${esc(i.img)}" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ph ${i.icon}'}))"><span class="src">${i.img_type ? 'type photo' : 'shop photo'}</span>`
       : `<i class="ph ${i.icon}"></i>`;
-    const st = i.owned ? (i.owned_sure ? 'own' : 'maybe') : 'buy';
+    const st = statusOf(i);
     const badge = { own: '<i class="ph ph-check-circle"></i>Owned', maybe: '<i class="ph ph-question"></i>Probably owned',
-      buy: '<i class="ph ph-shopping-cart-simple"></i>To buy' }[st];
+      buy: '<i class="ph ph-shopping-cart-simple"></i>To buy', ret: '<i class="ph ph-minus-circle"></i>Replaced' }[st];
     html += `<div class="card ${st}"><div class="pic" ${i.stl && !i.img ? `data-stl="${esc(i.stl)}"` : ''}>${pic}<span class="badge ${st}">${badge}</span></div><div class="body">
       <div class="top"><span class="id">${esc(i.id)}</span><span class="qty">${qty ? '× ' + esc(qty) : ''}</span></div>
       <div class="name">${esc(c.Part || '')}</div>${spec ? `<div class="spec">${esc(spec)}</div>` : ''}
       ${used ? `<div class="spec">for: ${esc(used)}</div>` : ''}
-      ${i.unit != null ? `<div class="cost${i.owned ? ' own' : ''}">${rs(i.unit)} × ${i.qty_n} = ${rs(i.cost)}${i.owned ? (i.owned_sure ? ' (owned)' : ' (probably owned)') : ''}${i.est ? '<span class="est">est.</span>' : ''}</div>` : ''}
+      ${i.unit != null && st !== 'ret' ? `<div class="cost${i.owned ? ' own' : ''}">${rs(i.unit)} × ${i.qty_n} = ${rs(i.cost)}${i.owned ? (i.owned_sure ? ' (owned)' : ' (probably owned)') : ''}${i.est ? '<span class="est">est.</span>' : ''}</div>` : ''}
       <div class="where">${where ? (i.page ? `<a href="${esc(i.page)}" target="_blank" rel="noopener">${esc(where)} <i class="ph ph-arrow-square-out"></i></a>` : esc(where)) : ''}</div>
       ${i.also.length ? `<div class="also">also used in: ${esc([...new Set(i.also)].join(', '))}</div>` : ''}</div></div>`;
   }
@@ -346,7 +347,16 @@ function openPreview(url, title) {
 
     const d = sz.length() * 0.72 / Math.sin(THREE.MathUtils.degToRad(17.5));
     mCam.position.set(d * .65, -d * .65, d * .5); mCam.lookAt(0, 0, 0); mCtrl.update();
-    const loop = () => { if (!mR) return; mRaf = requestAnimationFrame(loop); mCtrl.update(); mR.render(mSc, mCam); updateLabels(); };
+    let mDirty = true;
+    mCtrl.addEventListener('change', () => { mDirty = true; });
+    const markModal = () => { mDirty = true; };
+    [btnGrid, btnArrows, btnWire, btnMeas].forEach((b) => b.addEventListener('click', markModal));
+    const loop = () => {
+      if (!mR) return;
+      mRaf = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      if (mCtrl.update() || mDirty) { mDirty = false; mR.render(mSc, mCam); updateLabels(); }
+    };
     loop();
   });
 }

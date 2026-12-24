@@ -171,6 +171,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { attachPerfOptimizer } from '/racklift/web/perf_opt.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12161f);
@@ -178,9 +179,9 @@ scene.background = new THREE.Color(0x12161f);
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 1400);
 camera.position.set(130, 105, 145);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true;
 document.getElementById('canvas-wrap').appendChild(renderer.domElement);
 
@@ -188,6 +189,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 22, 0);
 controls.update();
+const perf = attachPerfOptimizer({ renderer, camera, controls });
 
 scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.3));
 const key = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -232,6 +234,7 @@ const mats = {
   servo_spline: new THREE.MeshStandardMaterial({ color: 0xd4ad52, metalness: 0.85, roughness: 0.25 }),
   alum_horn:    new THREE.MeshStandardMaterial({ color: 0xe04040, metalness: 0.75, roughness: 0.30 }),
   gear_20t:     new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.40 }),
+  gear_40t:     new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.40 }),   // P11, screwed onto P01
   carriage_pod: new THREE.MeshStandardMaterial({ color: 0x2e8ee6, roughness: 0.35, transparent: true, opacity: 0.38, depthWrite: false }),
   motor_housing:new THREE.MeshStandardMaterial({ color: 0xb4bcc8, metalness: 0.65, roughness: 0.35 }),
   motor_shaft:  new THREE.MeshStandardMaterial({ color: 0xd8dee6, metalness: 0.85, roughness: 0.2 }),
@@ -276,7 +279,7 @@ const mats = {
 };
 
 function addStl(key, parent) {
-  loader.load('/racklift/stage/pod_detail/meshes/' + key + '.stl?v=1798018101', (geom) => {
+  loader.load('/racklift/stage/pod_detail/meshes/' + key + '.stl?v=1798129906', (geom) => {
     geom.computeVertexNormals();
     const m = new THREE.Mesh(geom, mats[key]);
     m.castShadow = true;
@@ -297,6 +300,7 @@ addStl('alum_horn',     servoPinionPivot);
 addStl('servo_spline',  servoPinionPivot);
 addStl('fasteners_gear', servoPinionPivot);
 addStl('carriage_pod',  carriagePivot);
+addStl('gear_40t',      carriagePivot);
 addStl('motor_cap',     carriagePivot);
 addStl('pinion_cover',   carriagePivot);
 addStl('bearing_pinion', carriagePivot);
@@ -343,7 +347,7 @@ const groups = {
   body:   ['body_mount'],
   brg:    ['bearing_bot', 'bearing_top', 'bearing_pinion', 'm8_hardware'],
   servo:  ['servo_body', 'servo_spline', 'alum_horn', 'gear_20t'],
-  pod:    ['carriage_pod'],
+  pod:    ['carriage_pod', 'gear_40t'],
   cap:    ['motor_cap'],
   pcover: ['pinion_cover'],
   screws: ['fasteners_turn', 'fasteners_fixed', 'fasteners_gear', 'screw_pinion', 'screws_pcover', 'screws_cap'],
@@ -390,6 +394,7 @@ window.setExplode = (pct) => {
   if (meshes.screw_pinion)   meshes.screw_pinion.position.y   = -58 * k;             // M3 into the shaft tip: between 623ZZ and P03
   if (meshes.screws_cap)     meshes.screws_cap.position.set(0, 76 * k, 12 * k);      // P02's 4 screws out behind it
   if (meshes.bearing_top)  meshes.bearing_top.position.z  = 18 * k;
+  if (meshes.gear_40t)     meshes.gear_40t.position.z     = 14 * k;            // P11 lifts off the pivot post
   if (meshes.gear_20t)     meshes.gear_20t.position.z     = 22 * k;
   if (meshes.alum_horn)    meshes.alum_horn.position.z    = 28 * k;
   if (meshes.servo_body)   meshes.servo_body.position.z   = 36 * k;
@@ -410,14 +415,21 @@ window.addEventListener('resize', () => {
 });
 
 const clock = new THREE.Clock();
-let t = 0;
+let t = 0, lastRenderMs = 0, lastDomMs = 0, dirty = true;
+const elRpmVal = document.getElementById('rpm-val'), elSwVal = document.getElementById('sw-val');
+['click', 'change', 'input', 'resize', 'rl-hover-dirty'].forEach((ev) => window.addEventListener(ev, () => { dirty = true; }, true));
 
-function animate() {
+function animate(now) {
   requestAnimationFrame(animate);
+  if (document.hidden) { clock.getDelta(); return; }
+  now = now || performance.now();
+  const minInterval = window.__rlInteracting ? 14 : 33;
+  if (now - lastRenderMs < minInterval) return;
   const dt = Math.min(clock.getDelta(), 0.05);
   t += dt;
 
   const omega = rpm * 2 * Math.PI / 60;
+  let moved = Math.abs(omega) > 1e-4;
   climbAng += omega * dt;
   climbPivot.rotation.y = -climbAng;
 
@@ -425,15 +437,22 @@ function animate() {
     const ph = t % 5.0;
     swTarget = ph < 2.5 ? 0 : 90;
   }
-  swCur += (swTarget - swCur) * Math.min(1, dt * 7.0);
+  const dSw = (swTarget - swCur) * Math.min(1, dt * 7.0);
+  if (Math.abs(dSw) > 1e-3) { swCur += dSw; moved = true; }
   carriagePivot.rotation.z = swCur * Math.PI / 180;
   servoPinionPivot.rotation.z = -2.0 * swCur * Math.PI / 180;
 
-  document.getElementById('rpm-val').textContent = `${rpm} RPM (${(omega * 10.5).toFixed(0)} mm/s)`;
-  document.getElementById('sw-val').textContent = `${swCur.toFixed(1)}° / ${(2 * swCur).toFixed(1)}°`;
+  if (now - lastDomMs >= 125) {
+    lastDomMs = now;
+    elRpmVal.textContent = `${rpm} RPM (${(omega * 10.5).toFixed(0)} mm/s)`;
+    elSwVal.textContent = `${swCur.toFixed(1)}° / ${(2 * swCur).toFixed(1)}°`;
+  }
 
-  controls.update();
-  renderer.render(scene, camera);
+  const ctrlMoved = controls.update();
+  if (moved || ctrlMoved || dirty || perf.consumeDirty() || window.__rlInteracting) {
+    dirty = false; lastRenderMs = now;
+    renderer.render(scene, camera);
+  }
 }
 animate();
 </script>
