@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>RackLift v5 · ASTIK Engineering Studio</title>
+<link rel="icon" type="image/svg+xml" href="/racklift/web/logo.svg"/>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"/>
+<style>
+  :root{
+    --bg:#080d18;--bar:#0c1322;--bar2:#0f182a;--border:#1d2b44;--border2:#2b3e5e;
+    --text:#e2e8f0;--muted:#94a3b8;--dim:#64748b;--accent:#38bdf8;--green:#10b981;--amber:#f59e0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;width:100%;background:var(--bg);color:var(--text);font:12.5px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;user-select:none}
+  .ph{font-size:1.12em;vertical-align:-0.12em}
+
+  /* Desktop IDE Shell Grid */
+  .app{display:flex;flex-direction:column;height:100vh;width:100vw;overflow:hidden}
+  .app.zen .menubar,.app.zen .rail,.app.zen .statusbar{display:none}
+  .app.zen .pane-tabs{display:none}
+  .zen-exit{display:none;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:200;
+    background:rgba(12,19,34,.92);color:#e2e8f0;border:1px solid var(--border2);border-radius:99px;
+    padding:4px 12px;font-size:11.5px;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.5)}
+  .zen-exit:hover{border-color:var(--accent);color:#fff}
+  .app.zen .zen-exit{display:inline-flex;align-items:center;gap:6px}
+
+  /* 1. Native 28px Top Menu Bar */
+  .menubar{height:30px;background:var(--bar);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 8px;gap:4px;flex-shrink:0;z-index:60}
+  .mb-brand{display:flex;align-items:center;gap:6px;padding:0 8px 0 2px;margin-right:2px;border-right:1px solid var(--border);height:18px}
+  .mb-brand img{width:17px;height:17px;display:block}
+  .mb-brand b{font-size:12px;font-weight:800;letter-spacing:.04em;color:#f8fafc;white-space:nowrap}
+  .mb-brand em{font:700 9.5px ui-monospace,Menlo,monospace;color:#fb923c;font-style:normal;letter-spacing:.08em}
+
+  .mb-menus{display:flex;align-items:center;gap:1px}
+  .mb-btn{background:transparent;color:#cbd5e1;border:none;border-radius:5px;padding:4px 8px;font-size:12px;cursor:pointer;line-height:1}
+  .mb-btn:hover,.mb-btn.open{background:#1b2944;color:#fff}
+
+  .mb-cmd{margin:0 auto;display:flex;align-items:center;gap:7px;width:min(360px,36vw);height:22px;padding:0 10px;
+    background:#090f1d;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:11.5px;cursor:pointer;transition:.12s}
+  .mb-cmd:hover{border-color:var(--border2);color:#e2e8f0;background:#0d1527}
+  .mb-cmd span{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mb-cmd kbd{font:600 10px ui-monospace,Menlo,monospace;color:var(--dim);background:#131f36;border:1px solid var(--border);border-radius:4px;padding:0 5px;line-height:16px}
+
+  .mb-right{display:flex;align-items:center;gap:3px}
+  .ico-btn{width:26px;height:22px;display:inline-grid;place-items:center;background:transparent;color:var(--muted);border:1px solid transparent;border-radius:5px;cursor:pointer;font-size:14px}
+  .ico-btn:hover{background:#182540;color:#fff;border-color:var(--border)}
+  .ico-btn.on{background:rgba(56,189,248,.16);color:#7dd3fc;border-color:rgba(56,189,248,.38)}
+
+  /* Floating Desktop Menu Dropdown */
+  .menu-pop{position:fixed;z-index:180;min-width:236px;background:#0e1729;border:1px solid var(--border2);border-radius:8px;padding:4px;
+    box-shadow:0 14px 36px rgba(0,0,0,.62);backdrop-filter:blur(10px)}
+  .menu-pop[hidden]{display:none}
+  .mp-hdr{padding:5px 9px 3px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  .mp-sep{height:1px;background:#1c2942;margin:4px -4px}
+  .mp-item{display:flex;align-items:center;gap:8px;width:100%;padding:5px 9px;background:transparent;border:none;border-radius:5px;color:#e2e8f0;font-size:12px;cursor:pointer;text-align:left}
+  .mp-item:hover{background:#1c2d4d;color:#fff}
+  .mp-item .ph{font-size:14.5px;color:var(--muted);width:16px;text-align:center}
+  .mp-item:hover .ph{color:var(--accent)}
+  .mp-item .lbl{flex:1;white-space:nowrap}
+  .mp-item .key{font:500 10.5px ui-monospace,Menlo,monospace;color:var(--dim);margin-left:14px}
+  .mp-item .chk{color:var(--accent);width:12px;font-size:12px}
+
+  /* 2. Body Row: Left Activity Rail + Multi-Pane Workspace */
+  .body-row{flex:1;display:flex;min-height:0;overflow:hidden;position:relative}
+
+  .rail{width:42px;background:var(--bar);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:3px;flex-shrink:0;z-index:20}
+  .rail.hidden{display:none}
+  .rail-sep{width:22px;height:1px;background:var(--border);margin:4px 0}
+  .rail-sp{flex:1}
+  .rbtn{position:relative;width:34px;height:32px;display:grid;place-items:center;background:transparent;border:none;border-radius:7px;color:var(--muted);cursor:pointer;font-size:17px;transition:.12s}
+  .rbtn:hover{background:#17233b;color:#f8fafc}
+  .rbtn.active{background:rgba(56,189,248,.14);color:#38bdf8}
+  .rbtn.active::before{content:"";position:absolute;left:-4px;top:6px;bottom:6px;width:2.5px;border-radius:0 2px 2px 0;background:var(--accent)}
+  .rbtn.live::after{content:"";position:absolute;right:4px;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--green)}
+  .rail-tip{position:fixed;z-index:190;pointer-events:none;background:#0e1729;border:1px solid var(--border2);color:#f8fafc;
+    padding:4px 9px;border-radius:6px;font-size:11.5px;box-shadow:0 8px 22px rgba(0,0,0,.55);white-space:nowrap;display:none}
+  .rail-tip small{display:block;color:var(--muted);font-size:10px;margin-top:1px}
+
+  /* 3. Workspace + Split Panes + Window Tabs */
+  .workspace{flex:1;display:flex;min-width:0;min-height:0;background:var(--bg);position:relative;overflow:hidden}
+  .pane{display:flex;flex-direction:column;min-width:220px;min-height:0;flex:1;position:relative;background:#070b14;overflow:hidden}
+  .pane.focused .pane-tabs{border-bottom-color:#263b5e}
+  .sash{width:5px;background:#0b1120;border-left:1px solid var(--border);border-right:1px solid var(--border);cursor:col-resize;flex-shrink:0;transition:background .12s;display:none}
+  .sash.on{display:block}
+  .sash:hover,.sash.dragging{background:#38bdf8}
+  .drag-shield{display:none;position:fixed;inset:0;z-index:160;cursor:col-resize}
+  .drag-shield.on{display:block}
+
+  .pane-tabs{height:30px;background:var(--bar2);border-bottom:1px solid var(--border);display:flex;align-items:stretch;flex-shrink:0;overflow:hidden}
+  .tabs-scroll{display:flex;align-items:stretch;flex:1;overflow-x:auto;scrollbar-width:none}
+  .tabs-scroll::-webkit-scrollbar{display:none}
+  .wtab{display:inline-flex;align-items:center;gap:6px;padding:0 9px 0 10px;max-width:200px;background:transparent;color:var(--muted);
+    border:none;border-right:1px solid #172338;border-top:2px solid transparent;font-size:11.5px;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:.1s}
+  .wtab:hover{background:#152139;color:#e2e8f0}
+  .wtab.active{background:#090e1a;color:#f8fafc;border-top-color:var(--accent);font-weight:600}
+  .pane:not(.focused) .wtab.active{border-top-color:#475569;color:#cbd5e1}
+  .wtab .ph{font-size:13.5px}
+  .wtab.active .ph{color:var(--accent)}
+  .wtab .tlbl{overflow:hidden;text-overflow:ellipsis}
+  .wtab .tclose{width:16px;height:16px;display:inline-grid;place-items:center;border-radius:4px;font-size:11px;color:var(--dim);margin-left:2px}
+  .wtab .tclose:hover{background:#243554;color:#fff}
+  .tab-add{width:28px;background:transparent;border:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;font-size:13px;flex-shrink:0}
+  .tab-add:hover{background:#17243d;color:#fff}
+  .pane-acts{display:flex;align-items:center;gap:2px;padding:0 5px;border-left:1px solid #172338;flex-shrink:0}
+  .pane-acts .ico-btn{width:22px;height:20px;font-size:13px}
+
+  .pane-body{flex:1;position:relative;min-height:0;overflow:hidden;background:#070b14}
+  .stage-frame{position:absolute;inset:0;width:100%;height:100%;border:none;background:#090e1a;visibility:hidden;pointer-events:none;z-index:1}
+  .stage-frame.active{visibility:visible;pointer-events:auto;z-index:5}
+  .loading-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;
+    background:#090e1a;color:var(--muted);z-index:10;pointer-events:none;transition:opacity .18s}
+  .loading-overlay.gone{opacity:0}
+  .spinner{width:24px;height:24px;border:2.5px solid #1e293b;border-top-color:var(--accent);border-radius:50%;animation:spin .75s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* 4. Slim 22px Bottom Status Bar */
+  .statusbar{height:22px;background:#090f1d;border-top:1px solid var(--border);display:flex;align-items:center;padding:0 10px;gap:12px;font-size:11px;color:var(--muted);flex-shrink:0;z-index:40}
+  .sb-seg{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .sb-btn{background:transparent;border:none;color:var(--muted);font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:1px 5px;border-radius:4px}
+  .sb-btn:hover{background:#16233a;color:#fff}
+  .sb-sp{flex:1}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0}
+  .dot.busy{background:var(--amber);animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+
+  /* 5. Command Palette & Shortcuts Modal */
+  .modal-bg{display:none;position:fixed;inset:0;z-index:220;background:rgba(4,8,16,.68);backdrop-filter:blur(4px);align-items:flex-start;justify-content:center;padding-top:10vh}
+  .modal-bg.open{display:flex}
+  .cmd-box{width:min(540px,92vw);background:#0f172a;border:1px solid var(--border2);border-radius:11px;box-shadow:0 22px 54px rgba(0,0,0,.72);overflow:hidden}
+  .cmd-in-row{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+  .cmd-in-row .ph{font-size:16px;color:var(--accent)}
+  .cmd-in{flex:1;background:transparent;border:none;color:#f8fafc;font-size:13.5px;outline:none}
+  .cmd-list{max-height:360px;overflow-y:auto;padding:5px}
+  .cmd-item{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px;border:none;background:transparent;color:#e2e8f0;border-radius:6px;cursor:pointer;text-align:left;font-size:12.5px}
+  .cmd-item:hover,.cmd-item.sel{background:#1c2e4f;color:#fff}
+  .cmd-item .ph{font-size:16px;color:var(--muted);width:18px;text-align:center}
+  .cmd-item.sel .ph{color:var(--accent)}
+  .cmd-item .ct{flex:1}
+  .cmd-item .ct small{display:block;font-size:10.5px;color:var(--dim)}
+  .cmd-item .cg{font:600 10px ui-monospace,Menlo,monospace;color:#7dd3fc;background:rgba(56,189,248,.12);padding:1px 6px;border-radius:4px}
+
+  .help-box{width:min(460px,92vw);background:#0f172a;border:1px solid var(--border2);border-radius:11px;padding:16px 18px;box-shadow:0 22px 54px rgba(0,0,0,.72)}
+  .help-box h3{font-size:14px;color:#f8fafc;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
+  .help-box table{width:100%;border-collapse:collapse;font-size:12px}
+  .help-box td{padding:5px 4px;border-bottom:1px solid #1b2842;color:#cbd5e1}
+  .help-box td:last-child{text-align:right}
+  .help-box kbd{font:600 10.5px ui-monospace,Menlo,monospace;background:#17233b;border:1px solid var(--border2);border-radius:4px;padding:1px 6px;color:#7dd3fc}
+
+  @media (max-width: 820px){
+    .mb-cmd{display:none}
+    .mb-brand b{display:none}
+    .rail{width:38px}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <button class="zen-exit" id="zenExit" type="button"><i class="ph ph-arrows-in"></i> Exit Focus Mode <kbd>Esc</kbd></button>
+
+  <!-- Native Desktop Menu Bar -->
+  <header class="menubar" id="menubar">
+    <div class="mb-brand" title="RackLift v5 (ASTIK) · Invera Data Lab, Dept. of Physics, University of Colombo">
+      <img src="/racklift/web/logo.svg" alt="RackLift5"/>
+      <b>RACKLIFT v5</b><em>ASTIK</em>
+    </div>
+    <nav class="mb-menus">
+      <button class="mb-btn" data-menu="file" type="button">File</button>
+      <button class="mb-btn" data-menu="view" type="button">View</button>
+      <button class="mb-btn" data-menu="workspace" type="button">Workspace</button>
+      <button class="mb-btn" data-menu="window" type="button">Window</button>
+      <button class="mb-btn" data-menu="help" type="button">Help</button>
+    </nav>
+    <button class="mb-cmd" id="cmdBtn" type="button" title="Open Command Palette (Cmd/Ctrl+K)">
+      <i class="ph ph-magnifying-glass"></i>
+      <span>Search 3D views, overview & workspace layouts…</span>
+      <kbd>⌘K</kbd>
+    </button>
+    <div class="mb-right">
+      <button class="ico-btn on" id="btnRail" title="Toggle Activity Rail (⌘B)" type="button"><i class="ph ph-sidebar-simple"></i></button>
+      <button class="ico-btn" id="btnSplit" title="Split View Side-by-Side (⌘\)" type="button"><i class="ph ph-columns"></i></button>
+      
+      <button class="ico-btn" id="btnZen" title="Focus / Zen Fullscreen Workspace (⌘⇧F)" type="button"><i class="ph ph-corners-out"></i></button>
+    </div>
+  </header>
+
+  <div class="menu-pop" id="menuPop" hidden></div>
+  <div class="rail-tip" id="railTip"></div>
+
+  <!-- Body: Slim Left Activity Rail + Multi-Tab Split Workspace -->
+  <div class="body-row">
+    <aside class="rail" id="rail"></aside>
+    <main class="workspace" id="workspace">
+      <section class="pane focused" id="pane0" data-pane="0">
+        <div class="pane-tabs">
+          <div class="tabs-scroll" id="tabs0"></div>
+          <button class="tab-add" data-add="0" title="Open new window tab" type="button"><i class="ph ph-plus"></i></button>
+          <div class="pane-acts">
+            <button class="ico-btn" data-reload="0" title="Reload window" type="button"><i class="ph ph-arrows-clockwise"></i></button>
+            <button class="ico-btn" data-popout="0" title="Open window in new browser tab" type="button"><i class="ph ph-arrow-square-out"></i></button>
+          </div>
+        </div>
+        <div class="pane-body" id="body0">
+          <div class="loading-overlay" id="load0"><div class="spinner"></div><span id="loadTxt0">Loading workspace…</span></div>
+        </div>
+      </section>
+
+      <div class="sash" id="sash" title="Drag to resize panes · Double-click to reset 50/50"></div>
+
+      <section class="pane" id="pane1" data-pane="1" style="display:none">
+        <div class="pane-tabs">
+          <div class="tabs-scroll" id="tabs1"></div>
+          <button class="tab-add" data-add="1" title="Open new window tab in right pane" type="button"><i class="ph ph-plus"></i></button>
+          <div class="pane-acts">
+            <button class="ico-btn" data-reload="1" title="Reload right window" type="button"><i class="ph ph-arrows-clockwise"></i></button>
+            <button class="ico-btn" data-popout="1" title="Open right window in new browser tab" type="button"><i class="ph ph-arrow-square-out"></i></button>
+            <button class="ico-btn" id="closeSplitBtn" title="Close split pane" type="button"><i class="ph ph-x"></i></button>
+          </div>
+        </div>
+        <div class="pane-body" id="body1">
+          <div class="loading-overlay gone" id="load1"><div class="spinner"></div><span id="loadTxt1">Loading…</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slim 22px Desktop Status Bar -->
+  <footer class="statusbar">
+    <span class="sb-seg"><span class="dot"></span><b>ASTIK v5</b></span>
+    <span class="sb-seg" id="sbActive">Robot (current design)</span>
+    <span class="sb-seg" id="sbWebgl" style="color:#64748b">WebGL: 1 active</span>
+    <span class="sb-sp"></span>
+    <button class="sb-btn" id="sbSplit" type="button"><i class="ph ph-columns"></i> <span>Single Pane</span></button>
+    
+    <button class="sb-btn" id="sbCmd" type="button"><i class="ph ph-command"></i> Palette</button>
+    <button class="sb-btn" id="sbHelp" type="button"><i class="ph ph-keyboard"></i> Shortcuts</button>
+  </footer>
+</div>
+
+<div class="drag-shield" id="dragShield"></div>
+
+<!-- Command Palette Modal -->
+<div class="modal-bg" id="cmdModal">
+  <div class="cmd-box">
+    <div class="cmd-in-row">
+      <i class="ph ph-magnifying-glass"></i>
+      <input class="cmd-in" id="cmdInput" placeholder="Jump to 3D Robot, Facility Preview, Overview, or split layout…" autocomplete="off"/>
+      <kbd style="font:600 10px ui-monospace,Menlo,monospace;color:#64748b;background:#17233b;border:1px solid #2b3e5e;border-radius:4px;padding:1px 5px">Esc</kbd>
+    </div>
+    <div class="cmd-list" id="cmdList"></div>
+  </div>
+</div>
+
+<!-- Keyboard Shortcuts Modal -->
+<div class="modal-bg" id="helpModal">
+  <div class="help-box">
+    <h3><span><i class="ph ph-keyboard"></i> Desktop Workspace Shortcuts</span>
+      <button class="ico-btn" id="helpClose" type="button"><i class="ph ph-x"></i></button></h3>
+    <table>
+      <tr><td>Command Palette (search any view / tool)</td><td><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd></td></tr>
+      <tr><td>Toggle Left Activity Rail</td><td><kbd>⌘B</kbd> / <kbd>Ctrl+B</kbd></td></tr>
+      
+      <tr><td>Split View Side-by-Side</td><td><kbd>⌘\</kbd> / <kbd>Ctrl+\</kbd></td></tr>
+      <tr><td>Focus / Zen Fullscreen Mode</td><td><kbd>⌘⇧F</kbd></td></tr>
+      <tr><td>Close Active Tab</td><td><kbd>Alt+W</kbd></td></tr>
+      <tr><td>Show Keyboard Shortcuts</td><td><kbd>?</kbd></td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+const BASE = '/racklift/api/stages'.replace(/\/api\/stages$/, '');
+const PUBLIC_MODE = true;
+
+const STAGE_ICONS = { robot: 'ph-robot', facility: 'ph-warehouse' };
+
+let STAGES = [];
+let PAGES = [];            // {id, label, short, icon, note, group, is3d, url(state)}
+const prefetchedIds = new Set();
+const panes = [
+  { id: 0, tabs: [], active: null, frames: new Map() },
+  { id: 1, tabs: [], active: null, frames: new Map() },
+];
+let focusedPane = 0;
+let splitOpen = false;
+let splitPct = 50;
+let openMenuName = null;
+let fromHistory = false;
+
+let railVisible = true;
+const webglLru = []; // keys: `${paneId}:${pageId}`
+
+const appEl = document.getElementById('app');
+const railEl = document.getElementById('rail');
+const railTip = document.getElementById('railTip');
+const menuPop = document.getElementById('menuPop');
+const paneEls = [document.getElementById('pane0'), document.getElementById('pane1')];
+const tabEls = [document.getElementById('tabs0'), document.getElementById('tabs1')];
+const bodyEls = [document.getElementById('body0'), document.getElementById('body1')];
+const loadEls = [document.getElementById('load0'), document.getElementById('load1')];
+const loadTxts = [document.getElementById('loadTxt0'), document.getElementById('loadTxt1')];
+const sashEl = document.getElementById('sash');
+const dragShield = document.getElementById('dragShield');
+
+function pageById(id) { return PAGES.find((p) => p.id === id); }
+function is3dPage(id) { return STAGES.some((s) => s.id === id); }
+
+function updateStatus() {
+  const actId = panes[focusedPane].active;
+  const pg = pageById(actId);
+  document.getElementById('sbActive').textContent = pg ? `${pg.label}` : 'Workspace';
+  let live3d = 0;
+  for (const pn of panes) for (const k of pn.frames.keys()) if (is3dPage(k)) live3d++;
+  document.getElementById('sbWebgl').textContent = `WebGL: ${live3d} active · ${prefetchedIds.size}/${STAGES.length} 3D cached`;
+  document.getElementById('sbSplit').querySelector('span').textContent = splitOpen ? 'Split View' : 'Single Pane';
+  document.getElementById('btnSplit').classList.toggle('on', splitOpen);
+  document.getElementById('btnRail').classList.toggle('on', railVisible);
+  railEl.querySelectorAll('.rbtn[data-page]').forEach((b) => {
+    const pid = b.dataset.page;
+    b.classList.toggle('active', panes[focusedPane].active === pid);
+    b.classList.toggle('live', panes.some((pn) => pn.frames.has(pid)));
+  });
+}
+
+async function prefetchStageStls(id) {
+  if (prefetchedIds.has(id)) return;
+  const st = STAGES.find((s) => s.id === id);
+  if (!st) return;
+  prefetchedIds.add(id);
+  const queue = [...(st.stl_urls || [])];
+  const workers = Array.from({ length: Math.min(6, queue.length || 1) }, async () => {
+    while (queue.length) {
+      const url = queue.shift();
+      try { await fetch(url); } catch (_) {}
+    }
+  });
+  await Promise.all(workers);
+  updateStatus();
+}
+
+function enforceWebglBudget(keepKey) {
+  const max3d = splitOpen ? 2 : 2;
+  const idx = webglLru.indexOf(keepKey);
+  if (idx >= 0) webglLru.splice(idx, 1);
+  webglLru.push(keepKey);
+  while (webglLru.length > max3d) {
+    const ev = webglLru.shift();
+    const [pStr, pageId] = ev.split(':');
+    const pi = Number(pStr);
+    if ((pi === 0 && panes[0].active === pageId) || (splitOpen && pi === 1 && panes[1].active === pageId)) {
+      webglLru.push(ev);
+      if (webglLru.length <= (splitOpen ? 3 : 2)) break;
+      continue;
+    }
+    const fr = panes[pi].frames.get(pageId);
+    if (fr) { fr.src = 'about:blank'; fr.remove(); panes[pi].frames.delete(pageId); }
+  }
+}
+
+function setHash(h) {
+  if (fromHistory || location.hash === h) return;
+  history.pushState(null, '', h);
+}
+
+function setFocusedPane(pi) {
+  focusedPane = splitOpen ? pi : 0;
+  paneEls.forEach((el, i) => el.classList.toggle('focused', i === focusedPane));
+  panes.forEach((pn, i) => {
+    pn.frames.forEach((fr, id) => {
+      fr.classList.toggle('active', id === pn.active);
+      fr.dataset.focused = String(i === focusedPane && id === pn.active);
+    });
+  });
+  updateStatus();
+}
+
+function renderTabs(pi) {
+  const pn = panes[pi];
+  tabEls[pi].innerHTML = pn.tabs.map((id) => {
+    const pg = pageById(id) || { label: id, short: id, icon: 'ph-file' };
+    return `<button class="wtab ${pn.active === id ? 'active' : ''}" data-p="${pi}" data-id="${id}" type="button">
+      <i class="ph ${pg.icon}"></i><span class="tlbl">${pg.short || pg.label}</span>
+      ${pn.tabs.length > 1 ? `<span class="tclose" data-close="${id}" title="Close tab">×</span>` : ''}
+    </button>`;
+  }).join('');
+}
+
+function openPage(id, opts = {}) {
+  const pg = pageById(id);
+  if (!pg) return;
+  const pi = opts.pane !== undefined ? opts.pane : focusedPane;
+  const pn = panes[pi];
+  if (!pn.tabs.includes(id)) pn.tabs.push(id);
+  pn.active = id;
+  if (opts.focus !== false) setFocusedPane(pi);
+
+  let state = opts.state;
+  
+  if (pi === 0 && !opts.noHash) setHash('#' + id + (state ? '&' + state : ''));
+
+  let fr = pn.frames.get(id);
+  const url = pg.url(state, opts.query);
+  if (!fr) {
+    loadTxts[pi].textContent = `Loading ${pg.label}…`;
+    loadEls[pi].classList.remove('gone');
+    fr = document.createElement('iframe');
+    fr.className = 'stage-frame';
+    fr.dataset.id = id;
+    fr.src = url;
+    fr.addEventListener('load', () => {
+      if (pn.active === id) loadEls[pi].classList.add('gone');
+      if (opts.afterLoad) opts.afterLoad(fr);
+    });
+    bodyEls[pi].appendChild(fr);
+    pn.frames.set(id, fr);
+    if (STAGES.some((s) => s.id === id)) prefetchedIds.add(id);
+  } else {
+    loadEls[pi].classList.add('gone');
+    if (opts.query && !fr.src.includes(opts.query)) fr.src = url;
+    else if (state && pg.group === 'Documents') {
+      try { fr.contentWindow.location.hash = state; } catch (_) {}
+    }
+    if (opts.afterLoad) opts.afterLoad(fr);
+  }
+  if (is3dPage(id)) enforceWebglBudget(`${pi}:${id}`);
+
+  pn.frames.forEach((f, fid) => f.classList.toggle('active', fid === id));
+  renderTabs(pi);
+  updateStatus();
+}
+
+function closeTab(pi, id) {
+  const pn = panes[pi];
+  if (pn.tabs.length <= 1) {
+    if (pi === 1 && splitOpen) setSplit(false);
+    return;
+  }
+  const idx = pn.tabs.indexOf(id);
+  if (idx < 0) return;
+  pn.tabs.splice(idx, 1);
+  const fr = pn.frames.get(id);
+  if (fr) { fr.src = 'about:blank'; fr.remove(); pn.frames.delete(id); }
+  if (pn.active === id) {
+    const nextId = pn.tabs[Math.max(0, idx - 1)];
+    openPage(nextId, { pane: pi, focus: pi === focusedPane });
+  } else {
+    renderTabs(pi);
+    updateStatus();
+  }
+}
+
+function setSplit(on, rightPageId, rightOpts = {}) {
+  splitOpen = on;
+  paneEls[1].style.display = on ? 'flex' : 'none';
+  sashEl.classList.toggle('on', on);
+  if (on) {
+    applySplitRatio(splitPct);
+    const leftAct = panes[0].active;
+    const defRight = rightPageId || (
+      
+      (leftAct === 'robot' ? 'overview' : 'robot')
+    );
+    if (!panes[1].active || rightPageId) openPage(defRight, { pane: 1, focus: false, noHash: true, ...rightOpts });
+    else renderTabs(1);
+  } else {
+    paneEls[0].style.flex = '1';
+    paneEls[1].style.flex = '1';
+    panes[1].frames.forEach((fr) => { fr.src = 'about:blank'; fr.remove(); });
+    panes[1].frames.clear();
+    panes[1].tabs = [];
+    panes[1].active = null;
+    setFocusedPane(0);
+  }
+  updateStatus();
+}
+
+function applySplitRatio(pct) {
+  splitPct = Math.max(22, Math.min(78, pct));
+  if (!splitOpen) return;
+  paneEls[0].style.flex = `0 0 ${splitPct}%`;
+  paneEls[1].style.flex = '1 1 0%';
+}
+
+function swapPanes() {
+  if (!splitOpen) return;
+  const a = panes[0].active, b = panes[1].active;
+  if (a && b) {
+    openPage(b, { pane: 0, focus: true });
+    openPage(a, { pane: 1, focus: false, noHash: true });
+  }
+}
+
+
+
+function toggleZen(force) {
+  const on = force !== undefined ? force : !appEl.classList.contains('zen');
+  appEl.classList.toggle('zen', on);
+  document.getElementById('btnZen').classList.toggle('on', on);
+}
+
+function buildPagesAndRail() {
+  PAGES = [];
+  STAGES.forEach((st) => {
+    const clean = st.title.replace('RackLift5 Robot (current design)', 'Robot 3D').replace('Detail: ', '');
+    PAGES.push({
+      id: st.id, group: '3D Views', icon: STAGE_ICONS[st.id] || 'ph-cube',
+      label: clean, short: clean.split(' (')[0], note: st.badge, is3d: true,
+      url: () => `${BASE}/stage/${st.id}/`,
+    });
+  });
+  if (PUBLIC_MODE) {
+    PAGES.push({
+      id: 'overview', group: 'Project', icon: 'ph-sparkle',
+      label: 'Project Overview', short: 'Overview', note: 'ASTIK v5 architecture, specs & team', is3d: false,
+      url: () => `${BASE}/overview/`,
+    });
+  }
+
+  let html = '';
+  const g3d = PAGES.filter((p) => p.group === '3D Views');
+  const gdoc = PAGES.filter((p) => p.group !== '3D Views');
+  g3d.forEach((p) => { html += `<button class="rbtn" data-page="${p.id}" data-tip="${p.label}" data-sub="${p.note}" type="button"><i class="ph ${p.icon}"></i></button>`; });
+  html += '<div class="rail-sep"></div>';
+  gdoc.forEach((p) => { html += `<button class="rbtn" data-page="${p.id}" data-tip="${p.label}" data-sub="${p.note}" type="button"><i class="ph ${p.icon}"></i></button>`; });
+  html += '<div class="rail-sp"></div>';
+  html += '<button class="rbtn" data-act="cmd" data-tip="Command Palette" data-sub="⌘K · jump to any view or tool" type="button"><i class="ph ph-magnifying-glass"></i></button>';
+  html += '<button class="rbtn" data-act="split" data-tip="Split Workspace" data-sub="⌘\\ · side-by-side windows" type="button"><i class="ph ph-columns"></i></button>';
+  html += '<button class="rbtn" data-act="help" data-tip="Keyboard Shortcuts" data-sub="Press ?" type="button"><i class="ph ph-keyboard"></i></button>';
+  railEl.innerHTML = html;
+
+  let hoverTimer = null;
+  railEl.querySelectorAll('.rbtn').forEach((btn) => {
+    btn.addEventListener('mouseenter', () => {
+      const r = btn.getBoundingClientRect();
+      railTip.innerHTML = `<b>${btn.dataset.tip}</b>${btn.dataset.sub ? `<small>${btn.dataset.sub}</small>` : ''}`;
+      railTip.style.display = 'block';
+      railTip.style.left = (r.right + 8) + 'px';
+      railTip.style.top = (r.top + r.height / 2 - railTip.offsetHeight / 2) + 'px';
+      if (btn.dataset.page && STAGES.some((s) => s.id === btn.dataset.page)) {
+        hoverTimer = setTimeout(() => prefetchStageStls(btn.dataset.page), 120);
+      }
+    });
+    btn.addEventListener('mouseleave', () => {
+      railTip.style.display = 'none';
+      if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+    });
+    btn.addEventListener('click', () => {
+      railTip.style.display = 'none';
+      if (btn.dataset.page) openPage(btn.dataset.page);
+      else if (btn.dataset.act === 'cmd') openCmdPalette();
+      else if (btn.dataset.act === 'split') setSplit(!splitOpen);
+      else if (btn.dataset.act === 'help') document.getElementById('helpModal').classList.add('open');
+    });
+  });
+}
+
+function menuItems(name) {
+  const pn = panes[focusedPane];
+  if (name === 'file') return [
+    { icon: 'ph-magnifying-glass', lbl: 'Open View / Tool…', key: '⌘K', fn: () => openCmdPalette() },
+    { sep: true },
+    { hdr: 'Quick Open' },
+    ...PAGES.slice(0, 6).map((p) => ({ icon: p.icon, lbl: p.label, fn: () => openPage(p.id) })),
+    { sep: true },
+    { icon: 'ph-arrows-clockwise', lbl: 'Reload Active Window', fn: () => reloadPane(focusedPane) },
+    { icon: 'ph-arrow-square-out', lbl: 'Pop Out in Browser Tab', fn: () => popoutPane(focusedPane) },
+  ];
+  if (name === 'view') {
+    const baseItems = [
+      { icon: 'ph-sidebar-simple', lbl: 'Activity Rail', key: '⌘B', chk: railVisible, fn: () => { railVisible = !railVisible; railEl.classList.toggle('hidden', !railVisible); updateStatus(); } },
+      { icon: 'ph-columns', lbl: 'Split View Side-by-Side', key: '⌘\\', chk: splitOpen, fn: () => setSplit(!splitOpen) },
+      { icon: 'ph-corners-out', lbl: 'Focus / Zen Mode', key: '⌘⇧F', chk: appEl.classList.contains('zen'), fn: () => toggleZen() },
+    ];
+    if (PUBLIC_MODE) return baseItems;
+    
+  }
+  if (name === 'workspace') {
+    if (PUBLIC_MODE) return [
+      { hdr: 'Single-Window Views' },
+      { icon: 'ph-robot', lbl: '3D Robot Fullscreen', fn: () => { setSplit(false); openPage('robot', { pane: 0 }); } },
+      { icon: 'ph-warehouse', lbl: 'Facility Preview Fullscreen', fn: () => { setSplit(false); openPage('facility', { pane: 0 }); } },
+      { icon: 'ph-sparkle', lbl: 'Project Overview', fn: () => { setSplit(false); openPage('overview', { pane: 0 }); } },
+      { sep: true },
+      { hdr: 'Dual-Pane Showcase Layouts' },
+      { icon: 'ph-columns', lbl: 'Robot 3D  |  Project Overview', fn: () => { openPage('robot', { pane: 0 }); setSplit(true, 'overview'); } },
+      { icon: 'ph-columns', lbl: 'Robot 3D  |  Facility Preview', fn: () => { openPage('robot', { pane: 0 }); setSplit(true, 'facility'); } },
+    ];
+    
+  }
+  if (name === 'window') return [
+    { icon: 'ph-columns', lbl: splitOpen ? 'Close Split Pane' : 'Split Right', key: '⌘\\', fn: () => setSplit(!splitOpen) },
+    { icon: 'ph-arrows-left-right', lbl: 'Swap Left & Right Panes', fn: () => swapPanes() },
+    { icon: 'ph-equals', lbl: 'Reset Split 50 / 50', fn: () => applySplitRatio(50) },
+    { sep: true },
+    { icon: 'ph-x', lbl: 'Close Active Tab', key: 'Alt+W', fn: () => closeTab(focusedPane, pn.active) },
+    { icon: 'ph-x-circle', lbl: 'Close Other Tabs', fn: () => { [...pn.tabs].forEach((t) => { if (t !== pn.active) closeTab(focusedPane, t); }); } },
+  ];
+  return [
+    { icon: 'ph-keyboard', lbl: 'Keyboard Shortcuts', key: '?', fn: () => document.getElementById('helpModal').classList.add('open') },
+    { icon: 'ph-github-logo', lbl: 'GitHub Repository (Invera Data Lab)', fn: () => window.open('https://github.com/Invera-Data-Lab/racklift', '_blank') },
+    { sep: true },
+    { hdr: 'RackLift v5 · ASTIK · UOC Physics' },
+  ];
+}
+
+function showMenu(name, anchorBtn) {
+  openMenuName = name;
+  document.querySelectorAll('.mb-btn').forEach((b) => b.classList.toggle('open', b.dataset.menu === name));
+  const items = menuItems(name);
+  menuPop.innerHTML = items.map((it, idx) => {
+    if (it.sep) return '<div class="mp-sep"></div>';
+    if (it.hdr) return `<div class="mp-hdr">${it.hdr}</div>`;
+    return `<button class="mp-item" data-mi="${idx}" type="button">
+      <i class="ph ${it.icon || 'ph-dot'}"></i><span class="lbl">${it.lbl}</span>
+      ${it.chk !== undefined ? `<span class="chk">${it.chk ? '✓' : ''}</span>` : ''}
+      ${it.key ? `<span class="key">${it.key}</span>` : ''}</button>`;
+  }).join('');
+  const r = anchorBtn.getBoundingClientRect();
+  menuPop.style.left = Math.min(r.left, window.innerWidth - 260) + 'px';
+  menuPop.style.top = (r.bottom + 2) + 'px';
+  menuPop.hidden = false;
+  menuPop.querySelectorAll('.mp-item').forEach((btn) => {
+    btn.onclick = () => {
+      const fn = items[Number(btn.dataset.mi)]?.fn;
+      closeMenus();
+      if (fn) fn();
+    };
+  });
+}
+
+function showAddTabMenu(pi, anchorBtn) {
+  openMenuName = '_add';
+  const items = PAGES.map((p) => ({ icon: p.icon, lbl: p.label, key: p.group === '3D Views' ? '3D' : '', fn: () => openPage(p.id, { pane: pi }) }));
+  menuPop.innerHTML = '<div class="mp-hdr">Open Window Tab</div>' + items.map((it, idx) =>
+    `<button class="mp-item" data-mi="${idx}" type="button"><i class="ph ${it.icon}"></i><span class="lbl">${it.lbl}</span>${it.key ? `<span class="key">${it.key}</span>` : ''}</button>`
+  ).join('');
+  const r = anchorBtn.getBoundingClientRect();
+  menuPop.style.left = Math.min(r.left, window.innerWidth - 250) + 'px';
+  menuPop.style.top = (r.bottom + 2) + 'px';
+  menuPop.hidden = false;
+  menuPop.querySelectorAll('.mp-item').forEach((btn) => {
+    btn.onclick = () => { const fn = items[Number(btn.dataset.mi)]?.fn; closeMenus(); if (fn) fn(); };
+  });
+}
+
+function closeMenus() {
+  openMenuName = null;
+  menuPop.hidden = true;
+  document.querySelectorAll('.mb-btn').forEach((b) => b.classList.remove('open'));
+}
+
+function reloadPane(pi) {
+  const pn = panes[pi], fr = pn.frames.get(pn.active);
+  if (fr && fr.contentWindow) { try { fr.contentWindow.location.reload(); } catch (_) {} }
+}
+function popoutPane(pi) {
+  const pn = panes[pi], pg = pageById(pn.active);
+  if (pg) window.open(pg.url(), '_blank');
+}
+
+const cmdModal = document.getElementById('cmdModal'), cmdInput = document.getElementById('cmdInput'), cmdList = document.getElementById('cmdList');
+let cmdItems = [], cmdIdx = 0;
+
+function allCommands() {
+  if (PUBLIC_MODE) {
+    return [
+      ...PAGES.map((p) => ({ icon: p.icon, title: p.label, sub: p.note, grp: p.group, fn: () => openPage(p.id) })),
+      { icon: 'ph-columns', title: 'Split: Robot 3D | Project Overview', sub: 'Explore 3D robot alongside architecture & specs', grp: 'Preset', fn: () => { openPage('robot', { pane: 0 }); setSplit(true, 'overview'); } },
+      { icon: 'ph-columns', title: 'Split: Robot 3D | Facility Preview', sub: 'Compare robot kinematics with multi-tier warehouse', grp: 'Preset', fn: () => { openPage('robot', { pane: 0 }); setSplit(true, 'facility'); } },
+      { icon: 'ph-sidebar-simple', title: 'Toggle Activity Rail', sub: 'Show or hide left icon bar (⌘B)', grp: 'View', fn: () => { railVisible = !railVisible; railEl.classList.toggle('hidden', !railVisible); updateStatus(); } },
+      { icon: 'ph-corners-out', title: 'Toggle Focus / Zen Mode', sub: 'Hide all toolbars for 100% canvas (⌘⇧F)', grp: 'View', fn: () => toggleZen() },
+    ];
+  }
+  
+}
+
+function renderCmdList() {
+  const q = cmdInput.value.trim().toLowerCase();
+  const all = allCommands();
+  cmdItems = q ? all.filter((c) => (c.title + ' ' + c.sub + ' ' + c.grp).toLowerCase().includes(q)) : all;
+  if (cmdIdx >= cmdItems.length) cmdIdx = 0;
+  cmdList.innerHTML = cmdItems.map((c, i) => `<button class="cmd-item ${i === cmdIdx ? 'sel' : ''}" data-ci="${i}" type="button">
+    <i class="ph ${c.icon}"></i><span class="ct"><b>${c.title}</b><small>${c.sub}</small></span><span class="cg">${c.grp}</span></button>`).join('')
+    || '<div style="padding:18px;text-align:center;color:#64748b">No matching views or tools.</div>';
+  cmdList.querySelectorAll('.cmd-item').forEach((b) => {
+    b.onclick = () => { const fn = cmdItems[Number(b.dataset.ci)]?.fn; closeCmdPalette(); if (fn) fn(); };
+  });
+}
+function openCmdPalette() { closeMenus(); cmdModal.classList.add('open'); cmdInput.value = ''; cmdIdx = 0; renderCmdList(); setTimeout(() => cmdInput.focus(), 10); }
+function closeCmdPalette() { cmdModal.classList.remove('open'); }
+cmdInput.addEventListener('input', () => { cmdIdx = 0; renderCmdList(); });
+cmdInput.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); cmdIdx = (cmdIdx + 1) % Math.max(1, cmdItems.length); renderCmdList(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); cmdIdx = (cmdIdx - 1 + Math.max(1, cmdItems.length)) % Math.max(1, cmdItems.length); renderCmdList(); }
+  else if (e.key === 'Enter' && cmdItems[cmdIdx]) { e.preventDefault(); const fn = cmdItems[cmdIdx].fn; closeCmdPalette(); fn(); }
+  else if (e.key === 'Escape') closeCmdPalette();
+});
+cmdModal.addEventListener('click', (e) => { if (e.target === cmdModal) closeCmdPalette(); });
+document.getElementById('helpModal').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); });
+document.getElementById('helpClose').onclick = () => document.getElementById('helpModal').classList.remove('open');
+
+document.querySelectorAll('.mb-btn').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (openMenuName === btn.dataset.menu) closeMenus();
+    else showMenu(btn.dataset.menu, btn);
+  });
+  btn.addEventListener('mouseenter', () => {
+    if (openMenuName && openMenuName !== '_add' && openMenuName !== btn.dataset.menu) showMenu(btn.dataset.menu, btn);
+  });
+});
+document.addEventListener('click', (e) => { if (openMenuName && !menuPop.contains(e.target)) closeMenus(); });
+window.addEventListener('blur', () => closeMenus());
+
+document.getElementById('cmdBtn').onclick = openCmdPalette;
+document.getElementById('sbCmd').onclick = openCmdPalette;
+document.getElementById('sbHelp').onclick = () => document.getElementById('helpModal').classList.add('open');
+document.getElementById('btnRail').onclick = () => { railVisible = !railVisible; railEl.classList.toggle('hidden', !railVisible); updateStatus(); };
+document.getElementById('btnSplit').onclick = () => setSplit(!splitOpen);
+document.getElementById('sbSplit').onclick = () => setSplit(!splitOpen);
+
+document.getElementById('btnZen').onclick = () => toggleZen();
+document.getElementById('zenExit').onclick = () => toggleZen(false);
+document.getElementById('closeSplitBtn').onclick = () => setSplit(false);
+
+paneEls.forEach((el, pi) => {
+  el.addEventListener('pointerdown', () => setFocusedPane(pi), true);
+  tabEls[pi].addEventListener('click', (e) => {
+    const cl = e.target.closest('[data-close]');
+    if (cl) { e.stopPropagation(); closeTab(pi, cl.dataset.close); return; }
+    const tb = e.target.closest('.wtab');
+    if (tb) openPage(tb.dataset.id, { pane: pi });
+  });
+});
+document.querySelectorAll('[data-add]').forEach((b) => {
+  b.onclick = (e) => { e.stopPropagation(); showAddTabMenu(Number(b.dataset.add), b); };
+});
+document.querySelectorAll('[data-reload]').forEach((b) => { b.onclick = () => reloadPane(Number(b.dataset.reload)); });
+document.querySelectorAll('[data-popout]').forEach((b) => { b.onclick = () => popoutPane(Number(b.dataset.popout)); });
+
+let draggingSash = false;
+sashEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); draggingSash = true;
+  sashEl.classList.add('dragging'); dragShield.classList.add('on');
+});
+sashEl.addEventListener('dblclick', () => applySplitRatio(50));
+window.addEventListener('pointermove', (e) => {
+  if (!draggingSash) return;
+  const r = document.getElementById('workspace').getBoundingClientRect();
+  applySplitRatio(((e.clientX - r.left) / r.width) * 100);
+});
+window.addEventListener('pointerup', () => {
+  if (!draggingSash) return;
+  draggingSash = false; sashEl.classList.remove('dragging'); dragShield.classList.remove('on');
+});
+
+document.addEventListener('keydown', (e) => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
+  else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); railVisible = !railVisible; railEl.classList.toggle('hidden', !railVisible); updateStatus(); }
+  
+  else if (mod && e.key === '\\') { e.preventDefault(); setSplit(!splitOpen); }
+  else if (mod && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleZen(); }
+  else if (e.altKey && e.key.toLowerCase() === 'w') { e.preventDefault(); closeTab(focusedPane, panes[focusedPane].active); }
+  else if (e.key === '?' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) { document.getElementById('helpModal').classList.toggle('open'); }
+  else if (e.key === 'Escape') {
+    closeMenus(); closeCmdPalette(); document.getElementById('helpModal').classList.remove('open');
+    if (appEl.classList.contains('zen')) toggleZen(false);
+  }
+});
+
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'rl5-open-view' && e.data.id) {
+    openPage(e.data.id, { pane: focusedPane });
+  }
+});
+
+function applyHash(first = false) {
+  const [hashId, ...rest] = window.location.hash.replace('#', '').split('&');
+  const state = rest.join('&');
+  fromHistory = true;
+  try {
+    const id = PAGES.some((p) => p.id === hashId) ? hashId : 'robot';
+    openPage(id, { pane: 0, state: state || undefined, noHash: true });
+    
+    if (first && hashId !== id) history.replaceState(null, '', '#' + id);
+  } finally { fromHistory = false; }
+}
+window.addEventListener('popstate', () => applyHash());
+
+async function init() {
+  const res = await fetch('/racklift/api/stages');
+  STAGES = await res.json();
+  buildPagesAndRail();
+  applyHash(true);
+}
+init();
+</script>
+</body>
+</html>

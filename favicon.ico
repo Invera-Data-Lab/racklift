@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#132242"/>
+      <stop offset="100%" stop-color="#090f1f"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="2" y1="2" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+    <linearGradient id="mast" x1="14" y1="9" x2="22" y2="39" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="fork" x1="20" y1="22" x2="40" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Chassis badge -->
+  <rect x="2" y="2" width="44" height="44" rx="11" fill="url(#bg)" stroke="url(#rim)" stroke-width="2"/>
+
+  <!-- Subtle 2020 crossing-rail crosshairs in background -->
+  <line x1="17" y1="8" x2="17" y2="40" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+  <line x1="8" y1="33" x2="40" y2="33" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Rack gear teeth along vertical mast (left side) -->
+  <g fill="#38bdf8" opacity="0.55">
+    <rect x="9.5" y="12.5" width="3" height="2.2" rx="0.6"/>
+    <rect x="9.5" y="17.5" width="3" height="2.2" rx="0.6"/>
+    <rect x="9.5" y="22.5" width="3" height="2.2" rx="0.6"/>
+    <rect x="9.5" y="27.5" width="3" height="2.2" rx="0.6"/>
+  </g>
+
+  <!-- Vertical climbing mast + upward chevron -->
+  <path d="M17 37V11.5" stroke="url(#mast)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M11.8 15.8L17 10.2L22.2 15.8" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Two-stage reach forklift arm + payload crate silhouette -->
+  <path d="M19 29H35.5C37.2 29 38.5 27.7 38.5 26V24.5" stroke="url(#fork)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="23.5" y="16.5" width="12.5" height="9" rx="2" fill="#38bdf8" fill-opacity="0.16" stroke="#7dd3fc" stroke-width="2"/>
+  <path d="M27.5 21H32" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Swivel crossing pivot hub -->
+  <circle cx="17" cy="33" r="4.2" fill="#0b1326" stroke="#f97316" stroke-width="2.2"/>
+  <circle cx="17" cy="33" r="1.5" fill="#fef08a"/>
+</svg>

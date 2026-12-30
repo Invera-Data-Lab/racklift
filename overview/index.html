@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>RackLift v5 (ASTIK) · Project Overview</title>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"/>
+<style>
+  :root { --bg:#080d19; --card:#0f172a; --edge:#1e2d47; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  .wrap { max-width:1040px; margin:0 auto; padding:28px 22px 54px; }
+  .hero { display:grid; grid-template-columns:1.15fr 1fr; gap:24px; align-items:center; background:linear-gradient(135deg,#0f1a31,#0b1222 65%); border:1px solid var(--edge); border-radius:16px; padding:24px; margin-bottom:22px; }
+  .hero img { width:100%; border-radius:10px; border:1px solid #243552; background:#090f1d; display:block; }
+  .badge { display:inline-flex; align-items:center; gap:6px; font:600 11px ui-monospace,Menlo,monospace; color:#7dd3fc; background:rgba(56,189,248,.12); border:1px solid rgba(56,189,248,.35); border-radius:99px; padding:3px 10px; margin-bottom:10px; }
+  h1 { margin:0 0 8px; font-size:26px; letter-spacing:-.02em; color:#f8fafc; }
+  .lead { margin:0 0 18px; color:#cbd5e1; font-size:14.5px; }
+  .cta { display:flex; flex-wrap:wrap; gap:10px; }
+  .btn { display:inline-flex; align-items:center; gap:7px; padding:9px 15px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer; text-decoration:none; border:1px solid #2b4166; background:#14223d; color:#e2e8f0; }
+  .btn.pri { background:#0284c7; border-color:#38bdf8; color:#fff; }
+  .btn:hover { filter:brightness(1.12); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin-bottom:22px; }
+  .card { background:var(--card); border:1px solid var(--edge); border-radius:12px; padding:16px 18px; }
+  .card h3 { margin:0 0 6px; font-size:14px; color:#f8fafc; display:flex; align-items:center; gap:7px; }
+  .card h3 i { color:var(--accent); font-size:17px; }
+  .card p { margin:0; font-size:12.8px; color:var(--muted); }
+  .specs { background:var(--card); border:1px solid var(--edge); border-radius:12px; padding:18px 20px; margin-bottom:22px; }
+  .specs h2 { margin:0 0 12px; font-size:15px; color:#f8fafc; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td { padding:7px 8px; border-bottom:1px solid #162238; }
+  td:first-child { color:var(--muted); width:38%; font-weight:600; }
+  .foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; font-size:12px; color:#64748b; padding-top:8px; border-top:1px solid #162238; }
+  .foot a { color:#7dd3fc; text-decoration:none; }
+  @media (max-width:780px) { .hero { grid-template-columns:1fr; } }
+</style></head>
+<body><div class="wrap">
+  <section class="hero">
+    <div>
+      <span class="badge"><i class="ph ph-trophy"></i> SLIoT Challenge 2027 · Invera Data Lab</span>
+      <h1>RackLift v5 (ASTIK)</h1>
+      <p class="lead">An autonomous 2-axis rack-climbing warehouse robot with an embedded two-stage differential forklift, engineered for high-density vertical storage where robots serve every slot directly along the rack structure.</p>
+      <div class="cta">
+        <button class="btn pri" type="button" onclick="openView('robot')"><i class="ph ph-robot"></i> Explore Interactive 3D Robot</button>
+        <button class="btn" type="button" onclick="openView('facility')"><i class="ph ph-warehouse"></i> Multi-Tier Facility Preview</button>
+        <a class="btn" href="https://github.com/Invera-Data-Lab/racklift" target="_blank" rel="noopener"><i class="ph ph-github-logo"></i> GitHub</a>
+      </div>
+    </div>
+    <img src="/racklift/overview/hero.jpg" alt="RackLift v5 (ASTIK) full robot render"/>
+  </section>
+
+  <section class="grid">
+    <div class="card"><h3><i class="ph ph-arrows-out-cardinal"></i> Dual-Axis Rack Climbing</h3><p>Upper and lower swivel leg pods drive on vertical and horizontal 2020 T-slot rack tracks, transitioning cleanly through mechanical Center-Presence deadbolt crossings.</p></div>
+    <div class="card"><h3><i class="ph ph-package"></i> Embedded 2-Stage Forklift</h3><p>Compact 1:2 differential reach mechanism extends +240 mm into storage bays while maintaining full load-cell weight sensing and zero chassis overhang when stowed.</p></div>
+    <div class="card"><h3><i class="ph ph-cpu"></i> Custom Embedded Electronics</h3><p>Dedicated 2-layer SMD mainboard integrating dual switching buck converters, stepper &amp; dual H-bridge motor control, Hall-effect position sensing, and thermal/signal-integrity verification.</p></div>
+    <div class="card"><h3><i class="ph ph-cube-transparent"></i> Physics Digital Twin</h3><p>Real-time 3D physics simulation validates climbing kinematics, deadbolt interlocks, power budgets, and closed-loop calibration sequences prior to physical deployment.</p></div>
+  </section>
+
+  <section class="specs">
+    <h2>System Highlights</h2>
+    <table>
+      <tr><td>Team &amp; Institution</td><td>Invera Data Lab · Department of Physics, University of Colombo, Sri Lanka</td></tr>
+      <tr><td>Target Event</td><td>SLIoT Challenge 2027</td></tr>
+      <tr><td>Locomotion Architecture</td><td>Dual-leg rack-and-pinion climbing with 90° swivel transition pods &amp; deadbolt crossings</td></tr>
+      <tr><td>Payload Handling</td><td>Two-stage +240 mm differential forklift + integrated load-cell tray</td></tr>
+      <tr><td>Power &amp; Compute</td><td>4S LiPo bus with multi-rail DC-DC regulation &amp; ESP32-based real-time controller</td></tr>
+      <tr><td>Status</td><td>Active hardware &amp; software development for SLIoT Challenge 2027</td></tr>
+    </table>
+  </section>
+
+  <footer class="foot">
+    <span>Invera Data Lab · RackLift v5 (ASTIK)</span>
+    <span>Interactive 3D web preview · Department of Physics, University of Colombo</span>
+  </footer>
+</div>
+<script>
+function openView(id) {
+  if (window.parent !== window) window.parent.postMessage({ type: 'rl5-open-view', id }, location.origin);
+  else location.href = '../#' + id;
+}
+</script>
+</body></html>
