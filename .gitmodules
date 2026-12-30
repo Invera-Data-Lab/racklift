@@ -1,0 +1,4 @@
+[submodule "private"]
+	path = private
+	url = https://github.com/Invera-Data-Lab/racklift-core.git
+	branch = main
